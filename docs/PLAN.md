@@ -101,6 +101,11 @@ results path.
   row re-reads the weights, and window rows run the experts one at a time. Worker on branch `ling32-verify`
   (`results/s2-verify-rows.md` when done). Priced on today's measured rounds with a 7 ms row: 33-39 tok/s
   (estimate). The block drafter (S2) stays on hold until that curve is measured.
+- 11 Dec: S2 verify rows done (`e1407a4df`..`4b7ec4241`, `results/s2-verify-rows.md`). Extra verify row 18.1 ->
+  8.2 ms (experts now 7.3 of it, bytes-bound); every row byte-equal to its one-row step. MTP greedy 25-30 -> 31.5-37.2
+  tok/s, sampled 31.4-36.4; 2 streams 36-39 total; plain 24 unchanged; cap 2 best (+8% over cap 1). Merged into
+  `ling32`. Running: quality gate against the FP8 source (`results/q1-quality.md`) and exact levers (rows kernel
+  fixed cost ~5 ms a window, router 3.4 + slice-sum 1.9 ms a forward; `results/s3-exact.md`).
 
 ## Decisions
 
