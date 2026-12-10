@@ -87,3 +87,24 @@ acceptance, and `TF_LING_TFQ6_DECODE=dense` (int8 projections at decode, which r
   verify row costs 18 ms (43% of a token), where 3.1's EXL3 windows cost about 7 ms a row. The lever is the
   multi-row TFQ6 decode (A16 kernels re-read weights per row; A8 projections amortise better), not the drafter.
 
+
+## Phase a2 and the sweep (11 Dec, build `b1ace125c`, run 23:40-00:58 after the 1M chain)
+
+`gx10:~/ling32-mtp/runs/{a2,copy,d1,d2,d4,eager,dense}`. Every arm: drafted == plain (greedy and sampled).
+Greedy, 512 tokens, one stream, tok/s:
+
+| Arm | chat | code | agent | report | long16k |
+| --- | --- | --- | --- | --- | --- |
+| plain | 24.1 | 24.0 | 24.0 | 24.1 | 23.3 |
+| copy only | 23.8 | 24.0 | 23.1 | 23.8 | 21.6 |
+| MTP cap 1 | 28.9 | 30.2 | 27.1 | 29.5 | |
+| MTP cap 2 | 28.8 | 29.6 | 27.2 | 29.0 | |
+| MTP cap 4 | 28.8 | 29.6 | 26.9 | 28.9 | |
+| MTP (a2, loop's choice) | 28.6 | 29.6 | 27.5 | 28.7 | 25.1 |
+| MTP, eager (no graphs) | 26.1 | 26.4 | 25.9 | 26.2 | 23.6 |
+| MTP + int8 projections (`dense`, lossy) | 29.3 | 31.4 | 28.6 | 28.3 | 27.3 |
+
+MTP acceptance at cap 1: 76% chat, 86% code, 80% report (accepted / drafted). Graphed == eager: same text sha.
+Two streams with lone-round drafting: aggregate 29.6-32.0 drafted against 28.4-28.5 plain (was 22.1-24.9).
+Reading: caps 1, 2 and 4 tie within noise because a second verify row costs 18 ms; the acceptance is high enough
+that cheaper rows should make depth 2-3 pay (re-sweep after S2).
