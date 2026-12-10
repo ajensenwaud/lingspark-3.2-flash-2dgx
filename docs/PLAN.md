@@ -95,6 +95,12 @@ results path.
   cold 900K about 6.6 h (fit). Decode 20.0/16.4/13.2 tok/s after 128K/256K/512K. 8 x 128K fits: 32.1 tok/s total.
   YaRN replies coherent, differ from 256K. 900K needle (512K cached + 376K new) running.
   Merged into `ling32` (`dc1739fa1`).
+- 10 Dec: Anders: 40-50 tok/s is the bar for publishing. EXL3 is not the route: 3.1 on EXL3 served 33.5-37.4
+  drafted and 21.7 plain on the same model shape, with a 44 ms one-row window against 42 ms here. The gap is the
+  extra verify row (18 ms against 6-9): main's A16 TFQ6 decode launches one grid plane a row (`.z = rows`), so each
+  row re-reads the weights, and window rows run the experts one at a time. Worker on branch `ling32-verify`
+  (`results/s2-verify-rows.md` when done). Priced on today's measured rounds with a 7 ms row: 33-39 tok/s
+  (estimate). The block drafter (S2) stays on hold until that curve is measured.
 
 ## Decisions
 
