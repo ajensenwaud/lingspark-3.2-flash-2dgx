@@ -7,3 +7,30 @@ perplexity ~42,000 wiki, floor KL 0.48. The pack itself read wiki 2.28 and code 
 flattened teacher config (`gx11:~/ling32qg/flat/config.json`) sets `num_shared_experts: 1` (shared width 1280 =
 `moe_intermediate_size`). Broken outputs kept in `gx11:~/ling32qg/bad/noshared/`. The rerun also writes the
 source's expert picks as TFQ `--trace` counts (`ling32-route-trace.txt`).
+
+## 11 Dec: TFQ6 pack against the FP8 source (fixed teacher)
+
+Teacher: FP8 source streamed module by module (exllamav3 1.6.6 `bd1f5191`, `num_shared_experts: 1`), 148 frozen rows
+of 2,048 tokens (wiki 100, code 24, agent 24), scored on positions 1024-2047. Pack: TensorFold `ling32` at TP=2,
+teacher-forced, shipped defaults. Floor: the teacher against itself on a prefix (exllamav3's own noise).
+Teacher run 06:53-08:53; `results/q1/teacher-meta.json`, `tools/q1/pool.py`.
+
+| Domain | KL | top-1 | PPL source | PPL pack | Floor KL / top-1 |
+| --- | --- | --- | --- | --- | --- |
+| wiki | 0.215 | 86.9% | 2.145 | 2.282 (+6.4%) | 0.005 / 98.8% |
+| code | 0.079 | 92.0% | 2.440 | 2.435 (-0.2%) | 0.007 / 98.0% |
+| agent | 1.167 | 75.0% | 11.50 | 11.31 (-1.7%) | 0.398 / 87.3% (floor too high to gate) |
+
+LingSpark 3.1's EXL3 2.73 bpw pack against its FP8 source (exllamav3 model_diff, wiki 100 x 2,048, all positions):
+KL 0.143, top-1 90.0%, PPL +5.5%. Same kind of number, not the same tool or model. Liveness: skipping module 30 on
+two wiki rows moved NLL by under 0.02, so that check is weak; the teacher's perplexity (2.14 wiki) is the evidence it
+is live.
+
+## 11 Dec: expert bytes actually read (routing trace)
+
+Source routing over the same 148 rows (`results/q1/ling32-route-trace.txt`, TFQ `--trace` form, 2,424,832 picks a
+layer = 148 x 2,048 x 8). `tools/q1/expert_bytes.py`: routed experts read 2.613 GB a token over the whole model;
+the same pack size spread flat would read 2.702 GB. The built pack reads 3.3% FEWER expert bytes than flat: the
+experts actually picked average 2.44 bpw (52% of picks land on 2.0-bit experts, 4% on 4.0-bit). TFQ's data-free
+ranking did not find the busy experts, so the bits sit on experts that are rarely used. A flatter split would slow
+decode, not speed it up. Trace-guided allocation is a quality lever: same read bytes, bits on the busy experts.
