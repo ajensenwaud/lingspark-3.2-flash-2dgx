@@ -1,0 +1,175 @@
+{
+ "model": "/home/aj/ling32qg/flat",
+ "rows_sha256": "5c21ebbb6ef025b5957f37a877cc68431f0a6bc8506e29680ea741b6b0b718f9",
+ "rows": 148,
+ "prompt": 1024,
+ "floor_len": 1536,
+ "skip_module": 30,
+ "skip_module_key": "model.layers.29",
+ "vocab": 157184,
+ "torch": "2.13.0a0+9186a08b2c.nv26.07",
+ "tf32": false,
+ "peak_gib": 23.627398014068604,
+ "exllamav3": "bd1f519172406a9560bd5c90e61000691bb69a07",
+ "domains": {
+  "wiki": {
+   "rows": 100,
+   "nll_all": 2176996.0078125,
+   "n_all": 204700,
+   "nll_pack": 1084749.6103515625,
+   "n_pack": 102400,
+   "ppl_all": 41566.76538515942,
+   "ppl_pack_positions": 39865.15502144853
+  },
+  "code": {
+   "rows": 24,
+   "nll_all": 502007.583984375,
+   "n_all": 49128,
+   "nll_pack": 249361.3828125,
+   "n_pack": 24576,
+   "ppl_all": 27401.687441158774,
+   "ppl_pack_positions": 25502.726367009058
+  },
+  "agent": {
+   "rows": 24,
+   "nll_all": 493864.794921875,
+   "n_all": 49128,
+   "nll_pack": 245934.9052734375,
+   "n_pack": 24576,
+   "ppl_all": 23216.38312197106,
+   "ppl_pack_positions": 22183.785404110782
+  }
+ },
+ "floor_exact": {
+  "wiki": {
+   "positions": 4096,
+   "top1": 0.559814453125,
+   "kl_mean": 0.47431504834275984,
+   "kl_median": 0.42796608805656433,
+   "kl_p90": 0.7666053473949432,
+   "kl_max": 3.3058314323425293
+  },
+  "code": {
+   "positions": 4096,
+   "top1": 0.483642578125,
+   "kl_mean": 0.5434411687347165,
+   "kl_median": 0.43704570829868317,
+   "kl_p90": 0.9424117207527161,
+   "kl_max": 6.442100524902344
+  },
+  "agent": {
+   "positions": 4096,
+   "top1": 0.6591796875,
+   "kl_mean": 0.5061217360907904,
+   "kl_median": 0.41278351843357086,
+   "kl_p90": 0.8981761336326599,
+   "kl_max": 3.559246063232422
+  }
+ },
+ "liveness": {
+  "skip:0": {
+   "nll_skipped": 10.634718894958496,
+   "nll_normal": 10.549825668334961
+  },
+  "skip:1": {
+   "nll_skipped": 11.082345962524414,
+   "nll_normal": 11.252524375915527
+  }
+ },
+ "arms": {
+  "kda": {
+   "tensors": 378,
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    124,
+    125,
+    126,
+    127
+   ],
+   "error": "module 1: ValueError No tensors found for model.layers.0.attention.qkv_proj matching supported quantization format.",
+   "domains": {}
+  },
+  "other": {
+   "tensors": 58,
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    124,
+    125,
+    126,
+    127
+   ],
+   "error": "module 1: ValueError No tensors found for model.layers.0.attention.qkv_proj matching supported quantization format.",
+   "domains": {}
+  },
+  "dense": {
+   "tensors": 436,
+   "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    124,
+    125,
+    126,
+    127
+   ],
+   "error": "module 1: ValueError No tensors found for model.layers.0.attention.qkv_proj matching supported quantization format.",
+   "domains": {}
+  }
+ },
+ "wall_s": 1708.0299252779223
+}

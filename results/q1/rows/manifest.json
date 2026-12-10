@@ -1,0 +1,29 @@
+{
+ "length": 2048,
+ "counts": {
+  "wiki": 100,
+  "code": 24,
+  "agent": 24
+ },
+ "rows_jsonl_sha256": "5c21ebbb6ef025b5957f37a877cc68431f0a6bc8506e29680ea741b6b0b718f9",
+ "tokenizer_json_sha256": "e4089d45b9ad65634649f4d15733bd7c50cff78b8e2b42dbc150f2d60bebe050",
+ "chat_template_sha256": "3f0d3cb22b37ffe44b03317f1124d531386f9983a5c7ef41f127f314596d78b5",
+ "wiki": {
+  "dataset": "Salesforce/wikitext wikitext-2-raw-v1 test",
+  "revision_seen": "b08601e04326c79dfdd32d625aee71d232d685c3",
+  "method": "exllamav3 eval/model_diff.py get_test_tokens, first rows"
+ },
+ "code": {
+  "source": "/opt/exllamav3 @ bd1f519172406a9560bd5c90e61000691bb69a07",
+  "files": 1531,
+  "tokens": 4748549,
+  "stream_sha256": "d9f5b55c916ad75b92885fd4e3c8b79fe708e6319d9a6446cee67d9c9fce0a89"
+ },
+ "agent": {
+  "source": "NousResearch/hermes-function-calling-v1 @ dae3e1d28cfbcf4b915c04ea1e072030529b4bda func-calling.json",
+  "file_sha256": "769478035a886678d525d057ea66e3fd1e247f43e35c8d6d7cc866e080b6742b",
+  "conversations": 191,
+  "tokens": 298465,
+  "stream_sha256": "0ee743a2a77a2facdf6bc44ee86152b485a109580173764fa45980e9dfdc1f71"
+ }
+}

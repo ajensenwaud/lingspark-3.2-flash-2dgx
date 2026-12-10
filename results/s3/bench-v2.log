@@ -1,0 +1,26 @@
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 1: a16 42.9 us, a16 rows 43.0, a8 decode 45.4, a8 mma 64.4; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 2: a16 67.1 us, a16 rows 46.7, a8 decode 59.8, a8 mma 72.8; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 3: a16 78.1 us, a16 rows 46.2, a8 decode 65.4, a8 mma 70.6; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 4: a16 100.7 us, a16 rows 46.7, a8 decode 78.7, a8 mma 64.2; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 8: a16 170.8 us, a16 rows 57.0, a8 decode 127.4, a8 mma 64.2; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 1: a16 66.1 us, a16 rows 60.6, a8 decode 54.7, a8 mma 71.1; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 2: a16 75.4 us, a16 rows 68.6, a8 decode 72.8, a8 mma 71.9; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 3: a16 96.3 us, a16 rows 63.7, a8 decode 86.7, a8 mma 67.0; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 4: a16 120.2 us, a16 rows 64.4, a8 decode 103.8, a8 mma 67.1; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 8: a16 205.9 us, a16 rows 83.1, a8 decode 162.1, a8 mma 67.2; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 1: a16 20.6 us, a16 rows 17.5, a8 decode 21.8, a8 mma 69.7; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 2: a16 17.6 us, a16 rows 17.3, a8 decode 21.8, a8 mma 73.7; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 3: a16 20.2 us, a16 rows 18.3, a8 decode 22.2, a8 mma 73.8; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 4: a16 29.0 us, a16 rows 19.8, a8 decode 24.9, a8 mma 73.8; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 8: a16 40.4 us, a16 rows 25.1, a8 decode 36.4, a8 mma 71.6; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 1: a16 15.9 us, a16 rows 15.9, a8 decode 19.4, a8 mma 21.6; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 2: a16 19.3 us, a16 rows 16.9, a8 decode 20.2, a8 mma 21.5; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 3: a16 24.3 us, a16 rows 20.3, a8 decode 24.8, a8 mma 21.2; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 4: a16 26.8 us, a16 rows 18.4, a8 decode 27.7, a8 mma 21.3; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 8: a16 44.6 us, a16 rows 20.5, a8 decode 42.1, a8 mma 21.2; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 1: a16 1177.9 us, a16 rows 1175.7, a8 decode 1177.4, a8 mma 1072.6; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 2: a16 2253.1 us, a16 rows 1137.4, a8 decode 2323.3, a8 mma 1074.3; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 3: a16 3357.2 us, a16 rows 1154.3, a8 decode 3466.2, a8 mma 1068.9; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 4: a16 4493.7 us, a16 rows 1184.9, a8 decode 4633.9, a8 mma 1064.6; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 8: a16 8961.1 us, a16 rows 1179.6, a8 decode 9253.7, a8 mma 1078.9; rows == one row: { true, true, true, true }
+PASS tfq6-rows-bench: every row of the rows kernel and of the int8 tensor-core kernel equals its one-row launch

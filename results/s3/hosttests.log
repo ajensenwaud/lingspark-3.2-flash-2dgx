@@ -1,0 +1,34 @@
+test-cuda-tfq6-host
++- run test w
+TFQ mixed A8 group MoE metadata: tensors e000.gate and e000.up
+TFQ mixed A8 group MoE metadata: tensors e000.gate and e000.up
+TFQ mixed A8 group MoE metadata: tensors e000.gate and e000.down
+TFQ mixed A8 group MoE metadata: tensors e000.gate and e001.gate
+TFQ mixed A8 group MoE metadata: tensors e000.gate and e001.up
+TFQ mixed A8 group MoE metadata: tensors e000.gate and e001.down
+TFQ unsupported A8 group moe_L07.tffp6: tensor e000.gate, gated=false, experts=2
+TFQ mixed A8 shared group: tensors layers.7.self_attn.q_proj and layers.7.self_attn.k_proj
+TFQ mixed A8 group dense_L07.tffp6: tensors layers.7.self_attn.q_proj and layers.7.self_attn.k_proj
+failed command: ./.zig-cache/o/121f13c0a0ae1259d420aa3321e65496/test "--tf-filter=CUDA TFQ v6:" --cache-dir=./.zig-cache --seed=0x265dcaff --listen=-
+
+Build Summary: 17/17 steps succeeded; 101/101 tests passed
+test-cuda-tfq6-host success
++- run test 42 pass (42 total) 6ms MaxRSS:7M
+   +- compile test safe native success 57s MaxRSS:1G
+      +- run exe test-runner-source-filter (test_runner_filter.zig) success 32ms
+      |  +- compile exe test-runner-source-filter debug native success 569ms MaxRSS:142M
+      +- options cached
+test-environment-host success
++- run test 56 pass (56 total) 1s MaxRSS:8M
+|  +- compile test debug native success 1s MaxRSS:153M
++- run test 3 pass (3 total) 10ms MaxRSS:7M
+   +- compile test debug native success 1s MaxRSS:148M
+test-ling-host success
++- run test cached
+   +- compile test debug native cached 23ms MaxRSS:41M
+test-ling success
++- run test cached
+   +- compile test debug native cached 478ms MaxRSS:41M
+      +- options (reused)
+
+rc=0

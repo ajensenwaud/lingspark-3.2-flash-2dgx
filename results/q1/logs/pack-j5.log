@@ -1,0 +1,125 @@
+info: rank 0: liveness lines from 1 ranks on port 29692
+info: rank 0: NCCL id e606d3b1 sent
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+RESULT ling-tp prompt: 1024 ids from 0 in 1911.4 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.61 ms, mean 41.66, p10 41.27, p90 42.14 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 ab48a34e95eea2b4
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 31, 40766, 49417, 6440, 929, 268, 1307, 35687, 77, 2313, 82, 300, 268, 60781, 38082, 1248 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1919.9 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.77 ms, mean 41.81, p10 41.40, p90 42.29 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 fdd86ac6ec12370f
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 19, 15, 10353, 16630, 1749, 268, 7795, 689, 82, 16630, 5947, 501, 11617, 259, 3944, 16027 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1898.9 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.83 ms, mean 41.87, p10 41.43, p90 42.37 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 558b228945057b34
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 1250, 468, 220, 16, 313, 96401, 8101, 10953, 301, 4227, 259, 2242, 366, 268, 2914, 89412 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1907.1 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.72 ms, mean 41.75, p10 41.32, p90 42.24 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 770551e0cdc31105
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 4450, 67777, 1250, 501, 9329, 378, 1124, 1028, 297, 3185, 54910, 296, 301, 4942, 268, 26459 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1914.4 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.66 ms, mean 41.69, p10 41.22, p90 42.20 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 1219fe7ea8e4a11b
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 301, 268, 477, 9198, 300, 12050, 477, 2963, 268, 6412, 1775, 477, 8330, 11492, 477, 391 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1871.2 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.61 ms, mean 41.66, p10 41.24, p90 42.16 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 cfe2d1219b83bcb0
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 300, 4979, 1250, 1738, 14750, 300, 81188, 28225, 2347, 268, 82764, 300, 4979, 2347, 21716, 10802 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1871.4 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.58 ms, mean 41.64, p10 41.24, p90 42.12 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 e72ebfb0d0bbb059
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 31, 1020, 2347, 558, 220, 17, 20, 20, 4315, 4896, 9938, 9938, 50278, 10787, 391, 1853 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1926.4 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.79 ms, mean 41.83, p10 41.35, p90 42.36 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 226c2d8e169ae4d7
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 3788, 5564, 296, 220, 16, 24, 16, 19, 527, 32891, 355, 59867, 19887, 72, 296, 1838 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1927.8 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.62 ms, mean 41.68, p10 41.24, p90 42.20 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 928a9ad6986fb7cb
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 527, 33136, 301, 9307, 1250, 468, 63503, 300, 5707, 259, 100287, 5681, 378, 477, 108217, 73 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1873.2 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.68 ms, mean 41.73, p10 41.33, p90 42.19 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 ca64887fa8d39499
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 468, 100122, 419, 378, 8101, 297, 268, 11268, 2347, 2914, 297, 2598, 5119, 100122, 4684, 297 }
+RESULT ling-tp prompt: 1024 ids from 0 in 2258.7 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.72 ms, mean 41.81, p10 41.28, p90 42.34 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 fdee26af57457d12
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 11197, 1028, 1119, 268, 391, 220, 17, 19, 1192, 84569, 220, 15, 15, 15, 25115, 301 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1897.6 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.33 ms, mean 41.40, p10 41.02, p90 41.90 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 9a62d6db7bc0055b
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 529, 5681, 378, 22467, 31225, 300, 268, 22467, 3806, 9996, 7551, 13, 11285, 30373, 302, 52606 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1917.4 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.37 ms, mean 41.48, p10 41.08, p90 41.92 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 3c3a5a4fb9700387
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 301, 220, 16, 16, 23, 80542, 1250, 468, 27126, 2431, 72091, 1097, 1218, 62380, 845, 300 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1923.9 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.71 ms, mean 41.75, p10 41.31, p90 42.19 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 4eb1d6df4b740e08
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 32646, 2046, 2347, 7567, 297, 268, 21781, 6908, 112268, 363, 220, 16, 20, 15, 15, 1219 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1914.5 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.58 ms, mean 42.47, p10 41.14, p90 45.50 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 2c7b70f3a4229beb
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 268, 5204, 23293, 1219, 2263, 11092, 6588, 1192, 12, 31, 78067, 5204, 25223, 220, 23, 16 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1920.7 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.74 ms, mean 42.83, p10 41.24, p90 47.58 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 9264b309f3878f98
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 352, 11055, 477, 301, 3833, 297, 7805, 1250, 468, 50059, 296, 268, 86003, 296, 268, 272 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1944.1 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 42.19 ms, mean 42.40, p10 41.59, p90 42.92 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 162cbacf3c20bc12
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 4966, 1308, 5609, 373, 4123, 73460, 5609, 11, 198, 4966, 1308, 28515, 24393, 373, 4123, 12852 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1966.4 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 42.00 ms, mean 42.01, p10 41.40, p90 42.62 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 8ef6ed60c5a7441d
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 394, 13336, 373, 19627, 17050, 78116, 74, 11, 94023, 11, 2636, 11, 2636, 11, 18026, 941 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1878.7 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.92 ms, mean 41.98, p10 41.34, p90 42.61 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 bb08aec7e125b755
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 220, 17, 500, 13336, 13, 220, 16, 13, 198, 449, 268, 300, 268, 99056, 373, 220 }
+RESULT ling-tp prompt: 1024 ids from 0 in 2223.3 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.67 ms, mean 41.71, p10 41.17, p90 42.29 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 1c45c0becbb21ba4
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 52735, 25, 198, 394, 944, 198, 305, 3262, 373, 1308, 373, 1254, 58, 15, 2192, 4187 }
+RESULT ling-tp prompt: 1024 ids from 0 in 2012.0 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.94 ms, mean 42.01, p10 41.50, p90 42.60 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 8128dfddd0da8ca2
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 760, 654, 2274, 352, 811, 7734, 2003, 30, 1376, 3805, 3805, 30, 1376, 811, 14325, 30 }
+RESULT ling-tp prompt: 1024 ids from 0 in 2003.8 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.96 ms, mean 42.02, p10 41.51, p90 42.62 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 c537ab1675ee91d8
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 13, 13, 501, 3882, 13, 198, 198, 22170, 366, 268, 4190, 7120, 31532, 15790, 11, 268 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1964.4 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 42.24 ms, mean 42.29, p10 41.78, p90 42.84 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 96cce216734aaefc
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 11757, 41513, 198, 18266, 16507, 220, 25, 220, 16, 198, 198, 477, 5483, 477, 25, 220 }
+RESULT ling-tp prompt: 1024 ids from 0 in 1983.2 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.96 ms, mean 42.04, p10 41.55, p90 42.58 over 1015
+RESULT ling-tp windows of 1: every row's logits and draws sha256 5ccf88036d51a40a
+RESULT ling-tp world 2: 1024 prompt ids, 1023 greedy rows; tokens { 2088, 8963, 1052, 477, 305, 477, 477, 2275, 477, 59915, 360, 100679, 296, 24803, 24803, 5285 }
+PASS ling-tp world 2: rows saved in q/runs/pack/j5
