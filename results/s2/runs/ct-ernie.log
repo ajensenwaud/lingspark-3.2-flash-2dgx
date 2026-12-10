@@ -1,0 +1,9 @@
+PASS ernie5_5-tfq6: A16: 256 rows x 10 picks of 512 experts (2048 x 2048, 4 bits): one call, steps of 4 and of 1, and each half of the experts on its own, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A16: against float64 on 4 rows' 40 slots (|g| up to 9.76), as rms over the reference's: SiTU's activations 1.919e-4 off (SwiGLU's 2.271e-1, the next expert's 1.321e0), down on them 1.813e-7 (the next expert's 1.360e0)
+PASS ernie5_5-tfq6: A8: 256 rows x 10 picks of 512 experts (2048 x 2048, 4 bits): one call, steps of 4 and of 1, and each half of the experts on its own, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A8: against float64 on 4 rows' 40 slots (|g| up to 9.75), as rms over the reference's: SiTU's activations 7.059e-4 off (SwiGLU's 2.270e-1, the next expert's 1.321e0), down on them 1.446e-7 (the next expert's 1.359e0)
+PASS ernie5_5-tfq6: the same codes flagged A8 take the int8 route: 5242863 of 5242880 outputs differ from A16
+PASS ernie5_5-tfq6: A16: 64 experts for 2560 slots: one call twice, steps of 4 and of 1, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A8: 64 experts for 2560 slots: one call twice, steps of 4 and of 1, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A16: a folder with moe_L01 and moe_L02 (512 experts, 4 bits): refused without the module; a 300-token prompt and 8 greedy draws { 728, 727, 726, 725, 724, 723, 722, 721 }, every step's logits byte-identical whole, again, in chunks, on two virtual ranks and on shuffled pool pages
+PASS ernie5_5-tfq6: A8: a folder with moe_L01 and moe_L02 (512 experts, 4 bits): refused without the module; a 300-token prompt and 8 greedy draws { 728, 727, 726, 725, 724, 723, 722, 721 }, every step's logits byte-identical whole, again, in chunks, on two virtual ranks and on shuffled pool pages

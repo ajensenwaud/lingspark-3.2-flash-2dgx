@@ -1,0 +1,82 @@
+[
+ {
+  "tokens": 512,
+  "cached": 54,
+  "ttft": 0.12,
+  "decode_tps": 29.93,
+  "secs": 17.07,
+  "t1": 1098851.603179117,
+  "t2": 1098868.675704409,
+  "sha": "0b66d179ecf6713b",
+  "spec": {
+   "rounds": 239,
+   "drafted": 477,
+   "accepted": 272
+  },
+  "prompt": "chat",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 59,
+  "ttft": 0.13,
+  "decode_tps": 31.89,
+  "secs": 16.03,
+  "t1": 1098868.801612303,
+  "t2": 1098884.827742464,
+  "sha": "b9cf46bfc182982c",
+  "spec": {
+   "rounds": 227,
+   "drafted": 420,
+   "accepted": 284
+  },
+  "prompt": "code",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 96,
+  "ttft": 0.13,
+  "decode_tps": 32.75,
+  "secs": 15.6,
+  "t1": 1098884.959725969,
+  "t2": 1098900.560529092,
+  "sha": "6fcb2e297d0ae7ec",
+  "spec": {
+   "rounds": 193,
+   "drafted": 593,
+   "accepted": 318
+  },
+  "prompt": "agent",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 54,
+  "ttft": 0.12,
+  "decode_tps": 27.47,
+  "secs": 18.6,
+  "t1": 1098900.684450799,
+  "t2": 1098919.284103892,
+  "sha": "67b3fb01d3a27b2f",
+  "spec": {
+   "rounds": 285,
+   "drafted": 355,
+   "accepted": 226
+  },
+  "prompt": "report",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ }
+]

@@ -1,0 +1,20 @@
+chat     mtp    x2:  18.26 tok/s agg 36.59, ttft 0.13s, 512 tok, cached 54, sha 0b66d179ecf6713b, spec {'rounds': 371, 'drafted': 216, 'accepted': 140}
+code     mtp    x2:  24.08 tok/s agg 36.59, ttft 0.48s, 512 tok, cached 59, sha b9cf46bfc182982c, spec {'rounds': 274, 'drafted': 267, 'accepted': 237}
+chat     plain  x2:  14.87 tok/s agg 29.79, ttft 0.12s, 512 tok, cached 54, sha 0b66d179ecf6713b, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     plain  x2:  15.02 tok/s agg 29.79, ttft 0.47s, 512 tok, cached 59, sha b9cf46bfc182982c, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     mtp    x2:  21.98 tok/s agg 38.42, ttft 0.13s, 512 tok, cached 59, sha b9cf46bfc182982c, spec {'rounds': 286, 'drafted': 255, 'accepted': 225}
+agent    mtp    x2:  19.43 tok/s agg 38.42, ttft 0.49s, 512 tok, cached 96, sha 6fcb2e297d0ae7ec, spec {'rounds': 331, 'drafted': 274, 'accepted': 180}
+code     plain  x2:  14.88 tok/s agg 29.81, ttft 0.12s, 512 tok, cached 59, sha b9cf46bfc182982c, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    plain  x2:  15.03 tok/s agg 29.81, ttft 0.47s, 512 tok, cached 96, sha 6fcb2e297d0ae7ec, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    mtp    x2:  18.57 tok/s agg 33.04, ttft 0.49s, 512 tok, cached 96, sha 6fcb2e297d0ae7ec, spec {'rounds': 366, 'drafted': 189, 'accepted': 145}
+report   mtp    x2:  16.49 tok/s agg 33.04, ttft 0.13s, 512 tok, cached 54, sha 67b3fb01d3a27b2f, spec {'rounds': 413, 'drafted': 141, 'accepted': 98}
+agent    plain  x2:  15.14 tok/s agg 30.03, ttft 0.47s, 512 tok, cached 96, sha 6fcb2e297d0ae7ec, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   plain  x2:  14.99 tok/s agg 30.03, ttft 0.12s, 512 tok, cached 54, sha 67b3fb01d3a27b2f, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   mtp    x2:  15.10 tok/s agg 29.42, ttft 0.13s, 512 tok, cached 54, sha 67b3fb01d3a27b2f, spec {'rounds': 465, 'drafted': 65, 'accepted': 46}
+chat     mtp    x2:  14.83 tok/s agg 29.42, ttft 0.49s, 512 tok, cached 54, sha 0b66d179ecf6713b, spec {'rounds': 479, 'drafted': 53, 'accepted': 32}
+report   plain  x2:  15.03 tok/s agg 30.12, ttft 0.12s, 512 tok, cached 54, sha 67b3fb01d3a27b2f, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     plain  x2:  15.18 tok/s agg 30.12, ttft 0.46s, 512 tok, cached 54, sha 0b66d179ecf6713b, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS

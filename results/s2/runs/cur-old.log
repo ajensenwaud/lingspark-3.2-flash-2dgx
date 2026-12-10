@@ -1,0 +1,25 @@
+info: rank 0: liveness lines from 1 ranks on port 29682
+info: rank 0: NCCL id 372bfde8 sent
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+RESULT ling-tp prompt: 256 ids from 0 in 609.8 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.51 ms, mean 41.53, p10 41.06, p90 42.03 over 247
+RESULT ling-tp windows of 1: every row's logits and draws sha256 45f38883da2e1527
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 608.4 ms
+RESULT ling-tp windows of 2: 254/254 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 2 rows: median 59.40 ms, mean 59.44, p10 58.54, p90 60.40 over 247
+RESULT ling-tp windows of 2: every row's logits and draws sha256 1696369d37539d84
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 608.2 ms
+RESULT ling-tp windows of 4: 759/759 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 4 rows: median 94.86 ms, mean 94.91, p10 93.48, p90 96.37 over 245
+RESULT ling-tp windows of 4: every row's logits and draws sha256 5564cd44aff2e304
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 607.0 ms
+RESULT ling-tp windows of 8: 1757/1757 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 8 rows: median 168.46 ms, mean 168.47, p10 166.83, p90 170.25 over 241
+RESULT ling-tp windows of 8: every row's logits and draws sha256 95e6ded748d1cab1
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+PASS ling-tp world 2: rows saved in /w/runs/cur-old

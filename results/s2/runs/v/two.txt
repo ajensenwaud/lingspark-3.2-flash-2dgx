@@ -1,0 +1,20 @@
+chat     mtp    x2:  18.28 tok/s agg 36.18, ttft 0.48s, 512 tok, cached 54, sha bbcc0901e8fc250d, spec {'rounds': 380, 'drafted': 212, 'accepted': 131}
+code     mtp    x2:  23.50 tok/s agg 36.18, ttft 0.13s, 512 tok, cached 59, sha cefd9cf0a7c359e1, spec {'rounds': 280, 'drafted': 276, 'accepted': 231}
+chat     plain  x2:  15.12 tok/s agg 29.99, ttft 0.46s, 512 tok, cached 54, sha bbcc0901e8fc250d, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     plain  x2:  14.97 tok/s agg 29.99, ttft 0.12s, 512 tok, cached 59, sha cefd9cf0a7c359e1, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     mtp    x2:  19.84 tok/s agg 39.23, ttft 0.48s, 512 tok, cached 59, sha cefd9cf0a7c359e1, spec {'rounds': 320, 'drafted': 234, 'accepted': 191}
+agent    mtp    x2:  21.36 tok/s agg 39.23, ttft 0.13s, 512 tok, cached 96, sha f630836dddf8a7e0, spec {'rounds': 288, 'drafted': 282, 'accepted': 223}
+code     plain  x2:  14.90 tok/s agg 29.86, ttft 0.12s, 512 tok, cached 59, sha cefd9cf0a7c359e1, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    plain  x2:  15.05 tok/s agg 29.86, ttft 0.47s, 512 tok, cached 96, sha f630836dddf8a7e0, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    mtp    x2:  24.21 tok/s agg 37.96, ttft 0.48s, 512 tok, cached 96, sha f630836dddf8a7e0, spec {'rounds': 265, 'drafted': 312, 'accepted': 246}
+report   mtp    x2:  18.94 tok/s agg 37.96, ttft 0.13s, 512 tok, cached 54, sha 382fe16869ad50e8, spec {'rounds': 349, 'drafted': 223, 'accepted': 162}
+agent    plain  x2:  14.98 tok/s agg 30.01, ttft 0.12s, 512 tok, cached 96, sha f630836dddf8a7e0, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   plain  x2:  15.13 tok/s agg 30.01, ttft 0.46s, 512 tok, cached 54, sha 382fe16869ad50e8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   mtp    x2:  18.12 tok/s agg 36.30, ttft 0.13s, 512 tok, cached 54, sha 382fe16869ad50e8, spec {'rounds': 371, 'drafted': 180, 'accepted': 140}
+chat     mtp    x2:  20.53 tok/s agg 36.30, ttft 0.48s, 512 tok, cached 54, sha bbcc0901e8fc250d, spec {'rounds': 326, 'drafted': 238, 'accepted': 185}
+report   plain  x2:  15.13 tok/s agg 30.02, ttft 0.46s, 512 tok, cached 54, sha 382fe16869ad50e8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     plain  x2:  14.98 tok/s agg 30.02, ttft 0.12s, 512 tok, cached 54, sha bbcc0901e8fc250d, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS

@@ -1,0 +1,14 @@
+chat     mtp    x1:  32.28 tok/s, ttft 0.39s, 512 tok, cached 11, sha bbcc0901e8fc250d, spec {'rounds': 234, 'drafted': 510, 'accepted': 277}
+code     mtp    x1:  33.61 tok/s, ttft 0.41s, 512 tok, cached 11, sha cefd9cf0a7c359e1, spec {'rounds': 226, 'drafted': 483, 'accepted': 285}
+agent    mtp    x1:  36.10 tok/s, ttft 0.51s, 512 tok, cached 11, sha f630836dddf8a7e0, spec {'rounds': 176, 'drafted': 634, 'accepted': 335}
+report   mtp    x1:  34.03 tok/s, ttft 0.4s, 512 tok, cached 11, sha 382fe16869ad50e8, spec {'rounds': 221, 'drafted': 483, 'accepted': 290}
+rust     mtp    x1:  36.28 tok/s, ttft 0.43s, 512 tok, cached 11, sha a14af625297d7318, spec {'rounds': 208, 'drafted': 444, 'accepted': 303}
+zh       mtp    x1:  30.64 tok/s, ttft 0.32s, 512 tok, cached 11, sha 7d0a91b329d23268, spec {'rounds': 245, 'drafted': 536, 'accepted': 266}
+long16k  mtp    x1:  36.45 tok/s, ttft 43.33s, 512 tok, cached 11, sha 7955e7a5991f2d2f, spec {'rounds': 150, 'drafted': 668, 'accepted': 361}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS
+rust     arms equal: PASS
+zh       arms equal: PASS
+long16k  arms equal: PASS

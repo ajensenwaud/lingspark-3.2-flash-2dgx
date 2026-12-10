@@ -1,0 +1,233 @@
+00:59:05 start
+rc=0
+PASS nonfinite cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): the stated rule holds: each row's single-row launch's bytes: a NaN or an infinity in a row's x reaches that row's outputs alike
+PASS repeat cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): five runs byte-identical (16384 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): 13 shapes bit-equal to the kernel it replaces (worst 0.000 of the bound), 0 edges refused by the kernel
+PASS sums cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): within its bound at k 4096; fp16 sums would miss infx, bf16 1.0x (K sums of int8 weights times rotated fp32 x: no input makes them exact in fp32, so gate 4 proves fp16's miss alone)
+PASS nonfinite cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): the stated rule holds: each row's single-row launch's bytes: a NaN or an infinity in a row's x reaches that row's outputs alike
+PASS repeat cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): five runs byte-identical (16384 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): 13 shapes bit-equal to the kernel it replaces (worst 0.000 of the bound), 0 edges refused by the kernel
+PASS sums cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): within its bound at k 4096; fp16 sums would miss infx, bf16 1.3x (K sums of int8 weights times rotated fp32 x: no input makes them exact in fp32, so gate 4 proves fp16's miss alone)
+FAIL shapes control: tfq6 A16 decode with main's row-count split posing as its rows' single-row launches: at 3x5120x4096 its bytes differ from each row's single-row tf_tfq6_decode_a16 launch's from byte 10186
+SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed
+rc=0
+PASS ernie5_5-tfq6: A16: 256 rows x 10 picks of 512 experts (2048 x 2048, 4 bits): one call, steps of 4 and of 1, and each half of the experts on its own, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A16: against float64 on 4 rows' 40 slots (|g| up to 9.76), as rms over the reference's: SiTU's activations 1.919e-4 off (SwiGLU's 2.271e-1, the next expert's 1.321e0), down on them 1.813e-7 (the next expert's 1.360e0)
+PASS ernie5_5-tfq6: A8: 256 rows x 10 picks of 512 experts (2048 x 2048, 4 bits): one call, steps of 4 and of 1, and each half of the experts on its own, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A8: against float64 on 4 rows' 40 slots (|g| up to 9.75), as rms over the reference's: SiTU's activations 7.059e-4 off (SwiGLU's 2.270e-1, the next expert's 1.321e0), down on them 1.446e-7 (the next expert's 1.359e0)
+PASS ernie5_5-tfq6: the same codes flagged A8 take the int8 route: 5242863 of 5242880 outputs differ from A16
+PASS ernie5_5-tfq6: A16: 64 experts for 2560 slots: one call twice, steps of 4 and of 1, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A8: 64 experts for 2560 slots: one call twice, steps of 4 and of 1, byte-identical in 5242880 outputs
+PASS ernie5_5-tfq6: A16: a folder with moe_L01 and moe_L02 (512 experts, 4 bits): refused without the module; a 300-token prompt and 8 greedy draws { 728, 727, 726, 725, 724, 723, 722, 721 }, every step's logits byte-identical whole, again, in chunks, on two virtual ranks and on shuffled pool pages
+PASS ernie5_5-tfq6: A8: a folder with moe_L01 and moe_L02 (512 experts, 4 bits): refused without the module; a 300-token prompt and 8 greedy draws { 728, 727, 726, 725, 724, 723, 722, 721 }, every step's logits byte-identical whole, again, in chunks, on two virtual ranks and on shuffled pool pages
+rc=0
+PASS nonfinite cuda ling glue tf_ling_add (bf16 x + y): 3 non-finite and 20477 finite outputs match the float64 classes
+PASS repeat cuda ling glue tf_ling_add (bf16 x + y): five runs byte-identical (8192 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_add (bf16 x + y): 6 shapes within the float64 bound (worst 0.996 of the bound), 0 edges refused by the kernel
+PASS nonfinite cuda ling glue tf_ling_combine (by slot, + shared): 3 non-finite and 20477 finite outputs match the float64 classes
+PASS repeat cuda ling glue tf_ling_combine (by slot, + shared): five runs byte-identical (8192 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_combine (by slot, + shared): 8 shapes within the float64 bound (worst 0.991 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling glue tf_ling_combine (by slot, + shared): exact sums at k 8, where fp16 sums would miss by infx and bf16 by 256x
+PASS nonfinite cuda ling glue tf_ling_combine (by expert, + shared): 3 non-finite and 20477 finite outputs match the float64 classes
+PASS repeat cuda ling glue tf_ling_combine (by expert, + shared): five runs byte-identical (8192 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_combine (by expert, + shared): 8 shapes within the float64 bound (worst 0.980 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling glue tf_ling_combine (by expert, + shared): exact sums at k 8, where fp16 sums would miss by infx and bf16 by 256x
+PASS nonfinite cuda ling glue tf_ling_copy_rows (16-byte rows): the stated rule holds: bytes move as they are, NaN payloads included
+PASS repeat cuda ling glue tf_ling_copy_rows (16-byte rows): five runs byte-identical (8208 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_copy_rows (16-byte rows): 6 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+PASS nonfinite cuda ling glue tf_ling_copy_rows (byte rows): the stated rule holds: bytes move as they are, NaN payloads included
+PASS repeat cuda ling glue tf_ling_copy_rows (byte rows): five runs byte-identical (3465 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_copy_rows (byte rows): 6 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_512 (no limit): 4 non-finite and 25596 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_512 (no limit): five runs byte-identical (10240 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_512 (no limit): 5 shapes within the float64 bound (worst 0.913 of the bound), 0 edges refused by the kernel
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_512 (limit 7): 2 non-finite and 25598 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_512 (limit 7): five runs byte-identical (10240 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_512 (limit 7): 5 shapes within the float64 bound (worst 0.923 of the bound), 0 edges refused by the kernel
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_64 (no limit): 4 non-finite and 3196 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_64 (no limit): five runs byte-identical (1280 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_64 (no limit): 5 shapes within the float64 bound (worst 0.893 of the bound), 0 edges refused by the kernel
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_512 64-sums: 4 non-finite and 396 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_512 64-sums: five runs byte-identical (320 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_512 64-sums: 5 shapes within the float64 bound (worst 0.180 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling ling_act tf_ling_swiglu_512 64-sums: exact sums at k 64, where fp16 sums would miss by infx and bf16 by 479349x
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_64 64-sums: 4 non-finite and 46 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_64 64-sums: five runs byte-identical (40 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_64 64-sums: 5 shapes within the float64 bound (worst 0.182 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling ling_act tf_ling_swiglu_64 64-sums: exact sums at k 64, where fp16 sums would miss by infx and bf16 by 144631x
+PASS nonfinite cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): 2178 non-finite and 1918 finite outputs match the float64 classes
+PASS repeat cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): five runs byte-identical (65536 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): 3 shapes within the float64 bound (worst 0.144 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): within its bound at k 2048; fp16 sums would miss 0x, bf16 0.2x (online softmax over 64-key tiles carried across key blocks: no input makes its sums exact in fp32)
+SUMMARY ling: 11 kernels, 11 pass gates 1-4, 0 fail, 0 known findings
+rc=0
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 1: a16 42.9 us, a16 rows 42.9, a8 decode 45.8, a8 mma 64.8; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 2: a16 69.5 us, a16 rows 55.9, a8 decode 60.1, a8 mma 68.5; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 3: a16 78.1 us, a16 rows 57.3, a8 decode 65.7, a8 mma 72.7; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 4: a16 96.6 us, a16 rows 62.4, a8 decode 78.7, a8 mma 67.9; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 8: a16 170.2 us, a16 rows 67.3, a8 decode 131.9, a8 mma 64.7; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 1: a16 59.5 us, a16 rows 59.6, a8 decode 54.4, a8 mma 67.5; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 2: a16 80.8 us, a16 rows 84.1, a8 decode 76.4, a8 mma 68.2; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 3: a16 98.9 us, a16 rows 87.0, a8 decode 87.1, a8 mma 69.0; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 4: a16 124.8 us, a16 rows 89.4, a8 decode 100.3, a8 mma 67.7; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 8: a16 206.4 us, a16 rows 106.5, a8 decode 163.2, a8 mma 67.7; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 1: a16 22.1 us, a16 rows 17.4, a8 decode 21.8, a8 mma 69.8; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 2: a16 17.5 us, a16 rows 25.6, a8 decode 21.7, a8 mma 69.7; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 3: a16 20.1 us, a16 rows 26.8, a8 decode 21.9, a8 mma 69.8; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 4: a16 24.9 us, a16 rows 27.2, a8 decode 24.7, a8 mma 74.2; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 8: a16 40.7 us, a16 rows 32.7, a8 decode 36.7, a8 mma 69.9; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 1: a16 15.8 us, a16 rows 15.8, a8 decode 20.2, a8 mma 21.5; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 2: a16 19.0 us, a16 rows 20.3, a8 decode 20.0, a8 mma 21.5; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 3: a16 25.2 us, a16 rows 22.5, a8 decode 24.4, a8 mma 21.2; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 4: a16 30.3 us, a16 rows 20.8, a8 decode 27.4, a8 mma 23.8; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 8: a16 41.7 us, a16 rows 22.8, a8 decode 42.5, a8 mma 21.0; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 1: a16 1157.5 us, a16 rows 1158.0, a8 decode 1174.3, a8 mma 1073.3; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 2: a16 2222.2 us, a16 rows 1202.6, a8 decode 2301.7, a8 mma 1060.9; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 3: a16 3336.3 us, a16 rows 1228.3, a8 decode 3448.0, a8 mma 1072.9; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 4: a16 4461.2 us, a16 rows 1238.0, a8 decode 4584.5, a8 mma 1067.7; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 8: a16 8889.4 us, a16 rows 1316.2, a8 decode 9144.2, a8 mma 1074.3; rows == one row: { true, true, true, true }
+PASS tfq6-rows-bench: every row of the rows kernel and of the int8 tensor-core kernel equals its one-row launch
+01:00:09 new: shared projections, wide experts
+rank0 rc=0
+RESULT ling-tp prompt: 256 ids from 0 in 664.1 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.38 ms, mean 41.39, p10 40.83, p90 41.96 over 247
+RESULT ling-tp windows of 1: every row's logits and draws sha256 4e318b8df302b610
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 18, 13, 16, 16, 296, 22, 67, 68, 66, 16, 20, 1463, 25, 1088, 95269, 352 }
+RESULT ling-tp prompt: 256 ids from 0 in 664.8 ms
+RESULT ling-tp windows of 2: 254/254 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 2 rows: median 55.46 ms, mean 55.48, p10 54.19, p90 56.71 over 247
+RESULT ling-tp windows of 2: every row's logits and draws sha256 46e4730bff5a5c85
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 18, 13, 16, 16, 296, 22, 67, 68, 66, 16, 20, 1463, 25, 1088, 95269, 352 }
+RESULT ling-tp prompt: 256 ids from 0 in 662.3 ms
+RESULT ling-tp windows of 3: 507/507 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 3 rows: median 61.54 ms, mean 61.57, p10 60.46, p90 62.78 over 246
+RESULT ling-tp windows of 3: every row's logits and draws sha256 ae8760c32017c093
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 18, 13, 16, 16, 296, 22, 67, 68, 66, 16, 20, 1463, 25, 1088, 95269, 352 }
+RESULT ling-tp prompt: 256 ids from 0 in 664.3 ms
+RESULT ling-tp windows of 4: 759/759 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 4 rows: median 72.45 ms, mean 72.28, p10 70.71, p90 73.85 over 245
+RESULT ling-tp windows of 4: every row's logits and draws sha256 3e2e06dd9d89b117
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 18, 13, 16, 16, 296, 22, 67, 68, 66, 16, 20, 1463, 25, 1088, 95269, 352 }
+RESULT ling-tp prompt: 256 ids from 0 in 661.3 ms
+RESULT ling-tp windows of 5: 1010/1010 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 5 rows: median 78.61 ms, mean 78.66, p10 76.92, p90 80.56 over 244
+RESULT ling-tp windows of 5: every row's logits and draws sha256 e1469c8b4098b17e
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 18, 13, 16, 16, 296, 22, 67, 68, 66, 16, 20, 1463, 25, 1088, 95269, 352 }
+RESULT ling-tp prompt: 256 ids from 0 in 666.2 ms
+RESULT ling-tp windows of 6: 1260/1260 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 6 rows: median 85.18 ms, mean 85.06, p10 82.94, p90 86.79 over 243
+RESULT ling-tp windows of 6: every row's logits and draws sha256 df598349d9677cec
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 18, 13, 16, 16, 296, 22, 67, 68, 66, 16, 20, 1463, 25, 1088, 95269, 352 }
+RESULT ling-tp prompt: 256 ids from 0 in 664.2 ms
+RESULT ling-tp windows of 8: 1757/1757 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 8 rows: median 102.09 ms, mean 101.83, p10 98.82, p90 103.97 over 241
+RESULT ling-tp windows of 8: every row's logits and draws sha256 27091e45aae90e34
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 18, 13, 16, 16, 296, 22, 67, 68, 66, 16, 20, 1463, 25, 1088, 95269, 352 }
+RESULT ling-tp prompt: 256 ids from 0 in 609.9 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.89 ms, mean 41.92, p10 41.41, p90 42.53 over 247
+RESULT ling-tp windows of 1: every row's logits and draws sha256 45f38883da2e1527
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 611.9 ms
+RESULT ling-tp windows of 2: 254/254 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 2 rows: median 55.93 ms, mean 55.89, p10 54.61, p90 57.32 over 247
+RESULT ling-tp windows of 2: every row's logits and draws sha256 1696369d37539d84
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 610.7 ms
+RESULT ling-tp windows of 3: 507/507 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 3 rows: median 62.08 ms, mean 62.05, p10 60.64, p90 63.24 over 246
+RESULT ling-tp windows of 3: every row's logits and draws sha256 ff3bd12f870957a7
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 608.9 ms
+RESULT ling-tp windows of 4: 759/759 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 4 rows: median 72.57 ms, mean 72.60, p10 71.06, p90 74.20 over 245
+RESULT ling-tp windows of 4: every row's logits and draws sha256 5564cd44aff2e304
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 609.3 ms
+RESULT ling-tp windows of 5: 1010/1010 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 5 rows: median 78.79 ms, mean 78.79, p10 77.05, p90 80.44 over 244
+RESULT ling-tp windows of 5: every row's logits and draws sha256 1617aa5cf7bff0c4
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 609.5 ms
+RESULT ling-tp windows of 6: 1260/1260 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 6 rows: median 84.81 ms, mean 84.83, p10 82.73, p90 86.91 over 243
+RESULT ling-tp windows of 6: every row's logits and draws sha256 b8157554a249dfd7
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 609.4 ms
+RESULT ling-tp windows of 8: 1757/1757 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 8 rows: median 101.08 ms, mean 100.98, p10 98.58, p90 103.30 over 241
+RESULT ling-tp windows of 8: every row's logits and draws sha256 95e6ded748d1cab1
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 575.2 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.13 ms, mean 41.22, p10 40.89, p90 41.75 over 247
+RESULT ling-tp windows of 1: every row's logits and draws sha256 109aea7ba86ad6f4
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 301, 268, 29661, 14269, 403, 11, 301, 268, 9256, 10604, 352, 5555, 2602, 2274, 1594, 13 }
+RESULT ling-tp prompt: 256 ids from 0 in 573.3 ms
+RESULT ling-tp windows of 2: 254/254 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 2 rows: median 53.99 ms, mean 54.26, p10 53.37, p90 55.37 over 247
+RESULT ling-tp windows of 2: every row's logits and draws sha256 7085c5ffd44eb097
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 301, 268, 29661, 14269, 403, 11, 301, 268, 9256, 10604, 352, 5555, 2602, 2274, 1594, 13 }
+RESULT ling-tp prompt: 256 ids from 0 in 574.2 ms
+RESULT ling-tp windows of 3: 507/507 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 3 rows: median 60.98 ms, mean 61.00, p10 60.06, p90 62.06 over 246
+RESULT ling-tp windows of 3: every row's logits and draws sha256 732736d93ac8704c
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 301, 268, 29661, 14269, 403, 11, 301, 268, 9256, 10604, 352, 5555, 2602, 2274, 1594, 13 }
+RESULT ling-tp prompt: 256 ids from 0 in 574.5 ms
+RESULT ling-tp windows of 4: 759/759 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 4 rows: median 70.39 ms, mean 70.30, p10 68.99, p90 71.46 over 245
+RESULT ling-tp windows of 4: every row's logits and draws sha256 4198a42c316cf194
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 301, 268, 29661, 14269, 403, 11, 301, 268, 9256, 10604, 352, 5555, 2602, 2274, 1594, 13 }
+RESULT ling-tp prompt: 256 ids from 0 in 573.9 ms
+RESULT ling-tp windows of 5: 1010/1010 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 5 rows: median 76.15 ms, mean 76.14, p10 75.25, p90 77.04 over 244
+RESULT ling-tp windows of 5: every row's logits and draws sha256 52bbf9952fc8546f
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 301, 268, 29661, 14269, 403, 11, 301, 268, 9256, 10604, 352, 5555, 2602, 2274, 1594, 13 }
+RESULT ling-tp prompt: 256 ids from 0 in 574.4 ms
+RESULT ling-tp windows of 6: 1260/1260 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 6 rows: median 80.46 ms, mean 80.54, p10 79.47, p90 81.79 over 243
+RESULT ling-tp windows of 6: every row's logits and draws sha256 bc2f10b9f52af370
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 301, 268, 29661, 14269, 403, 11, 301, 268, 9256, 10604, 352, 5555, 2602, 2274, 1594, 13 }
+RESULT ling-tp prompt: 256 ids from 0 in 573.6 ms
+RESULT ling-tp windows of 8: 1757/1757 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 8 rows: median 95.60 ms, mean 95.62, p10 94.77, p90 96.52 over 241
+RESULT ling-tp windows of 8: every row's logits and draws sha256 a417c87bad367e59
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 301, 268, 29661, 14269, 403, 11, 301, 268, 9256, 10604, 352, 5555, 2602, 2274, 1594, 13 }
+RESULT ling-tp prompt: 256 ids from 0 in 574.1 ms
+RESULT ling-tp windows of 1: 0/0 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 1 rows: median 41.20 ms, mean 41.26, p10 40.93, p90 41.74 over 247
+RESULT ling-tp windows of 1: every row's logits and draws sha256 9548f2dd4c765645
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 958, 401, 20984, 76989, 311, 198, 198, 23989, 15472, 3206, 63555, 81578, 1450, 100139, 279, 399 }
+RESULT ling-tp prompt: 256 ids from 0 in 573.9 ms
+RESULT ling-tp windows of 2: 254/254 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 2 rows: median 54.34 ms, mean 54.47, p10 53.62, p90 55.55 over 247
+RESULT ling-tp windows of 2: every row's logits and draws sha256 0e86f51c8aabb9e0
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 958, 401, 20984, 76989, 311, 198, 198, 23989, 15472, 3206, 63555, 81578, 1450, 100139, 279, 399 }
+RESULT ling-tp prompt: 256 ids from 0 in 573.1 ms
+RESULT ling-tp windows of 3: 507/507 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 3 rows: median 60.72 ms, mean 60.79, p10 59.91, p90 61.75 over 246
+RESULT ling-tp windows of 3: every row's logits and draws sha256 c32ed2de82bef51c
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 958, 401, 20984, 76989, 311, 198, 198, 23989, 15472, 3206, 63555, 81578, 1450, 100139, 279, 399 }
+RESULT ling-tp prompt: 256 ids from 0 in 573.4 ms
+RESULT ling-tp windows of 4: 759/759 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 4 rows: median 70.63 ms, mean 70.47, p10 69.14, p90 71.47 over 245
+RESULT ling-tp windows of 4: every row's logits and draws sha256 663634339dd2ae26
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 958, 401, 20984, 76989, 311, 198, 198, 23989, 15472, 3206, 63555, 81578, 1450, 100139, 279, 399 }
+RESULT ling-tp prompt: 256 ids from 0 in 572.5 ms
+RESULT ling-tp windows of 5: 1010/1010 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 5 rows: median 76.60 ms, mean 76.57, p10 75.55, p90 77.66 over 244
+RESULT ling-tp windows of 5: every row's logits and draws sha256 856073a9ed7852cf
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 958, 401, 20984, 76989, 311, 198, 198, 23989, 15472, 3206, 63555, 81578, 1450, 100139, 279, 399 }
+RESULT ling-tp prompt: 256 ids from 0 in 573.7 ms
+RESULT ling-tp windows of 6: 1260/1260 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 6 rows: median 81.42 ms, mean 81.37, p10 79.94, p90 82.71 over 243
+RESULT ling-tp windows of 6: every row's logits and draws sha256 b2ca9ff6abecc61e
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 958, 401, 20984, 76989, 311, 198, 198, 23989, 15472, 3206, 63555, 81578, 1450, 100139, 279, 399 }
+RESULT ling-tp prompt: 256 ids from 0 in 572.1 ms
+RESULT ling-tp windows of 8: 1757/1757 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 8 rows: median 96.16 ms, mean 96.28, p10 95.29, p90 97.39 over 241
+RESULT ling-tp windows of 8: every row's logits and draws sha256 8b81597ffaf2d5ec
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 958, 401, 20984, 76989, 311, 198, 198, 23989, 15472, 3206, 63555, 81578, 1450, 100139, 279, 399 }
+PASS ling-tp world 2: rows saved in /w/runs/cur-new
+PASS ling-tp rank 1: followed rank 0's steps to its end

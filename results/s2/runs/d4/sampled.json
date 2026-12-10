@@ -1,0 +1,142 @@
+[
+ {
+  "tokens": 512,
+  "cached": 54,
+  "ttft": 0.13,
+  "decode_tps": 31.72,
+  "secs": 16.11,
+  "t1": 1098313.885036992,
+  "t2": 1098329.993786159,
+  "sha": "0b66d179ecf6713b",
+  "spec": {
+   "rounds": 239,
+   "drafted": 509,
+   "accepted": 272
+  },
+  "prompt": "chat",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 59,
+  "ttft": 0.14,
+  "decode_tps": 33.88,
+  "secs": 15.08,
+  "t1": 1098330.129680553,
+  "t2": 1098345.211469303,
+  "sha": "b9cf46bfc182982c",
+  "spec": {
+   "rounds": 222,
+   "drafted": 473,
+   "accepted": 289
+  },
+  "prompt": "code",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 96,
+  "ttft": 0.14,
+  "decode_tps": 34.43,
+  "secs": 14.84,
+  "t1": 1098345.350895238,
+  "t2": 1098360.193961009,
+  "sha": "6fcb2e297d0ae7ec",
+  "spec": {
+   "rounds": 193,
+   "drafted": 615,
+   "accepted": 318
+  },
+  "prompt": "agent",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 54,
+  "ttft": 0.14,
+  "decode_tps": 30.76,
+  "secs": 16.61,
+  "t1": 1098360.330959262,
+  "t2": 1098376.942946632,
+  "sha": "67b3fb01d3a27b2f",
+  "spec": {
+   "rounds": 246,
+   "drafted": 525,
+   "accepted": 265
+  },
+  "prompt": "report",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 64,
+  "ttft": 0.14,
+  "decode_tps": 35.74,
+  "secs": 14.3,
+  "t1": 1098377.080266429,
+  "t2": 1098391.376709846,
+  "sha": "5bf64b951cbd2ec3",
+  "spec": {
+   "rounds": 210,
+   "drafted": 448,
+   "accepted": 301
+  },
+  "prompt": "rust",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 34,
+  "ttft": 0.13,
+  "decode_tps": 31.08,
+  "secs": 16.44,
+  "t1": 1098391.509430372,
+  "t2": 1098407.951892873,
+  "sha": "8adf04403c3fdfcf",
+  "spec": {
+   "rounds": 243,
+   "drafted": 518,
+   "accepted": 268
+  },
+  "prompt": "zh",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ },
+ {
+  "tokens": 512,
+  "cached": 16998,
+  "ttft": 1.1,
+  "decode_tps": 34.29,
+  "secs": 14.9,
+  "t1": 1098409.054056804,
+  "t2": 1098423.955877093,
+  "sha": "8b96d6299575b20e",
+  "spec": {
+   "rounds": 182,
+   "drafted": 620,
+   "accepted": 329
+  },
+  "prompt": "long16k",
+  "arm": "mtp",
+  "sampled": true,
+  "streams": 1,
+  "tag": ""
+ }
+]

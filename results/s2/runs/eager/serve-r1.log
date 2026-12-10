@@ -1,0 +1,8 @@
+info: the CUDA host reads 116.50 GiB free
+info: the CUDA host reads 116.49 GiB free
+info: rank 1: liveness line to rank 0 connected after 1 tries
+info: rank 1: NCCL id 372bfde8 taken
+info: ling: the MTP layer (layer 72) drafts
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 1 gathers by RoCE writes up to the cap, NCCL past it
+info: checkpoint digest: 2.4 GiB read in 255.1 s, 0/1 cached files

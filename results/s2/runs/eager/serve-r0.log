@@ -1,0 +1,152 @@
+info: the CUDA host reads 117.21 GiB free
+info: the CUDA host reads 117.20 GiB free
+info: rank 0: liveness lines from 1 ranks on port 29682
+info: rank 0: NCCL id 372bfde8 sent
+info: ling: the MTP layer (layer 72) drafts
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+info: checkpoint digest: 2.4 GiB read in 255.1 s, 0/1 cached files
+[tensorfold] chat template: the checkpoint's
+warning: libtfgrammar.so is required for structured output and required tool calls (HTTP 400 when missing); restore the matching release archive's lib/ directory or run zig build grammar -Dxgrammar=DIR; prepare DIR with git clone --branch v0.2.8 --recurse-submodules https://github.com/mlc-ai/xgrammar
+[tensorfold] CUDA sm_121 device 0 (NVIDIA GB10, memory shared with the host): model 93.82 GiB; 2 streams at once, 3.13 GiB each at a 262144-token window, of 13.9 GiB left after a 5.0 GiB reserve; prompts in passes of up to 1024 rows, a 8.0 GiB prompt cache; own glue kernels
+[tensorfold] profile: stable; registered overrides: none
+[tensorfold] serving ling at http://127.0.0.1:8911/v1 (sampling: temperature 1.0, top_k 20, top_p 0.95; drafts: MTP + copies; context: 262144; loaded in 257.6s)
+[tensorfold] request limits: images none, videos none; context 262144 tokens; reply at most 262143 tokens (2048 without max_tokens); tools accepted, tool_choice "required" refused
+[tensorfold] thinking on (the chat template's default): replies reason in reasoning_content before the answer in content, and max_tokens counts both. --no-thinking turns it off; a request can send chat_template_kwargs {"enable_thinking": false}
+[tensorfold] 127.0.0.1 "GET /v1/models HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 24 tokens, resumed at 0, kept 2; 2 states, 261 MiB and 0 MiB spare of 8192 MiB (hits 0, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 0, 1 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 0, 1, 1 }
+info: ling mtp timing: verify rows 2: 1 calls, 60.179 ms
+info: ling mtp timing: verify rows 3: 2 calls, 69.598 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.092 ms
+info: ling mtp timing: draft depth 1: 1 calls, 2.599 ms
+info: ling mtp timing: draft depth 2: 2 calls, 5.789 ms
+[tensorfold] done chatcmpl-a16350239f749e2383b9b11bd386d142 prompt=24 cached=0 thinking=False effort=none tokens=8 sha=90edef3d4b51 finish=length rounds=3 accepted=4/5 ttft=0.377 decode=0.208 elapsed=0.585 queued=0.000 tok/s=33.7 cache=cold at=0 lost=0
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 62 tokens, resumed at 11, kept 1; 3 states, 392 MiB and 0 MiB spare of 8192 MiB (hits 1, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 1, 13 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 47, 89, 86 }
+info: ling mtp timing: verify rows 2: 14 calls, 60.263 ms
+info: ling mtp timing: verify rows 3: 222 calls, 66.486 ms
+info: ling mtp timing: verify rows 16: 1 calls, 171.288 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.085 ms
+info: ling mtp timing: draft depth 1: 15 calls, 2.664 ms
+info: ling mtp timing: draft depth 2: 222 calls, 4.958 ms
+[tensorfold] done chatcmpl-3942ded1ad9a28000df7a45c9d1995b6 prompt=62 cached=11 thinking=False effort=none tokens=512 sha=fbed4202d5e2 finish=length rounds=237 accepted=274/473 ttft=0.381 decode=16.914 elapsed=17.295 queued=0.000 tok/s=30.2 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 67 tokens, resumed at 11, kept 1; 4 states, 523 MiB and 0 MiB spare of 8192 MiB (hits 2, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 7, 19 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 30, 89, 86 }
+info: ling mtp timing: verify rows 2: 26 calls, 60.085 ms
+info: ling mtp timing: verify rows 3: 205 calls, 66.650 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.087 ms
+info: ling mtp timing: draft depth 1: 26 calls, 2.642 ms
+info: ling mtp timing: draft depth 2: 205 calls, 4.892 ms
+[tensorfold] done chatcmpl-dede3447def288e987da0f0e370ec8be prompt=67 cached=11 thinking=False effort=none tokens=512 sha=5d85692aed0c finish=length rounds=231 accepted=280/436 ttft=0.406 decode=16.296 elapsed=16.702 queued=0.000 tok/s=31.4 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 104 tokens, resumed at 11, kept 1; 5 states, 654 MiB and 0 MiB spare of 8192 MiB (hits 3, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 21, 58, 78 }
+info: ling mtp timing: verify rows 1: 1 calls, 48.449 ms
+info: ling mtp timing: verify rows 3: 157 calls, 67.392 ms
+info: ling mtp timing: verify rows 16: 20 calls, 171.033 ms
+info: ling mtp timing: draft depth 0: 2 calls, 0.088 ms
+info: ling mtp timing: draft depth 1: 20 calls, 3.367 ms
+info: ling mtp timing: draft depth 2: 157 calls, 4.988 ms
+[tensorfold] done chatcmpl-4cc27ad37c66d1ab9269923b6a21118f prompt=104 cached=11 thinking=False effort=none tokens=512 sha=1fa3bcb68a29 finish=length rounds=178 accepted=333/614 ttft=0.498 decode=14.898 elapsed=15.396 queued=0.000 tok/s=34.3 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 62 tokens, resumed at 11, kept 1; 6 states, 785 MiB and 0 MiB spare of 8192 MiB (hits 4, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 38, 80, 103 }
+info: ling mtp timing: verify rows 1: 1 calls, 47.904 ms
+info: ling mtp timing: verify rows 3: 221 calls, 66.573 ms
+info: ling mtp timing: verify rows 16: 1 calls, 169.573 ms
+info: ling mtp timing: draft depth 0: 2 calls, 0.085 ms
+info: ling mtp timing: draft depth 1: 1 calls, 2.649 ms
+info: ling mtp timing: draft depth 2: 221 calls, 4.838 ms
+[tensorfold] done chatcmpl-d02599471644c56e17398c6fb1bf7a37 prompt=62 cached=11 thinking=False effort=none tokens=512 sha=4d5163be9986 finish=length rounds=223 accepted=288/457 ttft=0.383 decode=16.000 elapsed=16.383 queued=0.000 tok/s=31.9 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 72 tokens, resumed at 11, kept 1; 7 states, 916 MiB and 0 MiB spare of 8192 MiB (hits 5, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 23, 74, 113 }
+info: ling mtp timing: verify rows 3: 210 calls, 66.779 ms
+info: ling mtp timing: verify rows 9: 1 calls, 122.426 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.087 ms
+info: ling mtp timing: draft depth 1: 1 calls, 2.382 ms
+info: ling mtp timing: draft depth 2: 210 calls, 4.792 ms
+[tensorfold] done chatcmpl-0cf85ba8ed39fe799ff59a22d3b5d318 prompt=72 cached=11 thinking=False effort=none tokens=512 sha=b991e6460f37 finish=length rounds=211 accepted=300/428 ttft=0.419 decode=15.153 elapsed=15.572 queued=0.000 tok/s=33.7 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 42 tokens, resumed at 11, kept 1; 8 states, 1047 MiB and 0 MiB spare of 8192 MiB (hits 6, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 35, 56 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 39, 58, 68 }
+info: ling mtp timing: verify rows 1: 1 calls, 49.528 ms
+info: ling mtp timing: verify rows 2: 91 calls, 60.577 ms
+info: ling mtp timing: verify rows 3: 166 calls, 66.775 ms
+info: ling mtp timing: verify rows 16: 1 calls, 168.245 ms
+info: ling mtp timing: draft depth 0: 2 calls, 0.086 ms
+info: ling mtp timing: draft depth 1: 93 calls, 2.777 ms
+info: ling mtp timing: draft depth 2: 165 calls, 4.834 ms
+[tensorfold] done chatcmpl-12d7bf4f1254471dbd53e7fba151f642 prompt=42 cached=11 thinking=False effort=none tokens=512 sha=797f102607e8 finish=length rounds=259 accepted=252/438 ttft=0.307 decode=17.871 elapsed=18.178 queued=0.000 tok/s=28.6 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 17006 tokens, resumed at 11, kept 2; 10 states, 1653 MiB and 0 MiB spare of 8192 MiB (hits 7, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 0, 2 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 9, 40, 83 }
+info: ling mtp timing: verify rows 2: 2 calls, 63.317 ms
+info: ling mtp timing: verify rows 3: 132 calls, 69.574 ms
+info: ling mtp timing: verify rows 11: 1 calls, 142.963 ms
+info: ling mtp timing: verify rows 16: 24 calls, 182.226 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.088 ms
+info: ling mtp timing: draft depth 1: 27 calls, 3.347 ms
+info: ling mtp timing: draft depth 2: 132 calls, 5.959 ms
+[tensorfold] done chatcmpl-67de3ac64d26a0edb1232916b246a703 prompt=17006 cached=11 thinking=False effort=none tokens=512 sha=95c1a79eb471 finish=length rounds=159 accepted=352/636 ttft=43.341 decode=14.619 elapsed=57.960 queued=0.000 tok/s=35.0 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 24 tokens, resumed at 16, kept 0; 10 states, 1653 MiB and 0 MiB spare of 8192 MiB (hits 8, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 0, 1 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 0, 1, 1 }
+info: ling mtp timing: verify rows 2: 1 calls, 60.290 ms
+info: ling mtp timing: verify rows 3: 2 calls, 68.347 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.089 ms
+info: ling mtp timing: draft depth 1: 1 calls, 2.351 ms
+info: ling mtp timing: draft depth 2: 2 calls, 6.024 ms
+[tensorfold] done chatcmpl-43643656e98508fc0be0d8c37fec9936 prompt=24 cached=16 thinking=False effort=none tokens=8 sha=90edef3d4b51 finish=length rounds=3 accepted=4/5 ttft=0.116 decode=0.206 elapsed=0.322 queued=0.000 tok/s=34.0 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 62 tokens, resumed at 54, kept 0; 10 states, 1653 MiB and 0 MiB spare of 8192 MiB (hits 9, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 0, 1 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 63, 79, 96 }
+info: ling mtp timing: verify rows 2: 1 calls, 60.298 ms
+info: ling mtp timing: verify rows 3: 238 calls, 66.515 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.091 ms
+info: ling mtp timing: draft depth 1: 1 calls, 2.399 ms
+info: ling mtp timing: draft depth 2: 238 calls, 4.961 ms
+[tensorfold] done chatcmpl-199ddcee3a842846167e1706b4e33b1d prompt=62 cached=54 thinking=False effort=none tokens=512 sha=44d368ef3e5c finish=length rounds=239 accepted=272/477 ttft=0.122 decode=17.073 elapsed=17.195 queued=0.000 tok/s=29.9 seed=1234 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 67 tokens, resumed at 59, kept 0; 10 states, 1653 MiB and 0 MiB spare of 8192 MiB (hits 10, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 2, 32 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 23, 88, 82 }
+info: ling mtp timing: verify rows 2: 34 calls, 60.962 ms
+info: ling mtp timing: verify rows 3: 193 calls, 66.886 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.107 ms
+info: ling mtp timing: draft depth 1: 34 calls, 2.492 ms
+info: ling mtp timing: draft depth 2: 193 calls, 4.983 ms
+[tensorfold] done chatcmpl-ed503f57945f498cea5c50963b3c1007 prompt=67 cached=59 thinking=False effort=none tokens=512 sha=81f42b781887 finish=length rounds=227 accepted=284/420 ttft=0.125 decode=16.026 elapsed=16.151 queued=0.000 tok/s=31.9 seed=1234 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 104 tokens, resumed at 96, kept 0; 10 states, 1653 MiB and 0 MiB spare of 8192 MiB (hits 11, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 0, 1 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 37, 72, 67 }
+info: ling mtp timing: verify rows 2: 1 calls, 63.586 ms
+info: ling mtp timing: verify rows 3: 176 calls, 67.349 ms
+info: ling mtp timing: verify rows 16: 16 calls, 170.814 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.090 ms
+info: ling mtp timing: draft depth 1: 17 calls, 3.178 ms
+info: ling mtp timing: draft depth 2: 176 calls, 5.108 ms
+[tensorfold] done chatcmpl-6472e2a57d33bacc777afa491a9ca662 prompt=104 cached=96 thinking=False effort=none tokens=512 sha=a3799786374b finish=length rounds=193 accepted=318/593 ttft=0.130 decode=15.601 elapsed=15.731 queued=0.000 tok/s=32.8 seed=1234 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 62 tokens, resumed at 54, kept 0; 10 states, 1653 MiB and 0 MiB spare of 8192 MiB (hits 12, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+info: ling mtp: 1 drafts: windows by drafts kept 0..1: { 60, 168 }
+info: ling mtp: 2 drafts: windows by drafts kept 0..2: { 10, 34, 12 }
+info: ling mtp timing: verify rows 2: 228 calls, 60.381 ms
+info: ling mtp timing: verify rows 3: 56 calls, 66.801 ms
+info: ling mtp timing: verify rows 16: 1 calls, 170.414 ms
+info: ling mtp timing: draft depth 0: 1 calls, 0.090 ms
+info: ling mtp timing: draft depth 1: 229 calls, 2.811 ms
+info: ling mtp timing: draft depth 2: 56 calls, 4.973 ms
+[tensorfold] done chatcmpl-bfa0e6c0bd7cdfaf3712fbe4260a9557 prompt=62 cached=54 thinking=False effort=none tokens=512 sha=ab461a0519c4 finish=length rounds=285 accepted=226/355 ttft=0.123 decode=18.600 elapsed=18.723 queued=0.000 tok/s=27.5 seed=1234 cache=none

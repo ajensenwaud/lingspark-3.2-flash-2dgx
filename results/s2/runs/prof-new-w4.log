@@ -1,0 +1,15 @@
+info: rank 0: liveness lines from 1 ranks on port 29682
+info: rank 0: NCCL id 372bfde8 sent
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+RESULT ling-tp prompt: 96 ids from 0 in 343.6 ms
+RESULT ling-tp windows of 4: 279/279 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 4 rows: median 77.44 ms, mean 77.37, p10 75.42, p90 78.90 over 85
+RESULT ling-tp windows of 4: every row's logits and draws sha256 7534ba9e898837d1
+RESULT ling-tp world 2: 96 prompt ids, 95 greedy rows; tokens { 3603, 44035, 25, 1746, 58, 12459, 51812, 11, 616, 11, 16524, 10004, 373, 6969, 198, 394 }
+PASS ling-tp world 2: rows saved in /w/runs/prof-new-w4
+Collecting data...
+Generating '/tmp/nsys-ubuntu/nsys-report-82de.qdstrm'
+[1/1] [0%                          ] prof-new-w4.nsys-rep[1/1] [0%                          ] prof-new-w4.nsys-rep[1/1] [5%                          ] prof-new-w4.nsys-rep[1/1] [6%                          ] prof-new-w4.nsys-rep[1/1] [7%                          ] prof-new-w4.nsys-rep[1/1] [8%                          ] prof-new-w4.nsys-rep[1/1] [9%                          ] prof-new-w4.nsys-rep[1/1] [10%                         ] prof-new-w4.nsys-rep[1/1] [11%                         ] prof-new-w4.nsys-rep[1/1] [12%                         ] prof-new-w4.nsys-rep[1/1] [13%                         ] prof-new-w4.nsys-rep[1/1] [14%                         ] prof-new-w4.nsys-rep[1/1] [=15%                        ] prof-new-w4.nsys-rep[1/1] [=16%                        ] prof-new-w4.nsys-rep[1/1] [=17%                        ] prof-new-w4.nsys-rep[1/1] [==18%                       ] prof-new-w4.nsys-rep[1/1] [==19%                       ] prof-new-w4.nsys-rep[1/1] [==20%                       ] prof-new-w4.nsys-rep[1/1] [=======================93%  ] prof-new-w4.nsys-rep[1/1] [=======================96%  ] prof-new-w4.nsys-rep[1/1] [========================98% ] prof-new-w4.nsys-rep[1/1] [========================100%] prof-new-w4.nsys-rep[1/1] [========================100%] prof-new-w4.nsys-rep[1/1] [========================100%] prof-new-w4.nsys-rep
+Generated:
+	/w/runs/prof-new-w4.nsys-rep

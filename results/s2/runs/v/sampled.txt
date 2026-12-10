@@ -1,0 +1,21 @@
+chat     mtp    x1:  32.37 tok/s, ttft 0.13s, 512 tok, cached 54, sha 0b66d179ecf6713b, spec {'rounds': 239, 'drafted': 477, 'accepted': 272}
+chat     plain  x1:  23.82 tok/s, ttft 0.12s, 512 tok, cached 54, sha 0b66d179ecf6713b, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     mtp    x1:  34.89 tok/s, ttft 0.13s, 512 tok, cached 59, sha b9cf46bfc182982c, spec {'rounds': 222, 'drafted': 443, 'accepted': 289}
+code     plain  x1:  23.78 tok/s, ttft 0.12s, 512 tok, cached 59, sha b9cf46bfc182982c, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    mtp    x1:  35.17 tok/s, ttft 0.13s, 512 tok, cached 96, sha 6fcb2e297d0ae7ec, spec {'rounds': 193, 'drafted': 593, 'accepted': 318}
+agent    plain  x1:  23.97 tok/s, ttft 0.12s, 512 tok, cached 96, sha 6fcb2e297d0ae7ec, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   mtp    x1:  31.40 tok/s, ttft 0.13s, 512 tok, cached 54, sha 67b3fb01d3a27b2f, spec {'rounds': 248, 'drafted': 495, 'accepted': 263}
+report   plain  x1:  23.97 tok/s, ttft 0.12s, 512 tok, cached 54, sha 67b3fb01d3a27b2f, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+rust     mtp    x1:  36.35 tok/s, ttft 0.13s, 512 tok, cached 64, sha 5bf64b951cbd2ec3, spec {'rounds': 211, 'drafted': 420, 'accepted': 300}
+rust     plain  x1:  23.65 tok/s, ttft 0.12s, 512 tok, cached 64, sha 5bf64b951cbd2ec3, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+zh       mtp    x1:  31.62 tok/s, ttft 0.12s, 512 tok, cached 34, sha 8adf04403c3fdfcf, spec {'rounds': 245, 'drafted': 489, 'accepted': 266}
+zh       plain  x1:  23.77 tok/s, ttft 0.12s, 512 tok, cached 34, sha 8adf04403c3fdfcf, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+long16k  mtp    x1:  34.70 tok/s, ttft 1.08s, 512 tok, cached 16998, sha 8b96d6299575b20e, spec {'rounds': 183, 'drafted': 601, 'accepted': 328}
+long16k  plain  x1:  23.31 tok/s, ttft 0.98s, 512 tok, cached 16998, sha 8b96d6299575b20e, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS
+rust     arms equal: PASS
+zh       arms equal: PASS
+long16k  arms equal: PASS

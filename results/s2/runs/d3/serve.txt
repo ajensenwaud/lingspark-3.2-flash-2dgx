@@ -1,0 +1,3 @@
+before: gx10 117 GiB, gx11 116 GiB free
+up after 270 s
+after load: gx10 19 GiB, gx11 18 GiB free

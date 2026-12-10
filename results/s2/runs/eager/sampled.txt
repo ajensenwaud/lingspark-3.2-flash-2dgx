@@ -1,0 +1,8 @@
+chat     mtp    x1:  29.93 tok/s, ttft 0.12s, 512 tok, cached 54, sha 0b66d179ecf6713b, spec {'rounds': 239, 'drafted': 477, 'accepted': 272}
+code     mtp    x1:  31.89 tok/s, ttft 0.13s, 512 tok, cached 59, sha b9cf46bfc182982c, spec {'rounds': 227, 'drafted': 420, 'accepted': 284}
+agent    mtp    x1:  32.75 tok/s, ttft 0.13s, 512 tok, cached 96, sha 6fcb2e297d0ae7ec, spec {'rounds': 193, 'drafted': 593, 'accepted': 318}
+report   mtp    x1:  27.47 tok/s, ttft 0.12s, 512 tok, cached 54, sha 67b3fb01d3a27b2f, spec {'rounds': 285, 'drafted': 355, 'accepted': 226}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS

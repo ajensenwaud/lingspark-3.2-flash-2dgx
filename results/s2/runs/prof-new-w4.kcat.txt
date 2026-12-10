@@ -1,0 +1,58 @@
+runs/prof-new-w4.sqlite: 89 forwards of 3079 kernels
+  experts            31.698 ms    136.0 launches
+  projections        28.603 ms   1260.0 launches
+  comm                6.756 ms    147.0 launches
+  router              3.432 ms    136.0 launches
+  other               2.666 ms    164.0 launches
+  KDA recurrence      1.332 ms    189.0 launches
+  glue                1.216 ms    827.0 launches
+  head                1.193 ms      1.0 launches
+  window commit       1.158 ms      2.0 launches
+  MLA attention       0.859 ms     54.0 launches
+  norms               0.470 ms    163.0 launches
+  kernel sum 78.22 ms (median 78.51); wall first-to-last kernel 81.83 ms (median 81.90)
+    22.985 ms   68.0 x    338.0 us grid 5x32x1 [experts] tf_tfq6_moe_gu_swiglu
+    20.468 ms  382.0 x     53.6 us grid 32x4x1 [projections] tf_tfq6_decode_a16_rows_r8
+     8.713 ms   68.0 x    128.1 us grid 32x32x1 [experts] tf_tfq6_moe_down
+     6.646 ms  144.0 x     46.2 us grid 2x1x1 [comm] roce_gather
+     3.789 ms  145.0 x     26.1 us grid 5x8x1 [projections] tf_tfq6_decode_a16_rows_r10
+     2.014 ms   68.0 x     29.6 us grid 2x1x1 [other] tf_glm_slice_sum
+     1.959 ms   68.0 x     28.8 us grid 1x16x8 [router] tf_glm_router_tile
+     1.881 ms   77.0 x     24.4 us grid 32x4x1 [projections] tf_tfq6_decode_a16_rows_r10
+     1.473 ms   68.0 x     21.7 us grid 1x1x1 [router] tf_moe_topk_sigmoid_score_grou_1...
+     1.193 ms    1.0 x   1193.5 us grid 614x1x1 [head] tf_tfq6_decode_a16_rows_r10
+     1.104 ms    1.0 x   1103.6 us grid 2016x1x1 [window commit] tf_glm_kda_replay_layers
+     0.966 ms   63.0 x     15.3 us grid 32x4x1 [KDA recurrence] tf_glm_kda_step
+     0.784 ms  459.0 x      1.7 us grid 32x4x1 [projections] tf_tfq6_reduce_sv
+     0.701 ms    8.0 x     87.6 us grid 40x4x1 [projections] tf_tfq6_decode_a16_rows_r8
+     0.573 ms   72.0 x      8.0 us grid 1x1x8 [other] qmmf_kernel
+     0.428 ms  145.0 x      3.0 us grid 4x1x1 [norms] tf_glm_rmsnorm_4096
+     0.398 ms  288.0 x      1.4 us grid 64x1x1 [glue] tf_ling_add
+     0.375 ms    9.0 x     41.7 us grid 4x2x1 [MLA attention] tf_mla_chunks_r16
+     0.353 ms    9.0 x     39.2 us grid 48x3x1 [projections] tf_tfq6_decode_a16_rows_r10
+     0.311 ms  199.0 x      1.6 us grid 1x4x1 [glue] tf_ling_copy_rows
+     0.291 ms  145.0 x      2.0 us grid 5x4x1 [projections] tf_tfq6_reduce_sv
+     0.287 ms    9.0 x     31.9 us grid 12x8x1 [projections] tf_tfq6_decode_a16_rows_r10
+     0.263 ms  189.0 x      1.4 us grid 2x4x1 [glue] tf_ling_copy_rows
+     0.245 ms   63.0 x      3.9 us grid 4x32x1 [KDA recurrence] tf_glm_kda_prep
+     0.229 ms    9.0 x     25.5 us grid 32x16x1 [MLA attention] tf_mla_absorb_q_128
+     0.215 ms    9.0 x     23.9 us grid 32x8x1 [MLA attention] tf_mla_expand_v_128
+     0.124 ms   68.0 x      1.8 us grid 4x16x1 [glue] tf_ling_combine
+     0.121 ms   63.0 x      1.9 us grid 4x32x1 [KDA recurrence] tf_glm_kda_out
+     0.097 ms    1.0 x     96.8 us grid 8x1x1 [comm] roce_gather
+     0.095 ms   68.0 x      1.4 us grid 4x10x1 [glue] tf_ling_swiglu_64
+     0.055 ms    1.0 x     54.8 us grid 63x48x1 [window commit] tf_glm_conv_shift
+     0.033 ms    4.0 x      8.2 us grid 1x1x1 [other] tf_glm_top1
+     0.025 ms    9.0 x      2.8 us grid 4x1x1 [other] tf_glm_lat_write
+     0.024 ms    9.0 x      2.7 us grid 4x1x1 [norms] tf_glm_rmsnorm_1536
+     0.018 ms    9.0 x      2.0 us grid 4x32x1 [other] tf_glm_merge
+     0.018 ms    9.0 x      2.0 us grid 48x4x1 [projections] tf_tfq6_reduce_sv
+     0.017 ms    9.0 x      1.9 us grid 12x4x1 [projections] tf_tfq6_reduce_sv
+     0.017 ms    9.0 x      1.9 us grid 4x1x1 [norms] tf_glm_rmsnorm_512
+     0.015 ms    9.0 x      1.7 us grid 4x32x1 [MLA attention] tf_mla_rope
+     0.014 ms    8.0 x      1.7 us grid 40x4x1 [projections] tf_tfq6_reduce_sv
+     0.013 ms    2.0 x      6.6 us grid 1x1x1 [comm] ncclDevKernel_Broadcast_RING_LL
+     0.013 ms    9.0 x      1.4 us grid 4x32x1 [MLA attention] tf_mla_gate
+     0.012 ms    9.0 x      1.3 us grid 4x1x1 [MLA attention] tf_mla_rope
+     0.010 ms    8.0 x      1.3 us grid 3x4x1 [glue] tf_ling_copy_rows
+     0.006 ms    2.0 x      2.8 us grid 39x4x1 [glue] tf_ling_copy_rows

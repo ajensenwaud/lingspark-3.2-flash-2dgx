@@ -1,0 +1,20 @@
+info: rank 0: liveness lines from 1 ranks on port 29682
+info: rank 0: NCCL id 372bfde8 sent
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+RESULT ling-tp prompt: 256 ids from 0 in 610.3 ms
+RESULT ling-tp windows of 2: 254/254 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 2 rows: median 55.54 ms, mean 55.70, p10 54.72, p90 56.95 over 247
+RESULT ling-tp windows of 2: every row's logits and draws sha256 1696369d37539d84
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 607.2 ms
+RESULT ling-tp windows of 4: 759/759 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 4 rows: median 79.96 ms, mean 79.92, p10 77.90, p90 81.98 over 245
+RESULT ling-tp windows of 4: every row's logits and draws sha256 5564cd44aff2e304
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+RESULT ling-tp prompt: 256 ids from 0 in 609.3 ms
+RESULT ling-tp windows of 8: 1757/1757 rows past the first byte-equal to their own step's first row
+RESULT ling-tp verify of 8 rows: median 106.20 ms, mean 106.30, p10 103.28, p90 109.65 over 241
+RESULT ling-tp windows of 8: every row's logits and draws sha256 95e6ded748d1cab1
+RESULT ling-tp world 2: 256 prompt ids, 255 greedy rows; tokens { 8, 4267, 5189, 25, 198, 394, 1816, 1346, 3603, 44035, 301, 1346, 3603, 44035, 58, 15 }
+PASS ling-tp world 2: rows saved in /w/runs/cur-bat
