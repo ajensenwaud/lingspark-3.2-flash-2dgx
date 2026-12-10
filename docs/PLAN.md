@@ -86,6 +86,15 @@ results path.
   registered as word settings with docs (`89d22b50d`). `env_names.py` 0 problems; test-environment-host 59/59,
   test-ling 81/82 (1 skipped), test-ling-host green. `ling32` fast-forwarded to `89d22b50d`: config, TFQ6 loader,
   1M and split cache, A8 prompts, expert launch fix.
+- 10 Dec: MTP drafter done (`1f539da27`..`eb5d44bb4`, `results/s1-mtp.md`). Layer 72 found from its weights,
+  drafted == plain byte-identical (8 greedy, 5 sampled, 2 streams, resumed). Gain +8-16% (24.0 -> 26.3-27.8 tok/s),
+  not 1.5x: a verify row costs ~18 ms on TFQ6 (42/60/78/97 ms at 1-4 rows) against ~7 ms on 3.1's EXL3. Depth 1-2
+  best; default 2 from pricing, sweep queued behind the 1M chain (`gx10:~/ling32-mtp/after1m.sh`).
+- 10 Dec: 1M serves (`35c5ed528`: server let past 262,144; `results/g4-1m.md`). Free memory at 1M idle 14.6/17.7
+  GiB, low 6.99 GiB on gx10 with another job running. Prompt at depth: 173 tok/s at 128K, 107 at 256K, 60 at 512K;
+  cold 900K about 6.6 h (fit). Decode 20.0/16.4/13.2 tok/s after 128K/256K/512K. 8 x 128K fits: 32.1 tok/s total.
+  YaRN replies coherent, differ from 256K. 900K needle (512K cached + 376K new) running.
+  Merged into `ling32` (`dc1739fa1`).
 
 ## Decisions
 
@@ -264,6 +273,11 @@ engine reads. Branch `ling` in `~/code/TFQ`:
 - 10 Dec: prompt reading on the TFQ6 pack is about 88 tok/s, against 600-640 on LingSpark 3.1's EXL3 path. The
   plan had the prompt path (S10) late; it is now the first lever, ahead of decode work. At 88 tok/s a cold 128K
   prompt takes about 25 min and 1M about 3.3 h.
+- 10 Dec: MTP gain is +10%, not the 1.5x G5 assumed: multi-row verify on TFQ6 costs ~18 ms a row. The verify
+  window, not the drafter, is the decode lever now.
+- 10 Dec: deep prompts are the 1M limit, not memory. A cold 900K takes ~6.6 h against 1.4 h on 3.1 (quadratic
+  term 2.70e-8 N^2 s dominates past ~80K: attention at depth).
+- 10 Dec: 8 x 128K holds the whole cache on each rank (split only past 262,144): 1.58 GiB a stream.
 - 10 Dec: gx11's direct-link port is `enp1s0f1np1` (HCA `rocep1s0f1`), not `enp1s0f0np0`.
 - 9 Dec: the plan said LingSpark 3.1's 32-35 tok/s came from copy drafts and that MTP would add 30-60%. Wrong: 3.1
   drafted with the MTP layer already. MTP is carried over.
