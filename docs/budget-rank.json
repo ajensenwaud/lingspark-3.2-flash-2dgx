@@ -1,0 +1,116 @@
+{
+ "name": "Ling-3.2-flash, one rank of two (TP=2), TFQ",
+ "_note": [
+  "Census: checkpoint_census.py inclusionAI/Ling-3.2-flash @ e3042e5f, 572.6B in the headers incl. MTP layer 72.",
+  "Per rank = half of every split part (heads, expert widths, vocab of the head); embeddings and vision whole.",
+  "routed: 555.7B x 68/69 MoE layers = 547.6B (MTP layer's 512 experts removed), /2 a rank.",
+  "dense: attention 13.2B (63 KDA + 9 MLA) + shared experts 1.07B + 4 dense MLPs 0.50B + router 0.14B + lm_head 0.64B = 15.55B, /2.",
+  "MTP layer: 8.05B experts + ~0.3B attention/shared/eh_proj, /2; on the path only when it drafts.",
+  "kv: 9 MLA + 1 MTP MLA layers, latent 512 + rope 64 at bf16 = 1,152 B a layer a token; split over ranks (TF_LING_KV_SPLIT) -> 576 B.",
+  "state: 63 KDA layers, 32 heads a rank, 128x128 fp32; conv q/k/v 3 x 4096 / 2 channels, 4 taps bf16.",
+  "memory_gib 114: gx11 MemAvailable 116.9 GiB idle. overhead 8 GiB (CUDA context, workspaces, graphs). headroom 6 GiB.",
+  "depth read: 9 MLA layers x 1,152 B a key, half the keys a rank = 5,184 B a context token a rank (the MTP layer's cache is read only when it drafts).",
+  "bandwidth 112/150 GB/s a rank: the skill's whole-step GB10 calibrations. LingSpark 3.1's EXL3 kernels measured 190 GB/s on projections and 141-206 on experts."
+ ],
+ "parts": [
+  {
+   "name": "routed experts",
+   "params": 273800000000.0,
+   "bits": 2.5,
+   "kind": "routed",
+   "group": "experts"
+  },
+  {
+   "name": "dense (KDA+MLA attention, shared, dense MLP, router, head)",
+   "params": 7780000000.0,
+   "bits": 4,
+   "kind": "dense",
+   "group": "dense"
+  },
+  {
+   "name": "word_embeddings",
+   "params": 644000000.0,
+   "bits": 16,
+   "kind": "gathered"
+  },
+  {
+   "name": "MTP layer",
+   "params": 4180000000.0,
+   "bits": 2.5,
+   "kind": "offpath"
+  },
+  {
+   "name": "vision tower (rank 0)",
+   "params": 416000000.0,
+   "bits": 16,
+   "kind": "offpath"
+  }
+ ],
+ "top_k": 8,
+ "n_experts": 512,
+ "bandwidth_gbs": [
+  112,
+  150
+ ],
+ "kv": {
+  "layers": 10,
+  "kv_heads": 1,
+  "head_dim": 144,
+  "bytes": 2,
+  "extra_bytes_per_layer": 0
+ },
+ "state": {
+  "layers": 63,
+  "heads": 32,
+  "dk": 128,
+  "dv": 128,
+  "bytes": 4,
+  "conv_dim": 6144,
+  "conv_taps": 4,
+  "conv_bytes": 2
+ },
+ "depth_read_bytes_per_context_token": 5184,
+ "memory_gib": 114,
+ "overhead_gib": 8,
+ "headroom_gib": 6,
+ "shapes": [
+  [
+   1,
+   1048576
+  ],
+  [
+   8,
+   131072
+  ]
+ ],
+ "grid": [
+  {
+   "experts": 2.0,
+   "dense": 4
+  },
+  {
+   "experts": 2.25,
+   "dense": 4
+  },
+  {
+   "experts": 2.5,
+   "dense": 3
+  },
+  {
+   "experts": 2.5,
+   "dense": 4
+  },
+  {
+   "experts": 2.5,
+   "dense": 5
+  },
+  {
+   "experts": 2.75,
+   "dense": 4
+  },
+  {
+   "experts": 3.0,
+   "dense": 4
+  }
+ ]
+}

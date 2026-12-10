@@ -1,0 +1,26 @@
+Ling-3.2-flash, one rank of two (TP=2), TFQ  (all figures are estimates)
+
+part                     kind       params B  bits  resident GB  read GB/tok
+routed experts           routed      273.800   2.5        85.56        1.337
+dense (KDA+MLA attention dense         7.780     4         3.89        3.890
+word_embeddings          gathered      0.644    16         1.29        0.000
+MTP layer                offpath       4.180   2.5         1.31        0.000
+vision tower (rank 0)    offpath       0.416    16         0.83        0.000
+
+resident weights 86.50 GiB; reads 5.227 GB a token, dense 74% of them
+plain decode ceiling at 112 GB/s: 21 tok/s (one stream, short context)
+plain decode ceiling at 150 GB/s: 29 tok/s (one stream, short context)
+
+KV 5,760 B a token; recurrent state 128.2 MiB a stream
+memory 114 GiB, overhead 8 GiB, headroom 6 GiB
+  1 x 1,048,576: KV 5.62 GiB + state 0.13 GiB; need 100.3 GiB, free 13.7 GiB -> fits; max streams at this context 2; one stream at full depth reads 10.66 GB/tok (11 @ 112, 14 @ 150 tok/s)
+  8 x 131,072: KV 5.62 GiB + state 1.00 GiB; need 101.1 GiB, free 12.9 GiB -> fits; max streams at this context 16; one stream at full depth reads 5.91 GB/tok (19 @ 112, 25 @ 150 tok/s)
+
+bits grid: tok/s @ 112  tok/s @ 150
+  experts 2 / dense 4            4.96 GB/tok    70.6 GiB          23          30
+  experts 2.25 / dense 4         5.09 GB/tok    78.5 GiB          22          29
+  experts 2.5 / dense 3          4.25 GB/tok    85.6 GiB          26          35
+  experts 2.5 / dense 4          5.23 GB/tok    86.5 GiB          21          29
+  experts 2.5 / dense 5          6.20 GB/tok    87.4 GiB          18          24
+  experts 2.75 / dense 4         5.36 GB/tok    94.5 GiB          21          28
+  experts 3 / dense 4            5.49 GB/tok   102.4 GiB          20          27

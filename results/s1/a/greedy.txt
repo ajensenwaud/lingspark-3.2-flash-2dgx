@@ -1,0 +1,24 @@
+chat     mtp    x1:  26.43 tok/s, ttft 0.39s, 512 tok, cached 11, sha bbcc0901e8fc250d, spec {'rounds': 251, 'drafted': 441, 'accepted': 260}
+chat     plain  x1:  24.12 tok/s, ttft 0.12s, 512 tok, cached 54, sha bbcc0901e8fc250d, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     mtp    x1:  26.29 tok/s, ttft 0.41s, 512 tok, cached 11, sha cefd9cf0a7c359e1, spec {'rounds': 229, 'drafted': 487, 'accepted': 282}
+code     plain  x1:  23.90 tok/s, ttft 0.12s, 512 tok, cached 59, sha cefd9cf0a7c359e1, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    mtp    x1:  26.28 tok/s, ttft 0.51s, 512 tok, cached 11, sha f630836dddf8a7e0, spec {'rounds': 177, 'drafted': 613, 'accepted': 334}
+agent    plain  x1:  24.04 tok/s, ttft 0.12s, 512 tok, cached 96, sha f630836dddf8a7e0, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   mtp    x1:  26.80 tok/s, ttft 0.39s, 512 tok, cached 11, sha 382fe16869ad50e8, spec {'rounds': 238, 'drafted': 454, 'accepted': 273}
+report   plain  x1:  24.09 tok/s, ttft 0.12s, 512 tok, cached 54, sha 382fe16869ad50e8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+rust     mtp    x1:  27.81 tok/s, ttft 0.42s, 512 tok, cached 11, sha a14af625297d7318, spec {'rounds': 208, 'drafted': 476, 'accepted': 303}
+rust     plain  x1:  23.91 tok/s, ttft 0.12s, 512 tok, cached 64, sha a14af625297d7318, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+zh       mtp    x1:  25.76 tok/s, ttft 0.31s, 512 tok, cached 11, sha 7d0a91b329d23268, spec {'rounds': 269, 'drafted': 423, 'accepted': 242}
+zh       plain  x1:  23.95 tok/s, ttft 0.12s, 512 tok, cached 34, sha 7d0a91b329d23268, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+long16k  mtp    x1:  25.37 tok/s, ttft 43.45s, 512 tok, cached 11, sha 7955e7a5991f2d2f, spec {'rounds': 152, 'drafted': 678, 'accepted': 359}
+long16k  plain  x1:  23.26 tok/s, ttft 0.99s, 512 tok, cached 16998, sha 7955e7a5991f2d2f, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+long20k  mtp    x1:  23.45 tok/s, ttft 23.83s, 512 tok, cached 14347, sha 4789906adc774141, spec {'rounds': 171, 'drafted': 708, 'accepted': 340}
+long20k  plain  x1:  23.17 tok/s, ttft 1.19s, 512 tok, cached 21169, sha 4789906adc774141, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS
+rust     arms equal: PASS
+zh       arms equal: PASS
+long16k  arms equal: PASS
+long20k  arms equal: PASS

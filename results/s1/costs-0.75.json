@@ -1,0 +1,1 @@
+{"verify_ms": {"1": 42.05, "2": 59.61, "3": 78.05, "4": 96.56}, "draft_ms_per_token": 2.25, "draft_ms_fixed": 0.9, "max_depth": 3, "alpha": 0.75}
