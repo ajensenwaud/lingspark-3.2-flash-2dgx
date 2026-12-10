@@ -73,3 +73,22 @@ Base and new runs are on different sessions of the same two nodes. `spec_depth.p
 - KDA q/k/v/b and shared gate/up share an input: one launch each over the joined row blocks keeps each block's
   sums and saves launch tails (~1 ms, estimate).
 - Rows kernel at 8 rows still 57 us against 43 at one; the second row ~4 us.
+
+## Served (11 Dec, same session, build vs `4b7ec4241` as vbase; gx10:~/ling32-exact/runs/{v,d1,d3,d4,vbase})
+
+All arms and phases: one reply per prompt and sampling (drafted == plain, caps 1-4, old build == new build).
+One stream, 512 tokens, cap 2 unless named, tok/s:
+
+| Prompt | plain old | plain new | MTP greedy old | MTP greedy new | MTP sampled old | MTP sampled new |
+| --- | --- | --- | --- | --- | --- | --- |
+| chat | 24.0 | 24.7 | 32.8 | 35.7 | 32.6 | 35.2 |
+| code | 23.9 | 24.6 | 34.2 | 36.8 | 34.8 | 37.7 |
+| agent | 23.9 | 24.1 | 36.7 | 38.9 | 35.2 | 38.0 |
+| report | 24.0 | 24.3 | 34.6 | 37.4 | 31.3 | 33.8 |
+| rust | 23.8 | 24.2 | 36.5 | 39.7 | 36.6 | 39.4 |
+| zh | 23.9 | 24.2 | 31.4 | 34.2 | 31.7 | 34.3 |
+| long16k | 23.3 | 23.5 | 36.9 | 39.3 | 34.8 | 37.6 |
+| mean | 23.8 | 24.2 | 34.7 | 37.4 (+7.8%) | 33.9 | 36.6 (+8.0%) |
+
+Caps, greedy mean: cap 1 35.5, cap 2 37.4, cap 3 37.2, cap 4 37.3; cap 2 stays. Two streams, aggregate: plain
+29.9-30.0 -> 31.8-32.2, MTP greedy 36.0-39.4 -> 35.4-41.3, MTP sampled 36.3-38.1 -> 37.5-38.4.
