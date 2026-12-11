@@ -72,3 +72,7 @@ No speed gain: fewer bytes but the 3.5 bpw (odd rate) decode does more work a we
 
 KDA 3.0 doubles the KDA group's wiki KL (about +0.03 on the pack's 0.215). Pack built (Ling-3.2-flash-TFQ6-kda30,
 non-expert linears 5.47 GiB); served battery queued.
+
+KDA-3.0 pack served (S3 build, gx10:~/ling32-exact/runs/v-kda30, against runs/v-s3): plain 24.55 -> 25.43 (+3.6%),
+MTP greedy 37.6 -> 39.4 (+4.7%), sampled 36.7 -> 36.3 (replies differ, so acceptance moves). About 1.4 ms a token,
+not the 4 ms priced from bytes.
