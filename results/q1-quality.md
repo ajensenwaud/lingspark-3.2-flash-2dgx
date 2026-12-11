@@ -34,3 +34,12 @@ the same pack size spread flat would read 2.702 GB. The built pack reads 3.3% FE
 experts actually picked average 2.44 bpw (52% of picks land on 2.0-bit experts, 4% on 4.0-bit). TFQ's data-free
 ranking did not find the busy experts, so the bits sit on experts that are rarely used. A flatter split would slow
 decode, not speed it up. Trace-guided allocation is a quality lever: same read bytes, bits on the busy experts.
+
+## 11 Dec: non-expert linears at mixed widths, 3.5 bpw (conversion/mix35.sh)
+
+`tfq6-convert-cuda --mixed-rowblk --target-bpw 3.5 --min-bits 3 --max-bits 5` (no Hessian): 441 tensors, 5.68 GiB,
+3.50 bpw, XXH64 verified (`gx11:~/ling32qg/mix35-*.log`). The knapsack's proxy distortion is only 1.26% below uniform
+3.5: with data-free sensitivity the allocation is close to uniform. Two faults make this pack unservable: the knapsack
+path drops `lm_head` (neither encoded nor kept as a residual), and the script did not carry `residual.safetensors`
+over. A servable rebuild needs a rate plan (head and MLA pinned) or the head added back, plus the residual file. The
+KDA group (378 tensors) is complete and is being scored alone against the teacher (`conversion/mix35_arms.sh`).
