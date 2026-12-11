@@ -1,0 +1,8 @@
+14:14:33 131072: sending 131270 tokens (131270 new)
+14:28:37 131072: prompt 131271 (131271 new) ttft 818.162 s (160.4 new tok/s); plain decode 19.68 tok/s, sha 5712ee4fed684fae
+14:29:04 131072: drafted ttft 8.311 s, decode 27.38 tok/s, drafted == plain: PASS
+14:29:04 258048: sending 257729 tokens (125946 new)
+14:59:27 258048: prompt 257730 (125947 new) ttft 1792.14 s (70.3 new tok/s); plain decode 16.61 tok/s, sha aa60e898d80da2af
+14:59:55 258048: drafted ttft 15.23 s, decode 41.9 tok/s, drafted == plain: PASS
+needle: FOUND (expected 8920-GRANITE-23)
+15:00:44 follow-up: ttft 46.081 s; second fact FOUND (expected Wexcombe) | 'Wexcombe.\n\nThe notes state: "the archivist who keeps the Kestrel files lives in '

@@ -1,0 +1,72 @@
+{
+ "code": "8920-GRANITE-23",
+ "town": "Wexcombe",
+ "cells": [
+  {
+   "size": 131072,
+   "prompt_tokens": 131271,
+   "new_tokens": 131271,
+   "new_tps": 160.4,
+   "plain": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 818.162,
+    "wall": 844.125,
+    "prompt_tps": 160.4,
+    "decode_tps": 19.68,
+    "sha": "5712ee4fed684fae",
+    "text": "# What the notes say about speed\n\nThe notes are mostly API and build documentation, but they carry a large amount of performance material: measured rates for specific models and hardware, how concurrency and drafting change throughput, how prompt caching and prefill scheduling affect latency, how memory budgets bound speed, and the rules the project's own benchmark clients use to measure and qualify speed honestly. Below is a detailed summary, grouped by theme.\n\n## 1. Measured model and hardware rates\n\n### Windows native port (TensorFold on Windows)\n\n- **Qwen3.5-2B on an RTX 4090**: about 340 tokens/s for one request, 1,500 tokens/s across eight requests.\n- **Qwen3.8-27B (16 GiB) on an RTX 4090**: 40 tokens/s for one request — described as running at the card's memory bandwidth — and 240 tokens/s across eight requests.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only): a lone greedy request decodes at 80–160 tokens/s depending on predictability (prose at the low end, code at the high end); sampled requests 50–70 tokens/s; four at once about 160 tokens/s aggregate. Replies stay identical to plain decoding. Loading takes about 80 s because the drafter's weights are quantized on the host and every shape is run once (first-use driver stalls).\n- **Mixed-width (OptiQ/oQ) Qwen3.5 checkpoints on an RTX 4080 SUPER (16 GB)**:\n  - `Qwen3.5-4B-OptiQ-4bit`: about 130 tokens/s single-request, 400 across four.\n  - `Qwen3.5-9B-OptiQ-4bit`: about 78 single, 260 across four.\n  - `TensorFold/Qwen3.8-27B-oQ2` (mostly 2-bit, 136 modules at 5 bits): fits a 16 GB card at 10.3 GiB; one stream at a 32k window, about 45–64 tokens/s with drafts. The card's own tooling"
+   },
+   "drafted": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 8.311,
+    "wall": 26.98,
+    "prompt_tps": 15794.6,
+    "decode_tps": 27.38,
+    "sha": "5712ee4fed684fae",
+    "text": "# What the notes say about speed\n\nThe notes are mostly API and build documentation, but they carry a large amount of performance material: measured rates for specific models and hardware, how concurrency and drafting change throughput, how prompt caching and prefill scheduling affect latency, how memory budgets bound speed, and the rules the project's own benchmark clients use to measure and qualify speed honestly. Below is a detailed summary, grouped by theme.\n\n## 1. Measured model and hardware rates\n\n### Windows native port (TensorFold on Windows)\n\n- **Qwen3.5-2B on an RTX 4090**: about 340 tokens/s for one request, 1,500 tokens/s across eight requests.\n- **Qwen3.8-27B (16 GiB) on an RTX 4090**: 40 tokens/s for one request — described as running at the card's memory bandwidth — and 240 tokens/s across eight requests.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only): a lone greedy request decodes at 80–160 tokens/s depending on predictability (prose at the low end, code at the high end); sampled requests 50–70 tokens/s; four at once about 160 tokens/s aggregate. Replies stay identical to plain decoding. Loading takes about 80 s because the drafter's weights are quantized on the host and every shape is run once (first-use driver stalls).\n- **Mixed-width (OptiQ/oQ) Qwen3.5 checkpoints on an RTX 4080 SUPER (16 GB)**:\n  - `Qwen3.5-4B-OptiQ-4bit`: about 130 tokens/s single-request, 400 across four.\n  - `Qwen3.5-9B-OptiQ-4bit`: about 78 single, 260 across four.\n  - `TensorFold/Qwen3.8-27B-oQ2` (mostly 2-bit, 136 modules at 5 bits): fits a 16 GB card at 10.3 GiB; one stream at a 32k window, about 45–64 tokens/s with drafts. The card's own tooling"
+   },
+   "same": true
+  },
+  {
+   "size": 258048,
+   "prompt_tokens": 257730,
+   "new_tokens": 125947,
+   "new_tps": 70.3,
+   "plain": {
+    "prompt_tokens": 257730,
+    "tokens": 512,
+    "ttft": 1792.14,
+    "wall": 1822.899,
+    "prompt_tps": 143.8,
+    "decode_tps": 16.61,
+    "sha": "aa60e898d80da2af",
+    "text": "8920-GRANITE-23\n\n# What the notes say about speed\n\nThe notes are mostly API, build and qualification documentation, but they carry a large amount of performance material: measured rates for specific models and hardware, how concurrency, drafting and prompt caching change throughput and latency, how memory budgets bound speed, the scheduling knobs that trade prefill against decode, and the rules TensorFold's own benchmark clients use to measure and qualify speed honestly. Below is a detailed summary, grouped by theme.\n\n## 1. Measured model and hardware rates\n\n### Windows native port\n\n- **Qwen3.5-2B on an RTX 4090**: about 340 tokens/s for one request, 1,500 tokens/s across eight requests.\n- **Qwen3.8-27B (16 GiB) on an RTX 4090**: 40 tokens/s for one request — described as running at the card's memory bandwidth — and 240 tokens/s across eight requests.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only): a lone greedy request decodes at 80–160 tokens/s depending on predictability (prose at the low end, code at the high end); sampled requests 50–70 tokens/s; four at once about 160 tokens/s aggregate. Replies stay identical to plain decoding. Loading takes about 80 s because the drafter's weights are quantized on the host and every shape is run once (first-use driver stalls).\n- **Mixed-width (OptiQ/oQ) Qwen3.5 checkpoints on an RTX 4080 SUPER (16 GB)**:\n  - `Qwen3.5-4B-OptiQ-4bit`: about 130 tokens/s single-request, 400 across four.\n  - `Qwen3.5-9B-OptiQ-4bit`: about 78 single, 260 across four.\n  - `TensorFold/Qwen3.8-27B-oQ2` (mostly 2-bit, 136 modules at 5 bits): fits a 16 GB card at 10.3 GiB; one stream at a 32k window, about 4"
+   },
+   "drafted": {
+    "prompt_tokens": 257730,
+    "tokens": 512,
+    "ttft": 15.23,
+    "wall": 27.429,
+    "prompt_tps": 16922.3,
+    "decode_tps": 41.9,
+    "sha": "aa60e898d80da2af",
+    "text": "8920-GRANITE-23\n\n# What the notes say about speed\n\nThe notes are mostly API, build and qualification documentation, but they carry a large amount of performance material: measured rates for specific models and hardware, how concurrency, drafting and prompt caching change throughput and latency, how memory budgets bound speed, the scheduling knobs that trade prefill against decode, and the rules TensorFold's own benchmark clients use to measure and qualify speed honestly. Below is a detailed summary, grouped by theme.\n\n## 1. Measured model and hardware rates\n\n### Windows native port\n\n- **Qwen3.5-2B on an RTX 4090**: about 340 tokens/s for one request, 1,500 tokens/s across eight requests.\n- **Qwen3.8-27B (16 GiB) on an RTX 4090**: 40 tokens/s for one request — described as running at the card's memory bandwidth — and 240 tokens/s across eight requests.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only): a lone greedy request decodes at 80–160 tokens/s depending on predictability (prose at the low end, code at the high end); sampled requests 50–70 tokens/s; four at once about 160 tokens/s aggregate. Replies stay identical to plain decoding. Loading takes about 80 s because the drafter's weights are quantized on the host and every shape is run once (first-use driver stalls).\n- **Mixed-width (OptiQ/oQ) Qwen3.5 checkpoints on an RTX 4080 SUPER (16 GB)**:\n  - `Qwen3.5-4B-OptiQ-4bit`: about 130 tokens/s single-request, 400 across four.\n  - `Qwen3.5-9B-OptiQ-4bit`: about 78 single, 260 across four.\n  - `TensorFold/Qwen3.8-27B-oQ2` (mostly 2-bit, 136 modules at 5 bits): fits a 16 GB card at 10.3 GiB; one stream at a 32k window, about 4"
+   },
+   "same": true,
+   "needle_found": true,
+   "follow_up": {
+    "prompt_tokens": 258280,
+    "tokens": 31,
+    "ttft": 46.081,
+    "wall": 49.372,
+    "prompt_tps": 5604.9,
+    "decode_tps": 9.28,
+    "sha": "f61aa60304c7922e",
+    "text": "Wexcombe.\n\nThe notes state: \"the archivist who keeps the Kestrel files lives in the town of Wexcombe.\""
+   },
+   "follow_found": true
+  }
+ ]
+}
