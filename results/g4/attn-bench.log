@@ -1,0 +1,17 @@
+BENCH mla-rows 2048 keys rows 1: tiles 47.4 us (chunks 43.3, merge 4.2), rows form 127.3 us (chunks 123.2, merge 4.1), 50 vs 19 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 2048 keys rows 2: tiles 47.3 us (chunks 43.1, merge 4.2), rows form 223.4 us (chunks 219.3, merge 4.2), 50 vs 11 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 2048 keys rows 3: tiles 49.3 us (chunks 45.1, merge 4.2), rows form 217.1 us (chunks 213.0, merge 4.2), 48 vs 11 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 2048 keys rows 4: tiles 51.1 us (chunks 46.7, merge 4.4), rows form 229.4 us (chunks 225.2, merge 4.2), 46 vs 10 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 32768 keys rows 1: tiles 220.1 us (chunks 191.2, merge 28.9), rows form 364.0 us (chunks 351.4, merge 12.6), 171 vs 104 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 32768 keys rows 2: tiles 281.8 us (chunks 252.8, merge 29.0), rows form 542.5 us (chunks 529.8, merge 12.7), 134 vs 70 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 32768 keys rows 3: tiles 451.6 us (chunks 420.8, merge 30.8), rows form 584.0 us (chunks 570.3, merge 13.8), 84 vs 65 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 32768 keys rows 4: tiles 487.5 us (chunks 456.4, merge 31.1), rows form 733.2 us (chunks 718.4, merge 14.7), 77 vs 51 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 131072 keys rows 1: tiles 886.3 us (chunks 767.6, merge 118.7), rows form 882.0 us (chunks 846.8, merge 35.2), 170 vs 171 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 131072 keys rows 2: tiles 1178.7 us (chunks 885.8, merge 292.9), rows form 1542.4 us (chunks 1400.6, merge 141.8), 128 vs 98 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 131072 keys rows 3: tiles 1682.8 us (chunks 1365.5, merge 317.3), rows form 2220.6 us (chunks 2002.5, merge 218.1), 90 vs 68 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 131072 keys rows 4: tiles 2157.7 us (chunks 1772.5, merge 385.3), rows form 2775.3 us (chunks 2484.4, merge 290.9), 70 vs 54 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 262144 keys rows 1: tiles 1971.7 us (chunks 1501.4, merge 470.3), rows form 1780.0 us (chunks 1633.6, merge 146.4), 153 vs 170 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 262144 keys rows 2: tiles 2390.9 us (chunks 1820.2, merge 570.8), rows form 2812.1 us (chunks 2524.9, merge 287.2), 126 vs 107 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 262144 keys rows 3: tiles 3262.2 us (chunks 2630.4, merge 631.8), rows form 4227.9 us (chunks 3797.3, merge 430.6), 93 vs 71 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+BENCH mla-rows 262144 keys rows 4: tiles 4249.4 us (chunks 3496.2, merge 753.2), rows form 5355.5 us (chunks 4780.3, merge 575.2), 71 vs 56 GB/s; partials == one row: true, out == one row: true, merge == GLM's: true
+PASS mla-rows-bench: every row's partials and output equal its one-row launch, 1-4 rows, 2K-256K keys
