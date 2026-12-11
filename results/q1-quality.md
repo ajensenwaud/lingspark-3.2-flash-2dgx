@@ -43,3 +43,15 @@ decode, not speed it up. Trace-guided allocation is a quality lever: same read b
 path drops `lm_head` (neither encoded nor kept as a residual), and the script did not carry `residual.safetensors`
 over. A servable rebuild needs a rate plan (head and MLA pinned) or the head added back, plus the residual file. The
 KDA group (378 tensors) is complete and is being scored alone against the teacher (`conversion/mix35_arms.sh`).
+
+## 11 Dec: KDA group at ~3.5 bpw against today's 4.0, each alone (rest from the FP8 source)
+
+`teacher.py --arms-only` on the saved teacher, arm rows wiki 12 / code 8 / agent 4 (`gx11:~/ling32qg/arms-mix35/`):
+
+| Arm | wiki KL / top-1 / PPL | code KL / top-1 / PPL |
+| --- | --- | --- |
+| KDA 4.0 bpw (today) | 0.031 / 96.2% / +1.9% | 0.024 / 96.5% / +1.1% |
+| KDA ~3.5 bpw (mixed, near uniform) | 0.042 / 95.2% / +2.2% | 0.024 / 96.1% / +0.2% |
+
+The whole pack reads wiki KL 0.215: KDA is a small share of the pack's error; the experts carry most of it. KDA at
+3.5 adds about 0.01 wiki KL and nothing measurable on code. Servable KDA-3.5 pack building (`conversion/kda35.sh`).
