@@ -1,0 +1,72 @@
+{
+ "code": "8920-GRANITE-23",
+ "town": "Wexcombe",
+ "cells": [
+  {
+   "size": 131072,
+   "prompt_tokens": 131271,
+   "new_tokens": 131271,
+   "new_tps": 167.5,
+   "plain": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 783.794,
+    "wall": 809.492,
+    "prompt_tps": 167.5,
+    "decode_tps": 19.88,
+    "sha": "aeb72f3d110ff85d",
+    "text": "## What the notes say about speed, in detail\n\nThe notes are mostly a Windows port guide and an API reference, but they carry a large amount of performance material: measured rates for specific models and cards, how concurrency and drafting change throughput, how prompt-cache reuse changes prefill cost, how mixed-precision checkpoints trade quality for memory and speed, and a set of benchmark tools whose receipts define exactly what a speed claim may and may not prove.\n\n---\n\n## 1. Measured model and hardware rates\n\n### Windows CUDA\n\n- **Qwen3.5-2B (MLX 4-bit)** on an RTX 4090: about **340 tokens/s** for one request, **1,500 tokens/s** across eight.\n- **Qwen3.8-27B (16 GiB)**: about **40 tokens/s** for one request, described as running at the card's memory bandwidth; **240 tokens/s** across eight requests.\n- **Mixed-width Qwen3.5 checkpoints** on an RTX 4080 SUPER (16 GB):\n  - `mlx-community/Qwen3.5-4B-OptiQ-4bit` (4- and 8-bit modules, tied 8-bit embedding): about **130 tokens/s** for one request, **400** across four.\n  - `mlx-community/Qwen3.5-9B-OptiQ-4bit` (untied 8-bit head): about **78 tokens/s** one request, **260** across four.\n  - On the 9B, the mixed-width prompt GEMM lifts prompt processing from about **1,500 to 1,900 tokens/s**.\n- **`TensorFold/Qwen3.8-27B-oQ2`** (mostly 2-bit, 136 modules at 5 bits): takes 10.3 GiB, so the 27B fits a 16 GB card; one stream at a 32k window runs about **45–64 tokens/s with drafts**. The card's own tooling calls oQ2 an aggressive low-bit release and the notes say its replies show it.\n- The 27B oQ2's prompts (about **770 tokens/s**) were already"
+   },
+   "drafted": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 7.636,
+    "wall": 26.713,
+    "prompt_tps": 17190.6,
+    "decode_tps": 26.79,
+    "sha": "aeb72f3d110ff85d",
+    "text": "## What the notes say about speed, in detail\n\nThe notes are mostly a Windows port guide and an API reference, but they carry a large amount of performance material: measured rates for specific models and cards, how concurrency and drafting change throughput, how prompt-cache reuse changes prefill cost, how mixed-precision checkpoints trade quality for memory and speed, and a set of benchmark tools whose receipts define exactly what a speed claim may and may not prove.\n\n---\n\n## 1. Measured model and hardware rates\n\n### Windows CUDA\n\n- **Qwen3.5-2B (MLX 4-bit)** on an RTX 4090: about **340 tokens/s** for one request, **1,500 tokens/s** across eight.\n- **Qwen3.8-27B (16 GiB)**: about **40 tokens/s** for one request, described as running at the card's memory bandwidth; **240 tokens/s** across eight requests.\n- **Mixed-width Qwen3.5 checkpoints** on an RTX 4080 SUPER (16 GB):\n  - `mlx-community/Qwen3.5-4B-OptiQ-4bit` (4- and 8-bit modules, tied 8-bit embedding): about **130 tokens/s** for one request, **400** across four.\n  - `mlx-community/Qwen3.5-9B-OptiQ-4bit` (untied 8-bit head): about **78 tokens/s** one request, **260** across four.\n  - On the 9B, the mixed-width prompt GEMM lifts prompt processing from about **1,500 to 1,900 tokens/s**.\n- **`TensorFold/Qwen3.8-27B-oQ2`** (mostly 2-bit, 136 modules at 5 bits): takes 10.3 GiB, so the 27B fits a 16 GB card; one stream at a 32k window runs about **45–64 tokens/s with drafts**. The card's own tooling calls oQ2 an aggressive low-bit release and the notes say its replies show it.\n- The 27B oQ2's prompts (about **770 tokens/s**) were already"
+   },
+   "same": true
+  },
+  {
+   "size": 258048,
+   "prompt_tokens": 257730,
+   "new_tokens": 125947,
+   "new_tps": 71.1,
+   "plain": {
+    "prompt_tokens": 257730,
+    "tokens": 512,
+    "ttft": 1772.54,
+    "wall": 1805.007,
+    "prompt_tps": 145.4,
+    "decode_tps": 15.74,
+    "sha": "62650443529b0922",
+    "text": "**8920-GRANITE-23**\n\n## What the notes say about speed, in detail\n\nThe notes are mostly a Windows port guide and an API reference, but they carry a large amount of performance material: measured rates for specific models and cards, how concurrency and drafting change throughput, how prompt-cache reuse changes prefill cost, how mixed-precision checkpoints trade quality for memory and speed, and a set of benchmark tools whose receipts define exactly what a speed claim may and may not prove.\n\n### 1. Measured model and hardware rates\n\n**Windows CUDA**\n\n- **Qwen3.5-2B (MLX 4-bit)** on an RTX 4090: about **340 tokens/s** for one request, **1,500 tokens/s** across eight.\n- **Qwen3.8-27B (16 GiB)**: about **40 tokens/s** for one request, described as running at the card's memory bandwidth; **240 tokens/s** across eight requests.\n- **Mixed-width Qwen3.5 checkpoints** on an RTX 4080 SUPER (16 GB):\n  - `mlx-community/Qwen3.5-4B-OptiQ-4bit` (4- and 8-bit modules, tied 8-bit embedding): about **130 tokens/s** for one request, **400** across four.\n  - `mlx-community/Qwen3.5-9B-OptiQ-4bit` (untied 8-bit head): about **78 tokens/s** one request, **260** across four.\n  - On the 9B, the mixed-width prompt GEMM lifts prompt processing from about **1,500 to 1,900 tokens/s**.\n- **`TensorFold/Qwen3.8-27B-oQ2`** (mostly 2-bit, 136 modules at 5 bits): takes 10.3 GiB, so the 27B fits a 16 GB card; one stream at a 32k window runs about **45–64 tokens/s with drafts**. The card's own tooling calls oQ2 an aggressive low-bit release and the notes say its replies show it.\n- The 27B oQ2"
+   },
+   "drafted": {
+    "prompt_tokens": 257730,
+    "tokens": 512,
+    "ttft": 15.069,
+    "wall": 26.756,
+    "prompt_tps": 17103.2,
+    "decode_tps": 43.73,
+    "sha": "62650443529b0922",
+    "text": "**8920-GRANITE-23**\n\n## What the notes say about speed, in detail\n\nThe notes are mostly a Windows port guide and an API reference, but they carry a large amount of performance material: measured rates for specific models and cards, how concurrency and drafting change throughput, how prompt-cache reuse changes prefill cost, how mixed-precision checkpoints trade quality for memory and speed, and a set of benchmark tools whose receipts define exactly what a speed claim may and may not prove.\n\n### 1. Measured model and hardware rates\n\n**Windows CUDA**\n\n- **Qwen3.5-2B (MLX 4-bit)** on an RTX 4090: about **340 tokens/s** for one request, **1,500 tokens/s** across eight.\n- **Qwen3.8-27B (16 GiB)**: about **40 tokens/s** for one request, described as running at the card's memory bandwidth; **240 tokens/s** across eight requests.\n- **Mixed-width Qwen3.5 checkpoints** on an RTX 4080 SUPER (16 GB):\n  - `mlx-community/Qwen3.5-4B-OptiQ-4bit` (4- and 8-bit modules, tied 8-bit embedding): about **130 tokens/s** for one request, **400** across four.\n  - `mlx-community/Qwen3.5-9B-OptiQ-4bit` (untied 8-bit head): about **78 tokens/s** one request, **260** across four.\n  - On the 9B, the mixed-width prompt GEMM lifts prompt processing from about **1,500 to 1,900 tokens/s**.\n- **`TensorFold/Qwen3.8-27B-oQ2`** (mostly 2-bit, 136 modules at 5 bits): takes 10.3 GiB, so the 27B fits a 16 GB card; one stream at a 32k window runs about **45–64 tokens/s with drafts**. The card's own tooling calls oQ2 an aggressive low-bit release and the notes say its replies show it.\n- The 27B oQ2"
+   },
+   "same": true,
+   "needle_found": true,
+   "follow_up": {
+    "prompt_tokens": 258280,
+    "tokens": 5,
+    "ttft": 33.913,
+    "wall": 35.696,
+    "prompt_tps": 7616.0,
+    "decode_tps": 2.32,
+    "sha": "a107e4cb784cb1da",
+    "text": "Wexcombe."
+   },
+   "follow_found": true
+  }
+ ]
+}
