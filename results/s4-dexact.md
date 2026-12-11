@@ -37,3 +37,18 @@ Docker at `gx10:~/ling32-dexact/tf/zig-out` (copied to gx11 by the setup step be
 S3 build, all compared with the new one-row file and with the S3 and `4b7ec4241` one-row files; `p` nsys at 1 and 3
 rows, graphs off, old, new and new + L2; `s` served battery `v` and `l2` on the new build, `vbase` on the S3 build.
 Results in `gx10:~/ling32-dexact/out/`, `out/DONE` at the end.
+
+## Served (12 Dec 01:xx-03:15, gx10:~/ling32-dexact/out/{vbase,v,l2})
+
+Same session: vbase = S3 build (`71c6fde3e`), v = this build, l2 = this build with `TF_LING_L2_AHEAD=8`. One stream,
+512 tokens, context 262144, MTP cap 2. 14/14 prompt cells give one reply across all three builds (plain and drafted,
+greedy and sampled); windows == one row byte-equal; contracts pass (the planted control fails as planted).
+
+| Arm | MTP greedy mean (range) | MTP sampled mean | plain mean | 2 streams MTP total |
+| --- | --- | --- | --- | --- |
+| S3 (vbase) | 37.8 (34.2-40.3) | 36.5 | 24.5 | 35.5 |
+| this build | 39.3 (34.9-42.6) | 37.6 | 25.2 | 35.5 |
+| this build + L2 ahead | 39.7 (35.9-42.3) | 38.4 | 25.0 | 34.9 |
+
+Verify windows (ling-tp, ms at 1/2/3/4/8 rows): about 39.0 / 47 / 51.6 / 57.9 / 83.3, against S3's 40.5 / 49.7 / 56.5
+/ 65.8 / 92.5.
