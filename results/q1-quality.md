@@ -55,3 +55,9 @@ KDA group (378 tensors) is complete and is being scored alone against the teache
 
 The whole pack reads wiki KL 0.215: KDA is a small share of the pack's error; the experts carry most of it. KDA at
 3.5 adds about 0.01 wiki KL and nothing measurable on code. Servable KDA-3.5 pack building (`conversion/kda35.sh`).
+
+## 12 Dec: KDA-3.5 pack served (Ling-3.2-flash-TFQ6-kda35, S3 build, gx10:~/ling32-exact/runs/v-kda35)
+
+Same session against the S3 baseline (runs/v-s3): plain 24.55 -> 24.48, MTP greedy 37.6 -> 37.5, sampled 36.7 -> 36.0.
+No speed gain: fewer bytes but the 3.5 bpw (odd rate) decode does more work a weight. Rejected for speed. The
+128K/256K run on this pack was stopped (KDA does not change depth cost).
