@@ -61,3 +61,14 @@ The whole pack reads wiki KL 0.215: KDA is a small share of the pack's error; th
 Same session against the S3 baseline (runs/v-s3): plain 24.55 -> 24.48, MTP greedy 37.6 -> 37.5, sampled 36.7 -> 36.0.
 No speed gain: fewer bytes but the 3.5 bpw (odd rate) decode does more work a weight. Rejected for speed. The
 128K/256K run on this pack was stopped (KDA does not change depth cost).
+
+## 12 Dec: KDA group at 3.0 bpw alone against the teacher (gx11:~/ling32qg/arms-kda30/)
+
+| Arm | wiki KL / top-1 / PPL | code KL / top-1 / PPL |
+| --- | --- | --- |
+| KDA 4.0 (today) | 0.031 / 96.2% / +1.9% | 0.024 / 96.5% / +1.1% |
+| KDA 3.5 | 0.042 / 95.2% / +2.2% | 0.024 / 96.1% / +0.2% |
+| KDA 3.0 | 0.061 / 93.9% / +3.6% | 0.034 / 95.3% / +0.9% |
+
+KDA 3.0 doubles the KDA group's wiki KL (about +0.03 on the pack's 0.215). Pack built (Ling-3.2-flash-TFQ6-kda30,
+non-expert linears 5.47 GiB); served battery queued.
