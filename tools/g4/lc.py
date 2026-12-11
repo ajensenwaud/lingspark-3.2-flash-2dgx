@@ -248,6 +248,64 @@ def ext(a):
     json.dump(log, open(a.out, "w"), indent=1, ensure_ascii=False)
 
 
+def deep(a):
+    """One conversation that deepens: each turn adds more of the document (the prompt cache resumes the last turn),
+    then 512 tokens plain and the same request drafted (cached prompt) at each depth, compared byte for byte. The
+    last turn asks for a fact planted deep in the last segment; a follow-up asks a second fact planted near the top."""
+    url = a.url
+    rng = random.Random(20261211)
+    code = f"{rng.randint(1000, 9999)}-{rng.choice(['ORCHID', 'GRANITE', 'FALCON', 'MERIDIAN'])}-{rng.randint(10, 99)}"
+    town = rng.choice(["Harrowgate", "Pellinore", "Wexcombe", "Ostrava Vale"])
+    sizes = [int(s) for s in a.sizes.split(",")]
+    raw = corpus(a.root)
+    head = "Read these notes, then answer at the end.\n\n"
+    qs = "Summarise what these notes say about speed, in detail."
+    nonce = hashlib.sha256(f"{time.time()}".encode()).hexdigest()[:12]
+    doc = plant(plant(raw[:int(sizes[-1] * 3.6)], 0.75, NEEDLE.format(code=code)), 0.10, FACT2.format(town=town))
+    log = {"code": code, "town": town, "cells": []}
+    msgs, cut, prev = [], 0, None
+    stream(url, user("Say hi."), 8)
+    for k, size in enumerate(sizes):
+        last = k == len(sizes) - 1
+        q = Q1 if last else qs
+        def build(n):
+            body = (f"[run {nonce}] " + head if k == 0 else "Here are more of the same notes.\n\n") + doc[cut:n]
+            return msgs + user(body + "\n\n" + q)
+        n = min(len(doc), cut + int((size - (prev or 0)) * 3.4))
+        for _ in range(7):
+            c = count(url, build(n))
+            if abs(c - size) <= size * 0.002:
+                break
+            n = min(len(doc), cut + max(1000, int((n - cut) * (size - (prev or 0)) / max(1, c - (prev or 0)))))
+        m = build(n)
+        print(f"{time.strftime('%T')} {size}: sending {c} tokens ({c - (prev or 0)} new)", flush=True)
+        r = stream(url, m, a.tokens, draft=False)
+        new = r["prompt_tokens"] - (prev or 0)
+        cell = {"size": size, "prompt_tokens": r["prompt_tokens"], "new_tokens": new,
+                "new_tps": round(new / r["ttft"], 1) if r["ttft"] else 0,
+                "plain": {x: r[x] for x in r if x not in ("t0", "end")}}
+        print(f"{time.strftime('%T')} {size}: prompt {r['prompt_tokens']} ({new} new) ttft {r['ttft']} s "
+              f"({cell['new_tps']} new tok/s); plain decode {r['decode_tps']} tok/s, sha {r['sha']}", flush=True)
+        d = stream(url, m, a.tokens, draft=True)
+        cell["drafted"] = {x: d[x] for x in d if x not in ("t0", "end")}
+        cell["same"] = d["sha"] == r["sha"]
+        print(f"{time.strftime('%T')} {size}: drafted ttft {d['ttft']} s, decode {d['decode_tps']} tok/s, "
+              f"drafted == plain: {'PASS' if cell['same'] else 'FAIL'}", flush=True)
+        if last:
+            cell["needle_found"] = code in r["text"] or code.replace("-", "") in r["text"].replace("-", "").replace(" ", "")
+            print(f"needle: {'FOUND' if cell['needle_found'] else 'NOT FOUND'} (expected {code})", flush=True)
+            f = stream(url, m + [{"role": "assistant", "content": r["text"].split("<|")[0]},
+                                 {"role": "user", "content": Q2}], 64, ignore_eos=False)
+            cell["follow_up"] = {x: f[x] for x in f if x not in ("t0", "end")}
+            cell["follow_found"] = town.lower() in f["text"].lower()
+            print(f"{time.strftime('%T')} follow-up: ttft {f['ttft']} s; second fact "
+                  f"{'FOUND' if cell['follow_found'] else 'NOT FOUND'} (expected {town}) | {f['text'][:80]!r}", flush=True)
+        log["cells"].append(cell)
+        json.dump(log, open(a.out, "w"), indent=1, ensure_ascii=False)
+        msgs = m + [{"role": "assistant", "content": r["text"].split("<|")[0]}]
+        cut, prev = n, r["prompt_tokens"] + r["tokens"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd"); ap.add_argument("url"); ap.add_argument("out")
@@ -262,7 +320,7 @@ def main():
     ap.add_argument("--root", default=os.path.expanduser("~/ling32-long/tf"))
     a = ap.parse_args()
     a.url = a.url.rstrip("/")
-    {"short": short, "multi": multi, "ladder": ladder, "ext": ext}[a.cmd](a)
+    {"short": short, "multi": multi, "ladder": ladder, "ext": ext, "deep": deep}[a.cmd](a)
 
 
 if __name__ == "__main__":
