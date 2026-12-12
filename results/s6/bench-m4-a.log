@@ -1,0 +1,30 @@
+BENCH vrow experts rows 1 share 0: distinct 8.00 (19.7 MB, floor 93.7 us), wide 125.1 us, group 125.6 us; group == one row: true
+BENCH vrow experts rows 2 share 0: distinct 16.00 (39.3 MB, floor 187.3 us), wide 243.3 us, group 225.8 us; group == one row: true
+BENCH vrow experts rows 2 share 1: distinct 15.00 (36.9 MB, floor 175.6 us), wide 234.8 us, group 225.4 us; group == one row: true
+BENCH vrow experts rows 2 share 2: distinct 14.00 (34.4 MB, floor 163.9 us), wide 217.1 us, group 201.4 us; group == one row: true
+BENCH vrow experts rows 2 share 4: distinct 12.00 (29.5 MB, floor 140.5 us), wide 208.9 us, group 185.5 us; group == one row: true
+BENCH vrow experts rows 2 share 8: distinct 8.00 (19.7 MB, floor 93.7 us), wide 201.5 us, group 133.9 us; group == one row: true
+BENCH vrow experts rows 3 share 0: distinct 24.00 (59.0 MB, floor 281.0 us), wide 322.9 us, group 314.4 us; group == one row: true
+BENCH vrow experts rows 3 share 1: distinct 22.00 (54.1 MB, floor 257.6 us), wide 301.4 us, group 285.5 us; group == one row: true
+BENCH vrow experts rows 3 share 2: distinct 20.00 (49.2 MB, floor 234.1 us), wide 268.6 us, group 279.6 us; group == one row: true
+BENCH vrow experts rows 3 share 4: distinct 16.00 (39.3 MB, floor 187.3 us), wide 263.2 us, group 230.6 us; group == one row: true
+BENCH vrow experts rows 3 share 8: distinct 8.00 (19.7 MB, floor 93.7 us), wide 253.2 us, group 140.5 us; group == one row: true
+BENCH vrow experts rows 4 share 0: distinct 32.00 (78.7 MB, floor 374.6 us), wide 397.5 us, group 398.5 us; group == one row: true
+BENCH vrow experts rows 4 share 1: distinct 29.00 (71.3 MB, floor 339.5 us), wide 369.5 us, group 372.6 us; group == one row: true
+BENCH vrow experts rows 4 share 2: distinct 26.00 (63.9 MB, floor 304.4 us), wide 353.3 us, group 330.7 us; group == one row: true
+BENCH vrow experts rows 4 share 4: distinct 20.00 (49.2 MB, floor 234.1 us), wide 343.9 us, group 279.2 us; group == one row: true
+BENCH vrow experts rows 4 share 8: distinct 8.00 (19.7 MB, floor 93.7 us), wide 334.4 us, group 150.9 us; group == one row: true
+BENCH vrow dense KDA projection 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 1: 38.5 us
+BENCH vrow dense KDA projection 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 2: 43.4 us
+BENCH vrow dense KDA projection 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 3: 41.3 us
+BENCH vrow dense KDA projection 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 4: 45.2 us
+BENCH vrow dense shared expert gate 640x4096 r10 (1.6 MB, floor 7.8 us) rows 1: 16.7 us
+BENCH vrow dense shared expert gate 640x4096 r10 (1.6 MB, floor 7.8 us) rows 2: 19.7 us
+BENCH vrow dense shared expert gate 640x4096 r10 (1.6 MB, floor 7.8 us) rows 3: 19.7 us
+BENCH vrow dense shared expert gate 640x4096 r10 (1.6 MB, floor 7.8 us) rows 4: 19.1 us
+BENCH vrow dense shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 1: 16.5 us
+BENCH vrow dense shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 2: 16.1 us
+BENCH vrow dense shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 3: 16.4 us
+BENCH vrow dense shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 4: 16.5 us
+PASS ling-vrow-bench: every grouped row equals its one-row launch
+rc=0
