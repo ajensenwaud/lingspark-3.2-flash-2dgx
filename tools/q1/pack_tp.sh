@@ -19,7 +19,7 @@ run() {  # NAME RANK IFNAME HCA OUT FILES
     "-e NCCL_SOCKET_IFNAME=$3 -e NCCL_IB_HCA=$4 -v $TFD:/w/tf:ro -v $Q:/w/q -v $HOME/models:/m:ro -w /w $IMG" \
     "tf/zig-out/bin/tf-cuda-test ling-tp /m/$PACKN $5 --ids $6 --capacity 4096"
 }
-mkdir -p $Q/runs/$RUN
+mkdir -p $Q/runs/$RUN; ssh -n 10.100.240.2 "mkdir -p $Q/runs/$RUN"
 for j in ${JOBS//,/ }; do
   files=""; rows=""
   for f in $(ls $Q/rows/ids/*.ids | sort); do

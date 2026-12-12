@@ -1,0 +1,8 @@
+05:04:21 131072: sending 131270 tokens (131270 new)
+05:17:55 131072: prompt 131271 (131271 new) ttft 790.003 s (166.2 new tok/s); plain decode 21.66 tok/s, sha 2b62f41c94e32a03
+05:18:17 131072: drafted ttft 7.644 s, decode 35.89 tok/s, drafted == plain: PASS
+05:18:17 258048: sending 257729 tokens (125946 new)
+05:47:59 258048: prompt 257730 (125947 new) ttft 1754.182 s (71.8 new tok/s); plain decode 18.68 tok/s, sha 2c6989d76e2b94a6
+05:48:26 258048: drafted ttft 14.94 s, decode 42.24 tok/s, drafted == plain: PASS
+needle: FOUND (expected 8920-GRANITE-23)
+05:49:00 follow-up: ttft 30.78 s; second fact FOUND (expected Wexcombe) | 'The archivist lives in **Wexcombe** — the notes say "the archivist who keeps the'
