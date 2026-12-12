@@ -267,7 +267,7 @@ def deep(a):
     stream(url, user("Say hi."), 8)
     for k, size in enumerate(sizes):
         last = k == len(sizes) - 1
-        q = Q1 if last else qs
+        q = qs  # same request at every depth; the needle is its own turn below, so its short reply is not timed
         def build(n):
             body = (f"[run {nonce}] " + head if k == 0 else "Here are more of the same notes.\n\n") + doc[cut:n]
             return msgs + user(body + "\n\n" + q)
@@ -292,10 +292,12 @@ def deep(a):
         print(f"{time.strftime('%T')} {size}: drafted ttft {d['ttft']} s, decode {d['decode_tps']} tok/s, "
               f"drafted == plain: {'PASS' if cell['same'] else 'FAIL'}", flush=True)
         if last:
-            cell["needle_found"] = code in r["text"] or code.replace("-", "") in r["text"].replace("-", "").replace(" ", "")
+            m1 = m + [{"role": "assistant", "content": r["text"].split("<|")[0]}, {"role": "user", "content": Q1}]
+            n1 = stream(url, m1, 64, ignore_eos=False)
+            cell["needle_found"] = code in n1["text"] or code.replace("-", "") in n1["text"].replace("-", "").replace(" ", "")
             print(f"needle: {'FOUND' if cell['needle_found'] else 'NOT FOUND'} (expected {code})", flush=True)
-            f = stream(url, m + [{"role": "assistant", "content": r["text"].split("<|")[0]},
-                                 {"role": "user", "content": Q2}], 64, ignore_eos=False)
+            f = stream(url, m1 + [{"role": "assistant", "content": n1["text"].split("<|")[0]},
+                                  {"role": "user", "content": Q2}], 64, ignore_eos=False)
             cell["follow_up"] = {x: f[x] for x in f if x not in ("t0", "end")}
             cell["follow_found"] = town.lower() in f["text"].lower()
             print(f"{time.strftime('%T')} follow-up: ttft {f['ttft']} s; second fact "
