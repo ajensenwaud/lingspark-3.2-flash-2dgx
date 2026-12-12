@@ -1,0 +1,8 @@
+23:02:04 131072: sending 131270 tokens (131270 new)
+23:15:48 131072: prompt 131271 (131271 new) ttft 800.527 s (164.0 new tok/s); plain decode 22.01 tok/s, sha 29670606f637b79f
+23:16:11 131072: drafted ttft 7.663 s, decode 33.16 tok/s, drafted == plain: PASS
+23:16:11 258048: sending 257729 tokens (125946 new)
+23:46:19 258048: prompt 257730 (125947 new) ttft 1782.07 s (70.7 new tok/s); plain decode 19.82 tok/s, sha 090694e76c2723ff
+23:46:43 258048: drafted ttft 15.008 s, decode 58.94 tok/s, drafted == plain: PASS
+needle: FOUND (expected 8920-GRANITE-23)
+23:47:30 follow-up: ttft 45.884 s; second fact FOUND (expected Wexcombe) | 'Wexcombe.'
