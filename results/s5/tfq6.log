@@ -1,0 +1,37 @@
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 1: a16 42.4 us, a16 rows 42.2, a8 decode 44.9, a8 mma 65.6; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 2: a16 67.8 us, a16 rows 43.4, a8 decode 57.4, a8 mma 74.1; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 3: a16 76.0 us, a16 rows 49.2, a8 decode 64.9, a8 mma 65.7; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 4: a16 94.4 us, a16 rows 45.5, a8 decode 82.5, a8 mma 65.4; rows == one row: { true, true, true, true }
+BENCH tfq6 KDA projection 4096x4096 r8 (8.4 MB) rows 8: a16 168.2 us, a16 rows 60.3, a8 decode 125.3, a8 mma 65.5; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 1: a16 58.6 us, a16 rows 58.5, a8 decode 60.2, a8 mma 70.3; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 2: a16 76.1 us, a16 rows 69.0, a8 decode 70.7, a8 mma 78.6; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 3: a16 93.3 us, a16 rows 68.3, a8 decode 81.0, a8 mma 70.3; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 4: a16 117.9 us, a16 rows 69.3, a8 decode 98.2, a8 mma 69.9; rows == one row: { true, true, true, true }
+BENCH tfq6 dense MLP gate 5120x4096 r8 (10.5 MB) rows 8: a16 206.3 us, a16 rows 80.7, a8 decode 157.8, a8 mma 78.1; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 1: a16 20.1 us, a16 rows 18.0, a8 decode 22.2, a8 mma 73.9; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 2: a16 18.2 us, a16 rows 21.8, a8 decode 22.1, a8 mma 69.7; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 3: a16 20.3 us, a16 rows 18.2, a8 decode 21.6, a8 mma 69.7; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 4: a16 29.9 us, a16 rows 20.0, a8 decode 26.5, a8 mma 73.9; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert gate 640x4096 r10 (1.6 MB) rows 8: a16 41.0 us, a16 rows 24.5, a8 decode 36.8, a8 mma 69.7; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 1: a16 15.1 us, a16 rows 15.2, a8 decode 19.1, a8 mma 20.5; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 2: a16 18.4 us, a16 rows 16.4, a8 decode 24.5, a8 mma 20.5; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 3: a16 22.5 us, a16 rows 16.4, a8 decode 27.5, a8 mma 20.5; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 4: a16 26.5 us, a16 rows 16.4, a8 decode 26.7, a8 mma 20.5; rows == one row: { true, true, true, true }
+BENCH tfq6 shared expert down 4096x640 r10 (1.6 MB) rows 8: a16 43.2 us, a16 rows 18.8, a8 decode 38.9, a8 mma 24.2; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 1: a16 1101.5 us, a16 rows 1107.8, a8 decode 1127.7, a8 mma 1020.1; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 2: a16 2122.9 us, a16 rows 1090.0, a8 decode 2214.2, a8 mma 1020.3; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 3: a16 3187.8 us, a16 rows 1094.5, a8 decode 3313.2, a8 mma 1020.0; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 4: a16 4266.5 us, a16 rows 1119.6, a8 decode 4407.9, a8 mma 1016.7; rows == one row: { true, true, true, true }
+BENCH tfq6 head half 78592x4096 r10 (201.2 MB) rows 8: a16 8508.5 us, a16 rows 1138.1, a8 decode 8800.6, a8 mma 1026.3; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 16K 16384x4096 r10 (41.9 MB) rows 1: a16 235.4 us, a16 rows 237.8, a8 decode 236.0, a8 mma 257.2; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 16K 16384x4096 r10 (41.9 MB) rows 2: a16 426.5 us, a16 rows 226.9, a8 decode 354.3, a8 mma 254.3; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 16K 16384x4096 r10 (41.9 MB) rows 3: a16 608.7 us, a16 rows 228.8, a8 decode 472.4, a8 mma 262.0; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 16K 16384x4096 r10 (41.9 MB) rows 4: a16 802.5 us, a16 rows 239.1, a8 decode 693.5, a8 mma 255.6; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 16K 16384x4096 r10 (41.9 MB) rows 8: a16 1603.4 us, a16 rows 251.6, a8 decode 1255.4, a8 mma 256.0; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 32K 32768x4096 r10 (83.9 MB) rows 1: a16 465.4 us, a16 rows 457.4, a8 decode 469.2, a8 mma 434.3; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 32K 32768x4096 r10 (83.9 MB) rows 2: a16 901.0 us, a16 rows 446.0, a8 decode 940.4, a8 mma 436.2; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 32K 32768x4096 r10 (83.9 MB) rows 3: a16 1347.3 us, a16 rows 456.3, a8 decode 1400.1, a8 mma 431.6; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 32K 32768x4096 r10 (83.9 MB) rows 4: a16 1805.9 us, a16 rows 461.5, a8 decode 1879.0, a8 mma 437.5; rows == one row: { true, true, true, true }
+BENCH tfq6 draft head 32K 32768x4096 r10 (83.9 MB) rows 8: a16 3585.2 us, a16 rows 489.8, a8 decode 3690.9, a8 mma 437.2; rows == one row: { true, true, true, true }
+PASS tfq6-rows-bench: every row of the rows kernel and of the int8 tensor-core kernel equals its one-row launch
+rc=0

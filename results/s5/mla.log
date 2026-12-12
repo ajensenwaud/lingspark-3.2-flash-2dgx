@@ -1,0 +1,86 @@
+OCC tiles: 126 registers, 93568 B smem, 1 blocks of 256 an SM (8 warps)
+OCC k16: 118 registers, 41664 B smem, 2 blocks of 256 an SM (16 warps)
+OCC k16w: 121 registers, 41664 B smem, 2 blocks of 256 an SM (16 warps)
+CLOSE k16 2048 keys q x1: out 2.44e-4 (3.11e-3 rel), o partials 1.24e-2 (6.24e-4 rel), m and l 1.68e-4 (9.67e-7 rel)
+CLOSE k16w 2048 keys q x1: out 2.44e-4 (3.11e-3 rel), o partials 1.24e-2 (6.24e-4 rel), m and l 1.68e-4 (9.67e-7 rel)
+CLOSE f8 against k16w 2048 keys q x1: out 0.00e0 (nan rel), o partials 5.81e-1 (2.92e-2 rel), m and l 4.68e0 (2.70e-2 rel)
+BENCH mla 2048 keys rows 1: tiles 47.5 us (chunks 43.1 + merge 4.4), rows form 127.1 (chunks 123.0), k16 39.0 (chunks 34.8), their merge 4.1; == one row: rows form true, k16 true
+BENCH k16w 2048 keys rows 1 lg 5: 39.0 us (chunks 34.8 + merge 4.2) against k16 39.0; == one row true
+BENCH k16w 2048 keys rows 1 lg 6: 39.0 us (chunks 34.8 + merge 4.2) against k16 39.0; == one row true
+BENCH f8 2048 keys rows 1: 47.2 us (chunks 43.1 + merge 4.2) against k16w 39.0 and k16 39.0; == one row true
+BENCH mla 2048 keys rows 2: tiles 47.7 us (chunks 43.1 + merge 4.6), rows form 221.5 (chunks 217.3), k16 39.0 (chunks 34.8), their merge 4.2; == one row: rows form true, k16 true
+BENCH k16w 2048 keys rows 2 lg 5: 39.4 us (chunks 34.8 + merge 4.5) against k16 39.0; == one row true
+BENCH k16w 2048 keys rows 2 lg 6: 39.0 us (chunks 34.8 + merge 4.2) against k16 39.0; == one row true
+BENCH f8 2048 keys rows 2: 47.3 us (chunks 43.1 + merge 4.2) against k16w 39.0 and k16 39.0; == one row true
+BENCH mla 2048 keys rows 3: tiles 48.5 us (chunks 43.7 + merge 4.9), rows form 220.8 (chunks 216.7), k16 39.0 (chunks 34.9), their merge 4.2; == one row: rows form true, k16 true
+BENCH k16w 2048 keys rows 3 lg 5: 39.0 us (chunks 34.8 + merge 4.2) against k16 39.0; == one row true
+BENCH k16w 2048 keys rows 3 lg 6: 39.0 us (chunks 34.8 + merge 4.2) against k16 39.0; == one row true
+BENCH f8 2048 keys rows 3: 49.2 us (chunks 45.1 + merge 4.2) against k16w 39.0 and k16 39.0; == one row true
+BENCH mla 2048 keys rows 4: tiles 55.0 us (chunks 50.1 + merge 5.0), rows form 221.6 (chunks 217.5), k16 39.0 (chunks 34.9), their merge 4.1; == one row: rows form true, k16 true
+BENCH k16w 2048 keys rows 4 lg 5: 39.0 us (chunks 34.9 + merge 4.1) against k16 39.0; == one row true
+BENCH k16w 2048 keys rows 4 lg 6: 40.9 us (chunks 35.7 + merge 5.3) against k16 39.0; == one row true
+BENCH f8 2048 keys rows 4: 56.9 us (chunks 51.6 + merge 5.3) against k16w 40.9 and k16 39.0; == one row true
+CLOSE k16 32768 keys q x1: out 2.44e-4 (6.76e-3 rel), o partials 1.62e-2 (7.36e-4 rel), m and l 2.29e-4 (1.28e-6 rel)
+CLOSE k16w 32768 keys q x1: out 2.44e-4 (6.76e-3 rel), o partials 1.62e-2 (7.36e-4 rel), m and l 2.29e-4 (1.28e-6 rel)
+CLOSE f8 against k16w 32768 keys q x1: out 4.88e-4 (1.35e-2 rel), o partials 8.74e-1 (3.97e-2 rel), m and l 6.41e0 (3.57e-2 rel)
+BENCH mla 32768 keys rows 1: tiles 222.7 us (chunks 193.7 + merge 29.0), rows form 356.7 (chunks 344.3), k16 211.8 (chunks 199.5), their merge 12.4; == one row: rows form true, k16 true
+BENCH k16w 32768 keys rows 1 lg 5: 183.2 us (chunks 174.7 + merge 8.6) against k16 211.8; == one row true
+BENCH k16w 32768 keys rows 1 lg 6: 200.4 us (chunks 187.8 + merge 12.7) against k16 211.8; == one row true
+BENCH f8 32768 keys rows 1: 127.0 us (chunks 114.3 + merge 12.7) against k16w 200.4 and k16 211.8; == one row true
+BENCH mla 32768 keys rows 2: tiles 280.0 us (chunks 250.9 + merge 29.0), rows form 545.7 (chunks 533.0), k16 216.5 (chunks 203.8), their merge 12.7; == one row: rows form true, k16 true
+BENCH k16w 32768 keys rows 2 lg 5: 228.0 us (chunks 218.9 + merge 9.1) against k16 216.5; == one row true
+BENCH k16w 32768 keys rows 2 lg 6: 220.1 us (chunks 206.1 + merge 14.0) against k16 216.5; == one row true
+BENCH f8 32768 keys rows 2: 217.6 us (chunks 203.6 + merge 14.0) against k16w 220.1 and k16 216.5; == one row true
+BENCH mla 32768 keys rows 3: tiles 389.3 us (chunks 360.3 + merge 29.0), rows form 582.0 (chunks 568.9), k16 311.0 (chunks 297.9), their merge 13.1; == one row: rows form true, k16 true
+BENCH k16w 32768 keys rows 3 lg 5: 262.1 us (chunks 251.8 + merge 10.3) against k16 311.0; == one row true
+BENCH k16w 32768 keys rows 3 lg 6: 248.4 us (chunks 233.8 + merge 14.7) against k16 311.0; == one row true
+BENCH f8 32768 keys rows 3: 289.6 us (chunks 274.9 + merge 14.7) against k16w 248.4 and k16 311.0; == one row true
+BENCH mla 32768 keys rows 4: tiles 516.1 us (chunks 486.9 + merge 29.2), rows form 702.7 (chunks 688.0), k16 301.1 (chunks 286.3), their merge 14.8; == one row: rows form true, k16 true
+BENCH k16w 32768 keys rows 4 lg 5: 283.3 us (chunks 272.9 + merge 10.5) against k16 301.1; == one row true
+BENCH k16w 32768 keys rows 4 lg 6: 351.4 us (chunks 335.4 + merge 16.0) against k16 301.1; == one row true
+BENCH f8 32768 keys rows 4: 383.7 us (chunks 367.8 + merge 16.0) against k16w 351.4 and k16 301.1; == one row true
+CLOSE k16 131072 keys q x1: out 1.22e-4 (4.05e-3 rel), o partials 1.62e-2 (7.05e-4 rel), m and l 2.59e-4 (1.45e-6 rel)
+CLOSE k16w 131072 keys q x1: out 1.22e-4 (4.05e-3 rel), o partials 4.23e1 (1.84e0 rel), m and l 4.52e2 (2.52e0 rel)
+CLOSE f8 against k16w 131072 keys q x1: out 3.66e-4 (1.21e-2 rel), o partials 1.63e0 (4.09e-2 rel), m and l 2.10e1 (3.81e-2 rel)
+BENCH mla 131072 keys rows 1: tiles 834.1 us (chunks 718.4 + merge 115.7), rows form 870.9 (chunks 830.8), k16 782.5 (chunks 742.5), their merge 40.0; == one row: rows form true, k16 true
+BENCH k16w 131072 keys rows 1 lg 5: 652.4 us (chunks 643.9 + merge 8.5) against k16 782.5; == one row true
+BENCH k16w 131072 keys rows 1 lg 6: 724.7 us (chunks 701.5 + merge 23.2) against k16 782.5; == one row true
+BENCH f8 131072 keys rows 1: 469.3 us (chunks 446.1 + merge 23.2) against k16w 724.7 and k16 782.5; == one row true
+BENCH mla 131072 keys rows 2: tiles 1186.1 us (chunks 932.0 + merge 254.1), rows form 1571.4 (chunks 1430.6), k16 962.1 (chunks 821.4), their merge 140.7; == one row: rows form true, k16 true
+BENCH k16w 131072 keys rows 2 lg 5: 883.9 us (chunks 874.6 + merge 9.3) against k16 962.1; == one row true
+BENCH k16w 131072 keys rows 2 lg 6: 714.1 us (chunks 700.3 + merge 13.9) against k16 962.1; == one row true
+BENCH f8 131072 keys rows 2: 622.2 us (chunks 608.4 + merge 13.9) against k16w 714.1 and k16 962.1; == one row true
+BENCH mla 131072 keys rows 3: tiles 1696.9 us (chunks 1350.9 + merge 346.0), rows form 2218.4 (chunks 1997.1), k16 1131.4 (chunks 910.1), their merge 221.3; == one row: rows form true, k16 true
+BENCH k16w 131072 keys rows 3 lg 5: 762.0 us (chunks 751.5 + merge 10.5) against k16 1131.4; == one row true
+BENCH k16w 131072 keys rows 3 lg 6: 789.5 us (chunks 774.8 + merge 14.7) against k16 1131.4; == one row true
+BENCH f8 131072 keys rows 3: 779.5 us (chunks 764.8 + merge 14.7) against k16w 789.5 and k16 1131.4; == one row true
+BENCH mla 131072 keys rows 4: tiles 2079.0 us (chunks 1700.1 + merge 378.9), rows form 2715.6 (chunks 2444.7), k16 1431.4 (chunks 1160.5), their merge 270.9; == one row: rows form true, k16 true
+BENCH k16w 131072 keys rows 4 lg 5: 1113.4 us (chunks 1102.8 + merge 10.6) against k16 1431.4; == one row true
+BENCH k16w 131072 keys rows 4 lg 6: 996.1 us (chunks 980.3 + merge 15.8) against k16 1431.4; == one row true
+BENCH f8 131072 keys rows 4: 1121.5 us (chunks 1105.7 + merge 15.8) against k16w 996.1 and k16 1431.4; == one row true
+CLOSE k16 262144 keys q x1: out 1.22e-4 (4.31e-3 rel), o partials 1.63e-2 (6.77e-4 rel), m and l 2.59e-4 (1.42e-6 rel)
+CLOSE k16w 262144 keys q x1: out 1.22e-4 (4.31e-3 rel), o partials 5.30e1 (2.20e0 rel), m and l 8.46e2 (4.63e0 rel)
+CLOSE f8 against k16w 262144 keys q x1: out 2.44e-4 (8.62e-3 rel), o partials 2.17e0 (4.19e-2 rel), m and l 3.91e1 (4.18e-2 rel)
+BENCH mla 262144 keys rows 1: tiles 1890.4 us (chunks 1416.5 + merge 473.9), rows form 1770.5 (chunks 1610.7), k16 1575.8 (chunks 1416.0), their merge 159.8; == one row: rows form true, k16 true
+BENCH k16w 262144 keys rows 1 lg 5: 1276.7 us (chunks 1268.2 + merge 8.5) against k16 1575.8; == one row true
+BENCH k16w 262144 keys rows 1 lg 6: 1363.8 us (chunks 1351.2 + merge 12.6) against k16 1575.8; == one row true
+BENCH f8 262144 keys rows 1: 795.3 us (chunks 782.7 + merge 12.6) against k16w 1363.8 and k16 1575.8; == one row true
+BENCH mla 262144 keys rows 2: tiles 2326.8 us (chunks 1816.5 + merge 510.4), rows form 2787.8 (chunks 2512.7), k16 1868.6 (chunks 1593.5), their merge 275.1; == one row: rows form true, k16 true
+BENCH k16w 262144 keys rows 2 lg 5: 1581.8 us (chunks 1573.3 + merge 8.5) against k16 1868.6; == one row true
+BENCH k16w 262144 keys rows 2 lg 6: 1455.2 us (chunks 1442.2 + merge 13.0) against k16 1868.6; == one row true
+BENCH f8 262144 keys rows 2: 1129.7 us (chunks 1116.7 + merge 13.0) against k16w 1455.2 and k16 1868.6; == one row true
+BENCH mla 262144 keys rows 3: tiles 3252.5 us (chunks 2628.8 + merge 623.6), rows form 4189.8 (chunks 3785.4), k16 2296.2 (chunks 1891.7), their merge 404.4; == one row: rows form true, k16 true
+BENCH k16w 262144 keys rows 3 lg 5: 1495.6 us (chunks 1485.3 + merge 10.3) against k16 2296.2; == one row true
+BENCH k16w 262144 keys rows 3 lg 6: 1524.5 us (chunks 1510.0 + merge 14.5) against k16 2296.2; == one row true
+BENCH f8 262144 keys rows 3: 1466.7 us (chunks 1452.2 + merge 14.5) against k16w 1524.5 and k16 2296.2; == one row true
+BENCH mla 262144 keys rows 4: tiles 4279.5 us (chunks 3498.0 + merge 781.5), rows form 5331.7 (chunks 4789.0), k16 2774.4 (chunks 2231.7), their merge 542.7; == one row: rows form true, k16 true
+BENCH k16w 262144 keys rows 4 lg 5: 2105.5 us (chunks 2094.9 + merge 10.6) against k16 2774.4; == one row true
+BENCH k16w 262144 keys rows 4 lg 6: 2005.8 us (chunks 1989.7 + merge 16.1) against k16 2774.4; == one row true
+BENCH f8 262144 keys rows 4: 2026.0 us (chunks 2009.9 + merge 16.1) against k16w 2005.8 and k16 2774.4; == one row true
+CLOSE k16 131072 keys q x8: out 1.95e-3 (2.05e-3 rel), o partials 3.89e-3 (6.91e-4 rel), m and l 5.72e-5 (2.32e-6 rel)
+CLOSE k16w 131072 keys q x8: out 3.91e-3 (4.10e-3 rel), o partials 6.34e0 (1.13e0 rel), m and l 2.74e1 (1.11e0 rel)
+CLOSE f8 against k16w 131072 keys q x8: out 1.09e-1 (1.15e-1 rel), o partials 1.17e0 (2.37e-1 rel), m and l 2.15e0 (8.73e-2 rel)
+CLOSE f8 against k16w on the same 8-bit rows 131072 keys q x8: out 7.81e-3 (8.10e-3 rel), o partials 6.62e-2 (1.26e-2 rel), m and l 1.32e-1 (5.32e-3 rel)
+PASS mla-rows-bench: every row's partials and output equal its one-row launch, 1-4 rows, 2K-256K keys
+rc=0
+BENCH-DONE
