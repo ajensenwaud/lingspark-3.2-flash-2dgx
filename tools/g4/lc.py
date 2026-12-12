@@ -27,6 +27,14 @@ FACT2 = "Note for the reader: the archivist who keeps the Kestrel files lives in
 Q1 = ("What is the secret launch code for the Kestrel project mentioned in the notes? Give the code first, then write "
       "a detailed summary of what the notes say about speed.")
 Q2 = "One more question about the same notes: in which town does the archivist who keeps the Kestrel files live?"
+# Open requests timed at each depth, three a depth, none asked twice in one conversation (a repeated request gets
+# its earlier reply back, and drafts accept on repeats).
+QD = ["Summarise what these notes say about speed, in detail.",
+      "Explain what these notes say about memory use, and how it was brought down.",
+      "Write a short technical report on the problems these notes describe and how each was solved.",
+      "Summarise what the newest of these notes add that the earlier ones did not, in detail.",
+      "Explain the testing these notes describe: what was measured, how, and what the results showed.",
+      "List the open questions and risks these notes raise, with a paragraph on each."]
 
 
 def post(url, path, body, timeout=60):
@@ -267,7 +275,7 @@ def deep(a):
     stream(url, user("Say hi."), 8)
     for k, size in enumerate(sizes):
         last = k == len(sizes) - 1
-        q = qs  # same request at every depth; the needle is its own turn below, so its short reply is not timed
+        q = QD[(3 * k) % len(QD)]  # a new request at each depth; the needle is its own untimed turn below
         def build(n):
             body = (f"[run {nonce}] " + head if k == 0 else "Here are more of the same notes.\n\n") + doc[cut:n]
             return msgs + user(body + "\n\n" + q)
@@ -291,6 +299,17 @@ def deep(a):
         cell["same"] = d["sha"] == r["sha"]
         print(f"{time.strftime('%T')} {size}: drafted ttft {d['ttft']} s, decode {d['decode_tps']} tok/s, "
               f"drafted == plain: {'PASS' if cell['same'] else 'FAIL'}", flush=True)
+        tp, td, ok = [r["decode_tps"]], [d["decode_tps"]], [cell["same"]]
+        for j in (1, 2):  # two more open requests on the same cached depth, each its own branch
+            mj = m + [{"role": "assistant", "content": r["text"].split("<|")[0]},
+                      {"role": "user", "content": QD[(3 * k + j) % len(QD)]}]
+            pj, dj = stream(url, mj, a.tokens, draft=False), stream(url, mj, a.tokens, draft=True)
+            tp.append(pj["decode_tps"]); td.append(dj["decode_tps"]); ok.append(dj["sha"] == pj["sha"])
+            print(f"{time.strftime('%T')} {size}: request {j + 1} plain {pj['decode_tps']} drafted "
+                  f"{dj['decode_tps']} tok/s, drafted == plain: {'PASS' if ok[-1] else 'FAIL'}", flush=True)
+        cell.update(plain_tps=tp, drafted_tps=td, same_all=all(ok))
+        print(f"{time.strftime('%T')} {size}: MEAN of 3 requests plain {sum(tp) / 3:.2f} drafted {sum(td) / 3:.2f} "
+              f"tok/s (drafted {min(td):.1f}-{max(td):.1f}), drafted == plain {sum(ok)}/3", flush=True)
         if last:
             m1 = m + [{"role": "assistant", "content": r["text"].split("<|")[0]}, {"role": "user", "content": Q1}]
             n1 = stream(url, m1, 64, ignore_eos=False)
