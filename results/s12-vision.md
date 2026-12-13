@@ -16,5 +16,10 @@ equal positions. Tower against the checkpoint's bf16 run: invoice cosine 0.99965
 0.999 bar against fp32 fails on red and the clip only as the checkpoint's own bf16 run does (0.99233, 0.99882).
 
 Not yet run: the two-node served test (tools/vision_served.sh: red answered as red, the invoice total, drafted ==
-plain on picture prompts, the text battery unchanged against the release build). Served video is refused for now:
-no video decoder (ffmpeg or similar) in the image or on the Sparks.
+plain on picture prompts, the clip answered as moving right, the text battery unchanged against the release build).
+
+Video input (14 Dec, nv01, all inside Docker): FFmpeg 9.0.2, static and decode-only, built with TensorFold's
+build_ffmpeg.sh, and TensorFold's video library (libtfvideo.so) over it. The test clip, ref/clip.mp4, holds the eight
+reference frames as lossless RGB H.264 at 2 fps (tools/vision_clip.py). The library decodes all eight frames byte-equal
+to the PNGs, and equal to PyAV's, both as built and as shipped in the recipe image lingspark32:c9c456b52ac6-video
+(tools/vision_clip_check.py). The clip and the library are on gx10 and gx11 for the served test.
