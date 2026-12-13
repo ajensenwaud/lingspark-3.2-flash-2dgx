@@ -1,0 +1,102 @@
+RESULT ling-lanes fp8_block128: 8 layers loaded of 72, vocabulary 157184, prompt chunks of 37 rows
+PASS prompt chunks of 512 rows, against chunks of 37: 160 ids equal, finished by length (159 rounds, 0 of 0 drafts kept)
+PASS prompt chunks of 16 rows, against chunks of 37: 160 ids equal, finished by length (159 rounds, 0 of 0 drafts kept)
+PASS the prompt pass whole (prefill, no steps): 160 ids equal, finished by length (159 rounds, 0 of 0 drafts kept)
+PASS drafted, greedy, against plain: 200 ids equal, finished by length (40 rounds, 159 of 317 drafts kept)
+PASS drafted: 317 drafts in 40 rounds, 159 kept
+PASS drafted, sampled, against plain: 200 ids equal, finished by length (40 rounds, 159 of 317 drafts kept)
+PASS drafted, sampled: 317 drafts in 40 rounds, 159 kept
+PASS the sampled reply leaves the greedy one at token 0 (sampling draws)
+PASS a drafted pass cut at its marks, against the plain fresh pass: 64 ids equal, finished by length (12 rounds, 51 of 96 drafts kept)
+PASS the pass kept 5 states at its marks (5 asked)
+PASS the pass resumed at 37 (37 restored)
+PASS resumed at 37, drafted, against the plain fresh pass: 64 ids equal, finished by length (12 rounds, 51 of 96 drafts kept)
+PASS the pass resumed at 101 (101 restored)
+PASS resumed at 101, drafted, against the plain fresh pass: 64 ids equal, finished by length (12 rounds, 51 of 96 drafts kept)
+PASS the pass resumed at 150 (150 restored)
+PASS resumed at 150, drafted, against the plain fresh pass: 64 ids equal, finished by length (12 rounds, 51 of 96 drafts kept)
+PASS the pass resumed at 263 (263 restored)
+PASS resumed at 263, drafted, against the plain fresh pass: 64 ids equal, finished by length (12 rounds, 51 of 96 drafts kept)
+PASS the pass resumed at 349 (349 restored)
+PASS resumed at 349, drafted, against the plain fresh pass: 64 ids equal, finished by length (12 rounds, 51 of 96 drafts kept)
+PASS another tail after the kept 263, against its fresh pass: 64 ids equal, finished by length (63 rounds, 0 of 0 drafts kept)
+PASS a cancel at ask 0 of the prompt pass ended it with error.Cancelled
+PASS the request after a cancel at prompt ask 0: 64 ids equal, finished by length (63 rounds, 0 of 0 drafts kept)
+PASS a cancel at ask 1 of the prompt pass ended it with error.Cancelled
+PASS the request after a cancel at prompt ask 1: 64 ids equal, finished by length (63 rounds, 0 of 0 drafts kept)
+PASS a cancel at ask 3 of the prompt pass ended it with error.Cancelled
+PASS the request after a cancel at prompt ask 3: 64 ids equal, finished by length (63 rounds, 0 of 0 drafts kept)
+PASS a drafted stream was discarded after 1 rounds
+PASS the request after a discard after 1 rounds: 64 ids equal, finished by length (63 rounds, 0 of 0 drafts kept)
+PASS a drafted stream was discarded after 8 rounds
+PASS the request after a discard after 8 rounds: 64 ids equal, finished by length (63 rounds, 0 of 0 drafts kept)
+PASS eos at token 0, drafted: 1 ids equal, finished by stop (0 rounds, 0 of 0 drafts kept)
+PASS eos at token 9, drafted: 10 ids equal, finished by stop (4 rounds, 10 of 18 drafts kept)
+PASS eos at token 33, drafted: 34 ids equal, finished by stop (7 rounds, 28 of 42 drafts kept)
+PASS max_new 1, drafted: 1 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS max_new 2, drafted: 2 ids equal, finished by length (1 rounds, 0 of 0 drafts kept)
+PASS max_new 3, drafted: 3 ids equal, finished by length (2 rounds, 0 of 0 drafts kept)
+PASS all at once: stream 0 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS all at once: stream 1 (prompt 1) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS all at once: stream 2 (prompt 2) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS all at once: 3 streams at most in one round, 95 rounds with two or more, 0 drafts
+PASS all at once, drafted: stream 0 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS all at once, drafted: stream 1 (prompt 1) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS all at once, drafted: stream 2 (prompt 2) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS all at once, drafted: 3 streams at most in one round, 20 rounds with two or more, 444 drafts
+PASS staggered by 5 rounds, drafted: stream 0 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS staggered by 5 rounds, drafted: stream 1 (prompt 1) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS staggered by 5 rounds, drafted: stream 2 (prompt 2) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS staggered by 5 rounds, drafted: 3 streams at most in one round, 20 rounds with two or more, 296 drafts
+PASS in reverse: stream 0 (prompt 2) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS in reverse: stream 1 (prompt 1) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS in reverse: stream 2 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS in reverse: 3 streams at most in one round, 95 rounds with two or more, 148 drafts
+PASS the same prompt twice: stream 0 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS the same prompt twice: stream 1 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS the same prompt twice: 2 streams at most in one round, 20 rounds with two or more, 148 drafts
+PASS sampled, drafted: stream 0 (prompt 0, sampled) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS sampled, drafted: stream 1 (prompt 1, sampled) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS sampled, drafted: stream 2 (prompt 2, sampled) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS sampled, drafted: 3 streams at most in one round, 20 rounds with two or more, 296 drafts
+PASS the second discarded after 6 rounds: stream 0 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS the second discarded after 6 rounds: stream 2 (prompt 2) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS the second discarded after 6 rounds: 3 streams at most in one round, 20 rounds with two or more, 148 drafts
+PASS prompts a chunk at a time while the others decode: stream 0 (prompt 0) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS prompts a chunk at a time while the others decode: stream 1 (prompt 1) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS prompts a chunk at a time while the others decode: stream 2 (prompt 2) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS prompts a chunk at a time while the others decode: 3 streams at most in one round, 27 rounds with two or more, 296 drafts
+PASS prompts a chunk at a time while the others decode: 11 rounds of the others between a prompt's chunks
+PASS sampled, prompts a chunk at a time: stream 0 (prompt 0, sampled) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS sampled, prompts a chunk at a time: stream 1 (prompt 1, sampled) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS sampled, prompts a chunk at a time: stream 2 (prompt 2, sampled) against its solo run: 96 ids equal, finished by length (0 rounds, 0 of 0 drafts kept)
+PASS sampled, prompts a chunk at a time: 3 streams at most in one round, 88 rounds with two or more, 148 drafts
+PASS sampled, prompts a chunk at a time: 11 rounds of the others between a prompt's chunks
+PASS 405 forwards held several streams' windows (Engine.verifyShared)
+PASS first tokens: whole 5866, 37-row chunks 5866, 16-row chunks 5866
+PASS prompt in 37-row chunks == whole: slots 11 and 10 at 400, byte for byte
+PASS prompt in 16-row chunks == whole: slots 12 and 10 at 400, byte for byte
+PASS a pass kept 3 states at marks 101, 263, 349
+PASS resumed at 101: first token 5866, the whole pass's 5866
+PASS resumed at 101 == whole: slots 14 and 10 at 400, byte for byte
+PASS resumed at 263: first token 5866, the whole pass's 5866
+PASS resumed at 263 == whole: slots 14 and 10 at 400, byte for byte
+PASS resumed at 349: first token 5866, the whole pass's 5866
+PASS resumed at 349 == whole: slots 14 and 10 at 400, byte for byte
+PASS a 9-row window and, after keeping 4, a 5-row window: tokens and logits == 9 single rows
+PASS 9-row window, keep 4, 5-row window == 9 single rows: slots 10 and 11 at 409, byte for byte
+PASS shared windows: 128 rows of 2 streams over 8 rounds (1 to 16 rows each) == lone twins' logits and tokens
+PASS shared stream 0 after 8 rounds == its lone twin: slots 20 and 22 at 157, byte for byte
+PASS shared stream 1 after 8 rounds == its lone twin: slots 21 and 23 at 219, byte for byte
+PASS 2 of 2 requests past the capacity (1024 at 1012) refused with CacheFull, the arena (75655424 bytes) and position as they were
+PASS the window after the refusals: tokens and logits == the twin's
+PASS after the refusals and a window, the twin: slots 50 and 51 at 1016, byte for byte
+PASS a new request on the refused slot: first token 5866, on a fresh slot 5866
+PASS a new request on the refused slot == on a fresh slot: slots 50 and 52 at 400, byte for byte
+PASS 2 of 2 requests past the scratch (512 of 1024, at 500) refused with CacheFull, the arenas and position as they were
+PASS the window after the refusals: tokens and logits == the twin's
+PASS after the refusals and a window, the twin: slots 60 and 61 at 504, byte for byte
+PASS a new request on the refused slot: first token 5866, on a fresh slot 5866
+PASS a new request on the refused slot == on a fresh slot: slots 60 and 62 at 400, byte for byte
+PASS the lanes' greedy reply == the serial forward's argmax at all 160 of 160 rows
+PASS ling-lanes fp8_block128: 100 checks
