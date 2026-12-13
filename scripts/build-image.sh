@@ -10,6 +10,9 @@ RECIPE=$(pwd)
 source scripts/config.sh
 docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 || die "base image $BASE_IMAGE is not on this node"
 if docker image inspect "$IMAGE" >/dev/null 2>&1; then log "$IMAGE exists"; exit 0; fi
+# Beside a running serve, keep at least 8 GiB more free than the build may take
+avail=$(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo)
+(( avail >= ${BUILD_MEM%g} + 8 )) || die "MemAvailable is $avail GiB; BUILD_MEM=$BUILD_MEM needs $(( ${BUILD_MEM%g} + 8 ))"
 
 # 1. the source: TensorFold at the pinned commit, the patches on a fresh branch, the tree checked
 if [[ ! -d "$TF_SRC/.git" ]]; then
