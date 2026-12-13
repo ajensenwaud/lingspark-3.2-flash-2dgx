@@ -294,3 +294,12 @@ engine reads. Branch `ling` in `~/code/TFQ`:
   drafted with the MTP layer already. MTP is carried over.
 - 9 Dec: RECON said 1M depth adds 0.6 GB a token. Wrong by 9x (one MLA layer counted, not nine): it is 5.4 GB a rank
   at 1M. 3.1 measured 18.5 tok/s at about 900K.
+
+## 13 Dec: release candidate and next order
+
+Release candidate: build `ling32-final` (TensorFold fa358f10d) on pack Ling-3.2-flash-TFQ6-xt with TF_LING_MTP_WINDOW=8192,
+TF_LING_TFQ6_WINDOW=group, TF_LING_KV8=on, TF_LING_KV_SPLIT=off (results/s7-overall.md: short drafted 41.0 greedy,
+128K 34.4, 256K 27.2; wiki KL 0.161). Per-lever runs stop here; only overall figures from now on.
+Order set by Anders: MTP fine-tune on the pack's own outputs, then prompt read, then image and video.
+Spread: gx10+gx11 generate MTP training data and run served tests; nv01 benches prompt kernels, then trains the MTP layer.
+Workers 13 Dec: ling32-mtpft (dump, data, trainer), ling32-prefill (decomposition, MLA prompt attention).
