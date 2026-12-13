@@ -1,0 +1,14 @@
+12:40:58 131072: sending 131271 tokens (131271 new)
+12:54:37 131072: prompt 131272 (131272 new) ttft 796.478 s (164.8 new tok/s); plain decode 22.86 tok/s, sha 3549289f1bb6707c
+12:54:58 131072: drafted ttft 7.688 s, decode 36.23 tok/s, drafted == plain: PASS
+12:56:08 131072: request 2 plain 22.85 drafted 32.4 tok/s, drafted == plain: PASS
+12:57:08 131072: request 3 plain 23.0 drafted 34.62 tok/s, drafted == plain: PASS
+12:57:08 131072: MEAN of 3 requests plain 22.90 drafted 34.42 tok/s (drafted 32.4-36.2), drafted == plain 3/3
+12:57:08 258048: sending 257735 tokens (125951 new)
+13:27:04 258048: prompt 257736 (125952 new) ttft 1771.203 s (71.1 new tok/s); plain decode 20.78 tok/s, sha 5ddd89556e685d41
+13:27:38 258048: drafted ttft 15.095 s, decode 26.79 tok/s, drafted == plain: PASS
+13:29:23 258048: request 2 plain 20.56 drafted 27.06 tok/s, drafted == plain: PASS
+13:30:50 258048: request 3 plain 20.69 drafted 27.86 tok/s, drafted == plain: PASS
+13:30:50 258048: MEAN of 3 requests plain 20.68 drafted 27.24 tok/s (drafted 26.8-27.9), drafted == plain 3/3
+needle: FOUND (expected 8920-GRANITE-23)
+13:31:56 follow-up: ttft 29.26 s; second fact FOUND (expected Wexcombe) | 'Wexcombe.\n\nThe first batch of notes states it directly: "the archivist who keeps'
