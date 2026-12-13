@@ -1,0 +1,9 @@
+BENCH prefill block of 1024 keys: lat8 read 0.004 ms, kv_b lane 5.532 ms (1.6 TFLOP/s), kv_b tiles 0.158 ms (54.3 TFLOP/s), attention 0.553 ms (38.8 TFLOP/s), diagonal 0.373 ms
+BENCH prefill keys tiles vs lane: max abs 7.813e-3, max rel 4.717e-3, rel L2 2.558e-3
+BENCH prefill output at 4096: tiles vs lane max abs 1.221e-4, max rel 6.024e-3, rel L2 3.536e-3; two chunks == one: true
+BENCH prefill output at 32768: tiles vs lane max abs 6.104e-5, max rel 5.988e-3, rel L2 3.391e-3; two chunks == one: true
+BENCH prefill chunk at 4096: lane 30.4 ms, tiles 3.5 ms (8.61x); 9 layers a token: 0.267 -> 0.031 ms
+BENCH prefill chunk at 32768: lane 200.3 ms, tiles 25.4 ms (7.88x); 9 layers a token: 1.760 -> 0.223 ms
+BENCH prefill chunk at 131072: lane 783.4 ms, tiles 98.3 ms (7.97x); 9 layers a token: 6.885 -> 0.864 ms
+BENCH prefill chunk at 261120: lane 1556.7 ms, tiles 195.3 ms (7.97x); 9 layers a token: 13.682 -> 1.716 ms
+PASS ling-prefill-bench: keys and rows equal however the chunk is cut
