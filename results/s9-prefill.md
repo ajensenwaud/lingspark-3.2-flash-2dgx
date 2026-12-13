@@ -111,3 +111,20 @@ TP=2 on the xt pack for resumed == fresh (4 texts at 256 prompt ids, resumed at 
 - The flash tiles run at 39 TFLOP/s with one 8-warp block an SM; they are now the largest MLA cost at depth.
 
 Files: `results/s9/bench.log` (bench output), `results/s9/*_kern_sum.csv` (nsys kernel tables, TP=1, 8 layers).
+
+## 13 Dec: served at TP=2 (gx10:~/ling32-prefill/out, results/s9/run-tp2.txt)
+
+Same build and pack (xt), final settings (MTP window, grouped experts, 8-bit cache); base = TF_LING_MLA_PROMPT=lane.
+
+| Prompt | Base ttft (tok/s) | Tensor-core keys ttft (tok/s) |
+| --- | --- | --- |
+| 4.6K | 10.4 s (448) | 9.3 s (498) |
+| 34K | 106.8 s (322) | 72.0 s (478) |
+| 128K cold | 800 s (164) | 320 s (410), 2.5x |
+| 128K to 256K, +126K | 1,767 s (71) | 427 s (295), 4.1x |
+
+Decode unchanged (128K drafted 35.0 / 34.4, 256K 27.7 / 27.9, means of 3 requests); drafted == plain 6/6 each arm.
+Resumed at 5,000 == fresh on the 32K prompt: 65/65 rows byte-equal. The 4-text resumed check did not run (rank 1
+never joined). Closeness to the old path, rows before the first differing greedy token: 32K prompt 65/65 tokens
+equal, KL mean 6e-4; short texts KL mean 2e-4, 9e-3, 1.3e-2 and 0.14 (one row 0.76). Quality gate against the FP8
+teacher (50 held-out rows) running before this becomes the default.

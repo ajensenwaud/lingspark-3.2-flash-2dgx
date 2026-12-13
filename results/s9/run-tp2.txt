@@ -1,0 +1,47 @@
+19:04:23 1 copy the build
+19:04:28 2 ling-tp checks
+19:09:02 ling-tp cl-new rc=0 rank 1 rc=0: PASS ling-tp world 2: rows saved in /w/out/cl-new
+20:18:16 ling-tp cl-new-res rc=1 rank 1 rc=255: FAIL ling-tp: RankNeverCame
+20:22:48 ling-tp cl-base rc=0 rank 1 rc=0: PASS ling-tp world 2: rows saved in /w/out/cl-base
+20:27:42 ling-tp lg-new rc=0 rank 1 rc=0: PASS ling-tp world 2: rows saved in /w/out/lg-new
+20:33:36 ling-tp lg-new-res rc=0 rank 1 rc=0: PASS ling-tp world 2: rows saved in /w/out/lg-new-res
+20:38:57 ling-tp lg-base rc=0 rank 1 rc=0: PASS ling-tp world 2: rows saved in /w/out/lg-base
+resumed == fresh, 4 texts:
+cl-new-res.0 DIFFERS
+cl-new-res.1 DIFFERS
+cl-new-res.2 DIFFERS
+cl-new-res.3 DIFFERS
+resumed at 5000 == fresh, 32K prompt:
+lg-new-res.0 DIFFERS
+new vs base (closeness):
+Traceback (most recent call last):
+  File "/home/aj/ling32-prefill/close.py", line 3, in <module>
+    import sys, numpy as np
+ModuleNotFoundError: No module named 'numpy'
+Traceback (most recent call last):
+  File "/home/aj/ling32-prefill/close.py", line 3, in <module>
+    import sys, numpy as np
+ModuleNotFoundError: No module named 'numpy'
+20:38:57 3 serve base (-e TF_LING_MLA_PROMPT=lane)
+20:45:38 base prompt probe rc=0
+21:36:39 base deep rc=0
+  4096 plain  : prompt 4636 tokens, ttft 10.36 s, 447.5 tok/s; decode 25.65 tok/s, sha eae1c0ec89e368b7
+ 32768 plain  : prompt 34409 tokens, ttft 106.837 s, 322.1 tok/s; decode 24.39 tok/s, sha 4a2bba80c62e4b2e
+20:59:22 131072: prompt 131270 (131270 new) ttft 800.355 s (164.0 new tok/s); plain decode 22.83 tok/s, sha 5e6cce106ccdb43e
+20:59:44 131072: drafted ttft 7.734 s, decode 36.4 tok/s, drafted == plain: PASS
+21:01:53 131072: MEAN of 3 requests plain 22.86 drafted 34.99 tok/s (drafted 33.9-36.4), drafted == plain 3/3
+21:31:45 258048: prompt 257736 (125954 new) ttft 1767.0 s (71.3 new tok/s); plain decode 20.25 tok/s, sha 462adf49593cd80e
+21:32:18 258048: drafted ttft 15.046 s, decode 28.37 tok/s, drafted == plain: PASS
+21:35:34 258048: MEAN of 3 requests plain 20.28 drafted 27.72 tok/s (drafted 26.5-28.4), drafted == plain 3/3
+21:36:47 3 serve new (-e TF_LING_MLA_PROMPT=tiles)
+21:42:41 new prompt probe rc=0
+21:59:27 new deep rc=0
+  4096 plain  : prompt 4635 tokens, ttft 9.315 s, 497.6 tok/s; decode 25.73 tok/s, sha 4350a71bf9fd911f
+ 32768 plain  : prompt 34409 tokens, ttft 72.044 s, 477.6 tok/s; decode 25.04 tok/s, sha 06322e22135e7061
+21:48:24 131072: prompt 131271 (131271 new) ttft 319.854 s (410.4 new tok/s); plain decode 23.19 tok/s, sha 15c353bde6077aa3
+21:48:40 131072: drafted ttft 0.475 s, decode 34.62 tok/s, drafted == plain: PASS
+21:49:58 131072: MEAN of 3 requests plain 23.51 drafted 34.39 tok/s (drafted 31.1-37.4), drafted == plain 3/3
+21:57:28 258048: prompt 257734 (125951 new) ttft 426.541 s (295.3 new tok/s); plain decode 21.96 tok/s, sha 77b3bad022edd4fb
+21:57:47 258048: drafted ttft 0.799 s, decode 27.93 tok/s, drafted == plain: PASS
+21:59:18 258048: MEAN of 3 requests plain 21.74 drafted 27.89 tok/s (drafted 26.9-28.8), drafted == plain 3/3
+21:59:34 DONE
