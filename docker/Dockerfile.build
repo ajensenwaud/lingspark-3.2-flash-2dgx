@@ -1,0 +1,21 @@
+# LingSpark 3.2 engine image: TensorFold's Zig engine at ZIG_TREE (TF_COMMIT plus patches-zig/), built for GB10
+# (sm_121) on the base image. The base carries CUDA 13.3, NCCL, Zig 0.17.0 (TensorFold's .zig-version) and the JPEG
+# and WebP decoders the server loads for pictures. scripts/build-image.sh writes the patched source into the build
+# context; nothing is fetched here and nothing is installed on the hosts.
+#   scripts/build-image.sh
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG ZIG_TREE
+ARG BUILD_JOBS=16
+COPY tensorfold /opt/tensorfold/src
+RUN cd /opt/tensorfold/src \
+ && test "$(zig version)" = "$(cat .zig-version)" \
+ && NVCC=$(which nvcc) && export ZIG_GLOBAL_CACHE_DIR=/tmp/zig-global \
+ && zig build install native -j${BUILD_JOBS} -Dnvcc=$NVCC -Dtp-nvcc=$NVCC -Dsm=121 --prefix /opt/tensorfold \
+      --summary failures \
+ && cd /opt/tensorfold && rm -rf src /tmp/zig-global \
+ && test -x native/bin/tensorfold-native \
+ && sha256sum bin/* native/bin/* > SHA256SUMS && echo "${ZIG_TREE}" > TREE
+LABEL org.opencontainers.image.title="lingspark32" io.tensorfold.tree="${ZIG_TREE}"
+WORKDIR /tmp
+ENTRYPOINT ["/opt/tensorfold/native/bin/tensorfold-native"]
