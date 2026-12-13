@@ -1,0 +1,776 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 14:54:57 +1100
+Subject: [PATCH 12/58] ling: the MTP layer drafts
+
+The layer reads each prompt row with the next token, then a verify's
+kept rows, and chains up to six drafts a round (three by default). Its
+latent cache follows the backbone's rope and split, kept states carry
+it, and rank 1 replays each draft step. Decode steps replay as CUDA
+graphs from the verify windows' cache.
+
+Copy drafts stay on beside it.
+---
+ zig/src/families/ling/engine.zig |  90 +++++++++++++++++--
+ zig/src/families/ling/kept.zig   |  27 +++++-
+ zig/src/families/ling/lanes.zig  |  70 ++++++++++++---
+ zig/src/families/ling/mtp.zig    | 145 +++++++++++++++++++++++++++++++
+ zig/src/families/ling/native.zig |  42 +++++++--
+ zig/src/families/ling/steps.zig  |   4 +-
+ zig/src/families/ling/tp.zig     |  21 ++++-
+ 7 files changed, 367 insertions(+), 32 deletions(-)
+ create mode 100644 zig/src/families/ling/mtp.zig
+
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index f37a7fec3f..3edb29081d 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -9,6 +9,7 @@ const tp = @import("tp.zig");
+ const steps = @import("steps.zig");
+ const rope = @import("rope.zig");
+ const kv_split = @import("kv_split.zig");
++const head = @import("mtp.zig");
+ 
+ const sampler = glm.sampler;
+ pub const Sampling = sampler.Sampling;
+@@ -22,6 +23,8 @@ pub const shared_rows = 64;
+ pub const max_shared = 8;
+ /// The native window (max_position_embeddings) of Ling-3.1 and 3.2; past it YaRN (rope.zig) reaches 4x, the card's 1M.
+ pub const native_window = rope.default_native;
++/// The MTP layer's chain at most.
++pub const max_drafts = head.max_drafts;
+ 
+ pub const Options = struct {
+     capacity: usize, // tokens a sequence holds
+@@ -33,6 +36,8 @@ pub const Options = struct {
+     kv_split: rope.Mode = .auto, // TF_LING_KV_SPLIT: the latent caches split over two ranks (kv_split.of)
+     context: ?usize = null, // the served context auto compares (null: the capacity)
+     tfq6: fw.Tfq6Acts = .{}, // TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: an A8 pack's int8 kernels by pass
++    mtp: bool = false, // load the MTP layer, if the checkpoint has one, and draft with it
++    graphs: bool = true, // TF_LING_GRAPHS: verify windows and MTP steps as CUDA graphs (replays equal eager steps)
+ };
+ 
+ /// Rank 0's word on its request (cancelled or not), asked before each chunk.
+@@ -48,10 +53,13 @@ pub const Marks = struct { at: []const u32, ctx: *anyopaque, call: *const fn (ct
+ /// One chunk's outcome: where the pass stands, and the first token once the prompt is done.
+ pub const Step = struct { at: usize, first: ?u32 };
+ 
+-/// A stream's sequence: the layers' caches and its sampling rule.
++/// A stream's sequence: the layers' caches, its sampling rule, the MTP layer's cache and the rows its next draft reads.
+ pub const Seq = struct {
+     st: fw.State,
+     sampling: ?Sampling = null, // null: greedy
++    hd: ?fw.State = null, // the MTP layer's latent cache: every position whose next token it has read
++    hold: ?cuda.DeviceBuffer = null, // the last prompt row's final-norm row (its next token not yet known)
++    rows: u64 = 0, // the final-norm rows the next draft reads: `hold`, or the last verify's
+ };
+ 
+ const kept = @import("kept.zig");
+@@ -83,7 +91,8 @@ pub const Engine = struct {
+     lead: bool = false,
+     asleep: bool = false, // rank 0: the other ranks sleep on their lines until its next step
+     dropped: std.ArrayList(u64) = .empty, // kept states dropped since the last step: rank 1 drops them first
+-    graphs: ?*steps.Graphs = null, // one sequence's verify windows as CUDA graphs
++    graphs: ?*steps.Graphs = null, // one sequence's verify windows and MTP steps as CUDA graphs
++    mtp: ?head.Head = null, // the MTP layer as the draft head
+ 
+     /// The checkpoint at `dir` in its own format.
+     pub fn init(gpa: std.mem.Allocator, io: std.Io, d: *const cuda.Driver, ctx: *const cuda.Context, dir: []const u8, o: Options) !*Engine {
+@@ -99,7 +108,7 @@ pub const Engine = struct {
+         const nat = rope.native(c.max_pos, c.yarn);
+         const yarn = try rope.resolve(c.yarn, nat, o.yarn, span);
+         if (span > rope.window(yarn, nat)) return error.LingContext;
+-        if (c.mtp > 0) std.log.info("{s}: the MTP layer is not loaded: drafts come from the prompt's own text only", .{dir});
++        const mtp = o.mtp and c.mtp > 0 and o.layers == null;
+         const e = try gpa.create(Engine);
+         errdefer gpa.destroy(e);
+         e.* = .{ .gpa = gpa, .d = d, .c = c, .m = undefined, .stream = undefined, .w = undefined, .main = undefined, .g = undefined, .att = undefined, .bp = undefined, .bd = undefined, .bs = undefined, .smp = undefined, .pairs = undefined, .capacity = o.capacity, .chunk = o.prompt_rows };
+@@ -108,7 +117,10 @@ pub const Engine = struct {
+         e.m.tfq6 = o.tfq6;
+         e.stream = try cuda.Stream.init(d, false);
+         errdefer e.stream.deinit();
+-        const layers = try backbone(gpa, &c, o.layers);
++        const main = try backbone(gpa, &c, o.layers);
++        defer gpa.free(main);
++        const last = [_]u32{c.layers}; // the MTP layer loads last
++        const layers = try std.mem.concat(gpa, u32, &.{ main, last[0..@intFromBool(mtp)] });
+         defer gpa.free(layers);
+         {
+             var pack = try cuda.modelopt.Packer.load(d);
+@@ -120,6 +132,7 @@ pub const Engine = struct {
+         }
+         errdefer e.w.drop(weights.drains(e.stream)); // leaked on a failed drain: a queued launch may read them
+         e.main = e.w;
++        e.main.layers = e.w.layers[0..main.len];
+         e.g = try fw.Graph.init(gpa, d, &e.m, e.stream, &e.main);
+         errdefer e.g.drop(weights.drains(e.stream)); // as e.w
+         e.g.tp = o.group;
+@@ -134,6 +147,15 @@ pub const Engine = struct {
+         if (yarn != null or e.g.split != null) std.log.info("ling: {d} positions, rope {s}, latent cache {s}", .{ span, if (yarn != null) "YaRN" else "plain", if (e.g.split != null) "split over the ranks" else "whole" });
+         e.att = try fw.Att.init(d, &e.w, &.{ o.prompt_rows, window_rows, shared_rows }, o.capacity, e.g.split);
+         errdefer e.att.deinit();
++        if (mtp) {
++            e.mtp = @as(head.Head, undefined);
++            e.mtp.?.init(gpa, d, &e.m, e.stream, &e.w, &e.g, o.prompt_rows, o.capacity, &e.att) catch |err| {
++                e.mtp = null;
++                return err;
++            };
++            std.log.info("ling: the MTP layer (layer {d}) drafts", .{c.layers});
++        }
++        errdefer if (e.mtp) |*h| h.deinit();
+         e.bp = try fw.Buffers.initRows(d, &e.m, &e.w, o.prompt_rows, true, o.capacity, &e.att, @min(o.prompt_rows, o.prompt_logits));
+         errdefer e.bp.deinit();
+         e.bd = try fw.Buffers.init(d, &e.m, &e.w, window_rows, false, o.capacity, &e.att);
+@@ -151,7 +173,7 @@ pub const Engine = struct {
+         // GLM's terminal drain, run before the cleanups above: the stream drains, or the process ends
+         errdefer cuda.completion.drain(d, e.stream, "a failed Ling engine open did not drain");
+         try e.bind(0);
+-        e.graphs = try steps.Graphs.create(gpa, d);
++        if (o.graphs) e.graphs = try steps.Graphs.create(gpa, d);
+         errdefer if (e.graphs) |g| g.destroy();
+         try e.stream.synchronize();
+         return e;
+@@ -183,6 +205,7 @@ pub const Engine = struct {
+         e.bs.deinit();
+         e.bd.deinit();
+         e.bp.deinit();
++        if (e.mtp) |*h| h.deinit();
+         e.att.deinit();
+         e.g.deinit();
+         e.w.deinit();
+@@ -203,6 +226,12 @@ pub const Engine = struct {
+             const q = try e.gpa.create(Seq);
+             errdefer e.gpa.destroy(q);
+             q.* = .{ .st = try fw.State.init(e.gpa, e.d, &e.g, e.capacity) };
++            errdefer q.st.deinit();
++            if (e.mtp) |*h| {
++                q.hd = try fw.State.init(e.gpa, e.d, &h.g, e.capacity);
++                errdefer q.hd.?.deinit();
++                q.hold = try cuda.DeviceBuffer.alloc(e.d, @as(usize, e.c.hidden) * 2);
++            }
+             e.seqs.items[slot] = q;
+         }
+         e.cur = e.seqs.items[slot].?;
+@@ -266,13 +295,16 @@ pub const Engine = struct {
+     fn dropSeq(e: *Engine, slot: usize) void {
+         const q = e.seqs.items[slot] orelse return;
+         q.st.deinit();
++        if (q.hd) |*h| h.deinit();
++        if (q.hold) |*b| b.free();
+         e.gpa.destroy(q);
+         e.seqs.items[slot] = null;
+     }
+ 
+-    /// Bytes one more stream's sequence takes: its arena.
++    /// Bytes one more stream's sequence takes: its arena, and the MTP layer's.
+     pub fn seqBytes(e: *const Engine) u64 {
+-        return e.seqs.items[0].?.st.arena.buf.len;
++        const q = e.seqs.items[0].?;
++        return q.st.arena.buf.len + if (q.hd) |h| h.arena.buf.len + @as(usize, e.c.hidden) * 2 else 0;
+     }
+ 
+     /// The committed length: the pending token sits here, a window's row r draws position pos + 1 + r.
+@@ -294,6 +326,7 @@ pub const Engine = struct {
+         }
+         try e.send(.begin, sh, &.{});
+         try e.cur.st.reset(e.stream);
++        if (e.cur.hd) |*h| try h.reset(e.stream);
+     }
+ 
+     /// The whole prompt pass: chunks, then the first token from the last row; `from` restores a kept state.
+@@ -351,10 +384,25 @@ pub const Engine = struct {
+             try e.draw(e.bp.logits, 1, len, &t);
+             first = t[0];
+         }
++        try e.absorbPrompt(part[0..rows], at);
+         try f.commit(&e.cur.st, rows);
+         return .{ .at = stop, .first = first };
+     }
+ 
++    /// A chunk's rows through the MTP layer, each with the token after it: the row before the chunk (held) with its
++    /// first, the chunk's rows but its last with the rest; its last row is held for the next chunk or the first draft.
++    fn absorbPrompt(e: *Engine, part: []const u32, at: usize) !void {
++        const h = if (e.mtp) |*x| x else return;
++        const q = e.cur;
++        const hd = &q.hd.?;
++        const D: usize = e.c.hidden;
++        try hd.setPos(e.stream, if (at > 0) at - 1 else 0);
++        if (at > 0) try h.absorb(e.graphs, &e.m, e.stream, &h.bm, hd, part[0..1], q.hold.?.ptr);
++        try e.copy(q.hold.?.ptr, e.bp.normed + (part.len - 1) * D * 2, D * 2); // before the layer writes b.normed
++        if (part.len > 1) try h.absorb(e.graphs, &e.m, e.stream, &e.bp, hd, part[1..], e.bp.normed);
++        q.rows = q.hold.?.ptr;
++    }
++
+     /// A verify window: `ids` (pending token, then drafts) at the committed position; `out[r]` drawn at pos + 1 + r.
+     pub fn verify(e: *Engine, ids: []const u32, out: []u32) !void {
+         if (ids.len == 0 or ids.len > window_rows) return error.WindowTooWide;
+@@ -362,6 +410,7 @@ pub const Engine = struct {
+         const f = e.forward(&e.bd);
+         const at = e.cur.st.pos;
+         try steps.run(e.graphs, f, &.{.{ .st = &e.cur.st, .row0 = 0, .rows = ids.len }}, @ptrCast(ids));
++        e.cur.rows = e.bd.normed;
+         try e.draw(e.bd.logits, ids.len, at + 1, out);
+     }
+ 
+@@ -394,6 +443,7 @@ pub const Engine = struct {
+         try steps.shared(e.graphs, e.forward(&e.bs), segs[0..parts.len], @ptrCast(ids[0..rows]));
+         for (parts, segs[0..parts.len]) |p, sg| {
+             try e.bind(p.slot);
++            e.cur.rows = e.bs.normed + sg.row0 * e.c.hidden * 2;
+             try e.draw(e.bs.logits + sg.row0 * e.c.vocab * 2, sg.rows, sg.st.pos + 1, p.out);
+         }
+     }
+@@ -404,6 +454,30 @@ pub const Engine = struct {
+         try e.forward(&e.bd).commit(&e.cur.st, n);
+     }
+ 
++    /// The MTP layer reads the kept rows with `follow` (the token after each; the pending one last), then chains
++    /// `depth` drafts into `out`, drawn as the verify will draw their positions. Its cache rows from the kept rows'
++    /// first position on are written again, so the last chain's rows go.
++    pub fn draft(e: *Engine, follow: []const u32, depth: usize, out: []u32) !void {
++        const h = if (e.mtp) |*x| x else return error.NoDraftHead;
++        const q = e.cur;
++        const n = follow.len;
++        if (n == 0 or n > window_rows or n > q.st.pos or depth > max_drafts or out.len < depth) return error.BadDraft;
++        try e.send(.draft, .{ .kind = 0, .a = depth }, follow);
++        const hd = &q.hd.?;
++        const D: usize = e.c.hidden;
++        try hd.setPos(e.stream, q.st.pos - n);
++        try h.absorb(e.graphs, &e.m, e.stream, &h.bm, hd, follow, q.rows);
++        var last = n - 1; // h.bm's row of the newest token read
++        const f = h.forward(&e.m, e.stream, &h.bm);
++        for (0..depth) |j| {
++            try f.logitsOf(last, 1);
++            try e.draw(h.bm.logits, 1, q.st.pos + 1 + j, out[j..][0..1]);
++            if (j + 1 == depth) break;
++            try h.absorb(e.graphs, &e.m, e.stream, &h.bm, hd, out[j..][0..1], h.bm.normed + last * D * 2);
++            last = 0;
++        }
++    }
++
+     /// `rows` logits rows -> the tokens at positions first, first + 1, ...
+     pub fn draw(e: *Engine, logits: u64, rows: usize, first: u64, out: []u32) !void {
+         if (e.cur.sampling) |s| {
+@@ -424,7 +498,7 @@ pub const Engine = struct {
+ 
+     /// Bytes a state kept at `at` takes: the KDA part and the MLA rows below `at`.
+     pub fn stateBytes(e: *const Engine, at: usize) u64 {
+-        return kept.bytes(&e.cur.st, at);
++        return kept.bytes(e.cur, at);
+     }
+ 
+     /// The bound sequence's state kept under a new id (the pass standing at a mark): kept.keep.
+diff --git a/zig/src/families/ling/kept.zig b/zig/src/families/ling/kept.zig
+index e263c7b83b..12c62701b9 100644
+--- a/zig/src/families/ling/kept.zig
++++ b/zig/src/families/ling/kept.zig
+@@ -11,9 +11,22 @@ const cache_row = @import("state.zig").cache_width * 2;
+ /// A kept state: its KDA part and cache rows in `buf`, and the host fields beside it.
+ pub const Snap = struct { buf: cuda.DeviceBuffer, pos: usize, cur: []u1 };
+ 
+-/// Bytes a State kept at `at` holds: conv windows, each KDA layer's committed state, the rows below `at` (State.below).
+-pub fn bytes(st: *const fw.State, at: usize) usize {
+-    return st.keptHead() + st.mla_layers * st.below(at) * cache_row;
++/// Bytes a sequence kept at `at` holds: conv windows, each KDA layer's committed state, the rows below `at`
++/// (State.below); with the MTP layer, its rows below `at` and its held row.
++pub fn bytes(q: *const engine.Seq, at: usize) usize {
++    const st = &q.st;
++    const mtp = if (q.hd) |h| h.below(at) * cache_row + (q.hold.?.len) else 0;
++    return st.keptHead() + st.mla_layers * st.below(at) * cache_row + mtp;
++}
++
++/// The MTP layer's rows below `at` and its held row between the sequence and a kept buffer, after the backbone's.
++fn mtpCopy(e: *const Engine, q: *const engine.Seq, kept: u64, at: usize, out: bool) !void {
++    const h = q.hd orelse return;
++    const base = kept + q.st.keptHead() + q.st.mla_layers * q.st.below(at) * cache_row;
++    const rows = h.below(at) * cache_row;
++    const hold = q.hold.?;
++    if (rows > 0) try (if (out) e.copy(base, h.cacheAt(0), rows) else e.copy(h.cacheAt(0), base, rows));
++    try (if (out) e.copy(base + rows, hold.ptr, hold.len) else e.copy(hold.ptr, base + rows, hold.len));
+ }
+ 
+ /// The State's KDA part into `kept` (out) or back from it: conv windows, the KDA copies `cur` names.
+@@ -45,10 +58,11 @@ pub fn keep(e: *Engine) !u64 {
+     if (e.lead) try e.dropped.ensureTotalCapacity(e.gpa, e.dropped.items.len + e.snaps.count() + 1); // dropState's room
+     const cur = try e.gpa.dupe(u1, q.st.cur);
+     errdefer e.gpa.free(cur);
+-    var buf = try cuda.DeviceBuffer.alloc(e.d, bytes(&q.st, q.st.pos));
++    var buf = try cuda.DeviceBuffer.alloc(e.d, bytes(q, q.st.pos));
+     errdefer if (weights.drains(e.stream)) buf.free(); // else leaked: the copy into it may be queued
+     try headCopy(e, &q.st, buf.ptr, q.st.cur, true);
+     try rowsCopy(e, &q.st, buf.ptr, q.st.pos, true);
++    try mtpCopy(e, q, buf.ptr, q.st.pos, true);
+     try e.stream.synchronize();
+     try e.sendOn(e.slot, .{ .kind = @backingInt(@import("tp.zig").Kind.keep_state), .a = e.next_snap }, &.{});
+     const id = e.next_snap;
+@@ -63,6 +77,11 @@ pub fn restore(e: *Engine, id: u64) !void {
+     const q = e.cur;
+     try headCopy(e, &q.st, s.buf.ptr, s.cur, false);
+     try rowsCopy(e, &q.st, s.buf.ptr, s.pos, false);
++    try mtpCopy(e, q, s.buf.ptr, s.pos, false);
++    if (q.hd) |*h| {
++        try h.setPos(e.stream, s.pos - 1); // the held row's position: the next chunk reads it with its first token
++        q.rows = q.hold.?.ptr;
++    }
+     @memcpy(q.st.cur, s.cur);
+     q.st.pending = 0;
+     q.st.prompt = false;
+diff --git a/zig/src/families/ling/lanes.zig b/zig/src/families/ling/lanes.zig
+index b10766786d..63c2915a2f 100644
+--- a/zig/src/families/ling/lanes.zig
++++ b/zig/src/families/ling/lanes.zig
+@@ -9,7 +9,7 @@ const Engine = engine.Engine;
+ /// First tokens a handle names.
+ const ring = 1024;
+ 
+-/// The widest verify window: the pending token and 15 drafts (copies from the prompt's own text).
++/// The widest verify window: the pending token and 15 drafts (the MTP layer's, or copies from the context).
+ pub const max_rows = engine.window_rows;
+ 
+ /// A stream's place: its sequence's slot, the rows its last verify left uncommitted, where its prompt pass stands.
+@@ -17,11 +17,23 @@ const Lane = struct {
+     slot: u32,
+     pending_rows: ?usize = null,
+     fill: ?usize = null, // a prompt pass going a chunk at a time: where its next chunk starts
++    held: [engine.max_drafts]u32 = undefined, // the MTP layer's drafts for the next window
++    held_n: usize = 0,
++    used: usize = 0, // held drafts the last window verified
++    kept: [engine.max_drafts + 1][engine.max_drafts + 1]u32 = @splat(@splat(0)), // windows by drafts, then by kept
++    ms: [2][max_rows + 1]Ms = @splat(@splat(.{})), // TIMING: solo verifies by rows, draft calls by depth
+ };
+ 
++const Ms = struct { n: u32 = 0, ns: u64 = 0 };
++
++fn now() u64 {
++    return @intCast(std.Io.Clock.awake.now(std.Options.debug_io).nanoseconds);
++}
++
+ pub const Lanes = struct {
+     e: *Engine,
+     whole: bool = false, // prompt passes run whole: no other stream's round between chunks (checks compare)
++    drafts: u32 = 0, // the MTP layer's chain a round at most (TF_LING_MTP_DRAFTS); 0: no draft head
+     shared: u64 = 0, // forwards that held several streams' windows (checks read it)
+     lanes: std.AutoHashMapUnmanaged(*const lanes.Stream, Lane) = .empty,
+     drawn: [ring]u32 = undefined,
+@@ -51,12 +63,15 @@ pub const Lanes = struct {
+         break :vt v;
+     };
+ 
+-    /// Round loop facts: exact windows of max_rows (copies), several streams' windows in one forward; no draft head.
++    /// Round loop facts: exact windows of max_rows, several streams' windows in one forward; the MTP layer's chain.
+     pub fn facts(self: *const Lanes) lanes.Model {
+-        _ = self;
++        const mtp = self.drafts > 0;
+         return .{
+             .exact_width = max_rows,
+             .gpu_tokens = false,
++            .mtp = mtp,
++            .speculate = mtp,
++            .drafts = @max(1, self.drafts),
+             .speculate_early = false,
+             .hidden_rows = true,
+             .batch_rows = engine.shared_rows,
+@@ -155,6 +170,7 @@ pub const Lanes = struct {
+         const l = try self.seat(s);
+         l.pending_rows = null;
+         l.fill = null;
++        l.held_n = 0;
+         try self.e.begin(s.sampling);
+         s.cached = 0;
+         return self.resumeFrom(s, ids.len);
+@@ -207,10 +223,12 @@ pub const Lanes = struct {
+         if (w.parents != null) return error.TreesNotBuilt;
+         const rows = w.rows();
+         if (rows > max_rows) return error.WindowTooWide;
+-        if (w.held > 0) return error.NoHeldDrafts;
++        const l = self.lanes.getPtr(w.stream) orelse return error.UnknownStream;
++        if (w.held > l.held_n or (w.held > 0 and w.tokens.len > 0)) return error.NoHeldDrafts;
+         const pos = self.e.pos();
+         for (w.positions, 0..) |p, r| if (p != pos + 1 + r) return error.PositionMismatch;
+-        const drafts = w.tokens;
++        const drafts = if (w.held > 0) l.held[0..w.held] else w.tokens;
++        l.used = w.held;
+         ids[0] = w.pending;
+         @memcpy(ids[1..][0..drafts.len], drafts);
+         return ids[0..rows];
+@@ -224,7 +242,10 @@ pub const Lanes = struct {
+             const l = try self.bind(w.stream, null);
+             var ids: [max_rows]u32 = undefined;
+             const got = try self.windowIds(w, &ids);
++            const t0 = now();
+             try self.e.verify(got, o.sampled[0..got.len]);
++            l.ms[0][got.len].n += 1;
++            l.ms[0][got.len].ns += now() - t0;
+             @memcpy(o.drafts[0 .. got.len - 1], got[1..]);
+             l.pending_rows = got.len;
+         }
+@@ -254,21 +275,50 @@ pub const Lanes = struct {
+         for (windows, paths) |w, path| {
+             if (path.len == 0) return error.EmptyPath;
+             for (path, 0..) |r, i| if (r != i) return error.TreesNotBuilt;
+-            _ = try self.bind(w.stream, path.len);
++            const l = try self.bind(w.stream, path.len);
++            if (l.used > 0) l.kept[l.used][@min(path.len - 1, l.used)] += 1;
++            l.used = 0;
+         }
+     }
+ 
+-    /// No draft head is loaded (facts' mtp is false): the round loop never asks; refused by name if it does.
++    /// The MTP layer reads each stream's kept rows (the prompt's last row the first time) and chains its drafts.
+     fn draftFn(ptr: *anyopaque, requests: []const be.DraftRequest) anyerror!void {
+-        _ = ptr;
+-        _ = requests;
+-        return error.NoDraftHead;
++        const self = of(ptr);
++        if (self.drafts == 0) return error.NoDraftHead;
++        for (requests) |r| {
++            if (r.lanes != null) return error.TreesNotBuilt;
++            const l = try self.bind(r.stream, if (r.rows) |rows| rows.len else null);
++            if (r.position != self.e.pos() + 1) return error.PositionMismatch;
++            var first: [1]u32 = undefined;
++            const follow = if (r.rows) |rows| f: {
++                for (rows, 0..) |row, i| if (row != i) return error.TreesNotBuilt;
++                break :f r.follow[0..rows.len];
++            } else f: {
++                first[0] = switch (r.first orelse return error.NoFirstToken) {
++                    .handle => |h| self.drawn[h % ring],
++                    .value => |v| v,
++                };
++                break :f &first;
++            };
++            const depth = @min(r.depth, self.drafts);
++            const t0 = now();
++            try self.e.draft(follow, depth, &l.held);
++            l.ms[1][depth].n += 1;
++            l.ms[1][depth].ns += now() - t0;
++            l.held_n = depth;
++        }
+     }
+ 
+     /// The stream left the rounds: its sequence freed (slot 0 stays for the next stream).
+     fn releaseFn(ptr: *anyopaque, s: *lanes.Stream) void {
+         const self = of(ptr);
+         const kv = self.lanes.fetchRemove(s) orelse return;
++        if (self.drafts > 0) for (kv.value.kept, 0..) |k, d| if (d > 0 and std.mem.max(u32, k[0 .. d + 1]) > 0) {
++            std.log.info("ling mtp: {d} drafts: windows by drafts kept 0..{d}: {any}", .{ d, d, k[0 .. d + 1] });
++        };
++        for (kv.value.ms, 0..) |row, kind| for (row, 0..) |m, n| if (m.n > 0) {
++            std.log.info("ling mtp timing: {s} {d}: {d} calls, {d:.3} ms", .{ if (kind == 0) "verify rows" else "draft depth", n, m.n, @as(f64, @floatFromInt(m.ns)) / @as(f64, @floatFromInt(m.n)) / 1e6 });
++        };
+         self.e.release(kv.value.slot);
+         if (self.lanes.count() == 0) self.e.idle() catch |err| std.log.err("the other ranks' idle step: {s}", .{@errorName(err)});
+     }
+diff --git a/zig/src/families/ling/mtp.zig b/zig/src/families/ling/mtp.zig
+new file mode 100644
+index 0000000000..2e6e9609dc
+--- /dev/null
++++ b/zig/src/families/ling/mtp.zig
+@@ -0,0 +1,145 @@
++//! Ling's MTP layer (model.layers.{num_hidden_layers}) as the draft head, DeepSeek-V3's form: enorm(embedding) |
++//! hnorm(hidden) through eh_proj, one MLA + MoE layer, its own final norm, the shared lm_head.
++const std = @import("std");
++const cuda = @import("cuda");
++const weights = @import("weights.zig");
++const fw = @import("forward.zig");
++const steps = @import("steps.zig");
++
++const glue = @import("graph.zig").glue;
++
++/// The longest chain one round drafts (TF_LING_MTP_DRAFTS).
++pub const max_drafts = 6;
++/// Drafts a round by default: the depth that priced best on code, chat, agent and report prompts (results/s1-mtp.md).
++pub const default_drafts = 3;
++
++/// The MTP layer's graph over a view of the weights (its layer alone, its norm as `norm`) and its scratch.
++pub const Head = struct {
++    view: weights.Weights,
++    mtp: weights.Mtp,
++    g: fw.Graph,
++    bm: fw.Buffers, // a verify's kept rows, then the chain's rows
++    cat: cuda.DeviceBuffer, // bf16 [rows][2 hidden]: enorm(embedding) | hnorm(hidden), then a graph's hidden rows
++
++    /// In place (the graph points at `view`): `w` holds the MTP layer last; `main` lends its rope, split and group.
++    pub fn init(
++        h: *Head,
++        gpa: std.mem.Allocator,
++        d: *const cuda.Driver,
++        m: *const fw.Modules,
++        s: cuda.Stream,
++        w: *const weights.Weights,
++        main: *const fw.Graph,
++        rows: usize,
++        capacity: usize,
++        att: *const fw.Att,
++    ) !void {
++        const c = &w.config;
++        h.mtp = w.mtp orelse return error.NoMtpLayer;
++        h.view = w.*;
++        h.view.layers = w.layers[w.layers.len - 1 ..];
++        h.view.norm = h.mtp.norm;
++        h.g = try fw.Graph.init(gpa, d, m, s, &h.view);
++        errdefer h.g.deinit();
++        h.g.tp = main.tp;
++        h.g.freq = main.freq; // the backbone's rope (YaRN when on), its latent cache rules
++        h.g.rope_scale = main.rope_scale;
++        h.g.sm = main.sm;
++        h.g.split = main.split;
++        h.g.table = main.table;
++        h.bm = try fw.Buffers.init(d, m, w, fw.window_rows, false, capacity, att);
++        errdefer h.bm.deinit();
++        const D: usize = c.hidden;
++        h.cat = try cuda.DeviceBuffer.alloc(d, (@max(rows, fw.window_rows) * 4 + fw.window_rows * 2) * D);
++    }
++
++    pub fn deinit(h: *Head) void {
++        h.cat.free();
++        h.bm.deinit();
++        h.g.deinit();
++        h.* = undefined;
++    }
++
++    pub fn forward(h: *const Head, m: *const fw.Modules, s: cuda.Stream, b: *const fw.Buffers) fw.Forward {
++        return .{ .m = m, .g = &h.g, .s = s, .b = b };
++    }
++
++    /// `next` (the token after each row) beside `hidden`'s rows (bf16 [rows][hidden]) through the layer on `b`,
++    /// committed on `hd`; b.normed then holds the rows the head reads. Decode rows replay as graphs (steps.zig).
++    pub fn absorb(
++        h: *const Head,
++        graphs: ?*steps.Graphs,
++        m: *const fw.Modules,
++        s: cuda.Stream,
++        b: *const fw.Buffers,
++        hd: *fw.State,
++        next: []const u32,
++        hidden: u64,
++    ) !void {
++        var f = h.forward(m, s, b);
++        const rows = next.len;
++        const seg = [_]fw.Seg{.{ .st = hd, .row0 = 0, .rows = rows }};
++        _ = try f.rowsOf(&seg);
++        var body: Body = .{ .h = h, .f = &f, .hd = hd, .rows = rows, .hidden = hidden };
++        const g = graphs orelse return h.eager(f, next, &body);
++        if (b.prompt or rows > g.rows_max) {
++            steps.eager(g, rows, b.prompt);
++            return h.eager(f, next, &body);
++        }
++        f.nch_fix = steps.chunks(f, hd, rows);
++        try f.upload(@ptrCast(next));
++        const D: usize = h.view.config.hidden;
++        body.hidden = h.cat.ptr + h.cat.len - fw.window_rows * D * 2; // a graph reads its hidden rows from one place
++        try copy(b.arena.buf.d, s, body.hidden, hidden, rows * D * 2);
++        const key: steps.Key = .{
++            .arena = hd.arena.buf.ptr,
++            .buffers = b.arena.buf.ptr,
++            .rows = @intCast(rows),
++            .parity = 0,
++            .nch = @intCast(f.nch_fix),
++        };
++        _ = try g.cache.run(key, s, g.epoch, .{ .ctx = &body, .run = Body.run });
++        try done(f, hd, rows);
++    }
++
++    fn eager(h: *const Head, f: fw.Forward, next: []const u32, body: *Body) !void {
++        _ = h;
++        try f.upload(@ptrCast(next));
++        try Body.run(body, f.s);
++        try done(f, body.hd, body.rows);
++    }
++
++    fn copy(d: *const cuda.Driver, s: cuda.Stream, dst: u64, src: u64, bytes: usize) !void {
++        try d.check(d.api.cuMemcpyDtoDAsync_v2(dst, src, bytes, s.handle), "cuMemcpyDtoDAsync");
++    }
++
++    fn done(f: fw.Forward, hd: *fw.State, rows: usize) !void {
++        hd.pending = rows;
++        hd.prompt = f.b.prompt;
++        try f.commit(hd, rows);
++    }
++
++    const Body = struct {
++        h: *const Head,
++        f: *const fw.Forward,
++        hd: *fw.State,
++        rows: usize,
++        hidden: u64,
++
++        fn run(ctx: *anyopaque, s: cuda.Stream) anyerror!void {
++            const x: *const Body = @ptrCast(@alignCast(ctx));
++            _ = s; // the forward's own stream is the one captured
++            const f = x.f;
++            const o = f.ops();
++            const c = &x.h.view.config;
++            const D: usize = c.hidden;
++            const cat = x.h.cat.ptr;
++            try f.embedRows(x.rows);
++            try glue.rmsnorm(o.set(), o.s, f.b.x, D, x.h.mtp.enorm, cat, 2 * D, null, c.eps, x.rows, D);
++            try glue.rmsnorm(o.set(), o.s, x.hidden, D, x.h.mtp.hnorm, cat + D * 2, 2 * D, null, c.eps, x.rows, D);
++            try o.mm(x.h.mtp.eh, cat, 2 * D, x.rows, f.b.x);
++            try f.layer(&.{.{ .st = x.hd, .row0 = 0, .rows = x.rows }}, 0, x.rows, null);
++            try f.final(x.rows);
++        }
++    };
++};
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index eef903ed1d..50c2a2afbb 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -18,7 +18,20 @@ pub const default_context: i64 = 8192;
+ pub const max_segments: u32 = 1;
+ pub const prompt_rows: u32 = engine.prompt_rows;
+ 
+-pub const Options = struct { context: usize, drafts: bool, segments: usize = 1, slide: bool = false, room: ?Room = null, yarn: rope.Mode = .auto, kv_split: rope.Mode = .auto, tfq6: Tfq6Acts = .{} };
++pub const Options = struct {
++    context: usize,
++    drafts: bool,
++    segments: usize = 1,
++    slide: bool = false,
++    room: ?Room = null,
++    yarn: rope.Mode = .auto,
++    kv_split: rope.Mode = .auto,
++    tfq6: Tfq6Acts = .{},
++    mtp_drafts: ?u32 = null, // --mtp-drafts, else TF_LING_MTP_DRAFTS (modes)
++    graphs: bool = true, // TF_LING_GRAPHS
++};
++
++const mtp_default = @import("mtp.zig").default_drafts;
+ 
+ /// The server's reading of this rank's room after its load (the budget streams are admitted by); null if unreadable.
+ pub const Room = struct { ctx: *anyopaque, read: *const fn (*anyopaque) ?u64 };
+@@ -54,7 +67,7 @@ pub const explains_open = true;
+ 
+ /// Bytes this rank's weights take on its GPU, for the server's admission: weights.load's buffers, from the headers.
+ pub fn weightShare(a: std.mem.Allocator, io: std.Io, dir: []const u8, total: u64, drafts: bool, rank: u32, world: u32) u64 {
+-    _ = drafts; // drafts come from the prompt's text: the MTP layer is never loaded
++    _ = drafts; // a TFQ6 rank's half of every file counts the MTP layer either way
+     _ = rank; // the established TF_LING_RANK / TF_LING_WORLD placement also drives open
+     _ = world;
+     const p = tp.place(tp.env) catch return total;
+@@ -82,6 +95,11 @@ pub fn modes(o: Options) !Options {
+     const p = env.value(u8, "TF_LING_TFQ6_PROMPT", prompt, @backingInt(d.prompt)) catch return error.BadTfq6;
+     const q = env.value(u8, "TF_LING_TFQ6_DECODE", decode, @backingInt(d.decode)) catch return error.BadTfq6;
+     m.tfq6 = .{ .prompt = @fromBackingInt(@intCast(p)), .decode = @fromBackingInt(@intCast(q)) };
++    const n = env.value(u32, "TF_LING_MTP_DRAFTS", tp.env("TF_LING_MTP_DRAFTS"), mtp_default) catch
++        return error.BadMtpDrafts;
++    m.mtp_drafts = o.mtp_drafts orelse n; // --mtp-drafts first
++    if (m.mtp_drafts.? > engine.max_drafts) return error.BadMtpDrafts;
++    m.graphs = 0 != env.value(u32, "TF_LING_GRAPHS", tp.env("TF_LING_GRAPHS"), 1) catch return error.BadGraphs;
+     return m;
+ }
+ 
+@@ -111,7 +129,16 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+     own.* = .{ .gpa = gpa, .e = undefined };
+     if (p.world > 1) own.group = try tp.group(io, p);
+     errdefer if (own.group) |*g| g.close();
+-    own.e = try engine.Engine.init(gpa, io, ctx.d, ctx, dir, .{ .capacity = capacity(o.context), .group = if (own.group) |*g| g else null, .yarn = o.yarn, .kv_split = o.kv_split, .context = o.context, .tfq6 = o.tfq6 });
++    own.e = try engine.Engine.init(gpa, io, ctx.d, ctx, dir, .{
++        .capacity = capacity(o.context),
++        .group = if (own.group) |*g| g else null,
++        .yarn = o.yarn,
++        .kv_split = o.kv_split,
++        .context = o.context,
++        .tfq6 = o.tfq6,
++        .mtp = o.drafts and o.mtp_drafts.? > 0,
++        .graphs = o.graphs,
++    });
+     errdefer own.e.deinit();
+     var peer: ?Peer = null;
+     if (own.group) |*g| {
+@@ -137,7 +164,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         }
+         own.e.asleep = cuda.tp_watch.open(); // the other ranks begin asleep: the first step wakes them
+     }
+-    own.lanes = .{ .e = own.e };
++    own.lanes = .{ .e = own.e, .drafts = if (own.e.mtp != null) o.mtp_drafts.? else 0 };
+     return .{
+         .backend = own.lanes.backend(),
+         .facts = own.lanes.facts(),
+@@ -160,7 +187,8 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     h.update(text);
+     const t = o.tfq6; // kept states differ by kernel
+     h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split) }));
+-    h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode) });
++    const mtp = o.drafts and (o.mtp_drafts orelse 1) > 0; // the MTP layer loaded
++    h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode), @intFromBool(mtp) });
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+     h.update(&bytes);
+     return h.finalResult();
+@@ -249,7 +277,9 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.BadTfq6 => "TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: a8 (int8 activations), a16, dense or experts",
+         error.BadKvSplit => "TF_LING_KV_SPLIT: auto (the latent caches split over two ranks past 262,144 positions), on or off",
+         error.KvSplitWorld => "TF_LING_KV_SPLIT=on splits the latent caches over two ranks: set TF_LING_WORLD=2, or auto or off",
+-        error.NoDraftHead => "Ling-3.1 on CUDA drafts from the prompt's own text only: its MTP layer is not loaded yet",
++        error.NoDraftHead => "this Ling checkpoint has no MTP layer, or it is not loaded: drafts come from the context",
++        error.BadGraphs => "TF_LING_GRAPHS: 1 (the default) runs decode steps as CUDA graphs, 0 eager",
++        error.BadMtpDrafts => "--mtp-drafts or TF_LING_MTP_DRAFTS: the MTP layer's drafts a round, 1 to 6",
+         error.InfiniteBiasPair => "a MoE layer's expert_bias puts +inf and -inf in one routing group (it scores NaN): the log names it",
+         error.QuantizedRouter => "Ling-3.1's routing kernels read a bf16 router (mlp.gate): this checkpoint quantized it",
+         error.PromptTooLong => "the prompt and its reply exceed the window: raise --context",
+diff --git a/zig/src/families/ling/steps.zig b/zig/src/families/ling/steps.zig
+index c83705277d..2d882d5bfc 100644
+--- a/zig/src/families/ling/steps.zig
++++ b/zig/src/families/ling/steps.zig
+@@ -21,7 +21,7 @@ pub const Graphs = struct {
+     pub fn create(gpa: std.mem.Allocator, d: *const cuda.Driver) !?*Graphs {
+         const g = try gpa.create(Graphs);
+         g.* = .{ .gpa = gpa, .eng = .{ .d = d }, .cache = undefined };
+-        g.cache = cuda.graph_cache.Cache(Key).init(gpa, g.eng.engine(), .{ .max = 24 });
++        g.cache = cuda.graph_cache.Cache(Key).init(gpa, g.eng.engine(), .{ .max = 48 }); // windows and MTP steps
+         g.cache.name = "ling windows";
+         return g;
+     }
+@@ -83,7 +83,7 @@ pub fn run(graphs: ?*Graphs, f: fw.Forward, segs: []const fw.Seg, ids: []const i
+ }
+ 
+ /// The chunk count a graph of `rows` rows at `st`'s position runs (0 without MLA layers): a multiple of `bucket`.
+-fn chunks(f: fw.Forward, st: *const fw.State, rows: usize) usize {
++pub fn chunks(f: fw.Forward, st: *const fw.State, rows: usize) usize {
+     if (f.g.mla_layers == 0) return 0;
+     return @min(f.b.nch, std.mem.alignForward(usize, latent.chunksFor(st.pos + rows), bucket));
+ }
+diff --git a/zig/src/families/ling/tp.zig b/zig/src/families/ling/tp.zig
+index ba38181aa5..291bfc8144 100644
+--- a/zig/src/families/ling/tp.zig
++++ b/zig/src/families/ling/tp.zig
+@@ -8,7 +8,20 @@ pub const Link = glm.follow.Link;
+ pub const Header = glm.follow.Header;
+ 
+ /// The steps rank 1 replays, in rank 0's order (Header.kind).
+-pub const Kind = enum(u32) { begin = 1, restore, chunk, verify, shared, keep, keep_state, drop, release, idle, end };
++pub const Kind = enum(u32) {
++    begin = 1,
++    restore,
++    chunk,
++    verify,
++    shared,
++    keep,
++    keep_state,
++    drop,
++    release,
++    idle,
++    end,
++    draft,
++};
+ 
+ /// This rank's place: TF_LING_RANK of TF_LING_WORLD (both unset: one GPU).
+ pub const Place = struct { rank: u32, world: u32 };
+@@ -62,7 +75,7 @@ pub fn follow(e: *engine.Engine, io: std.Io) !void {
+     while (true) {
+         const step = try l.receive();
+         const h = step.h;
+-        if (h.kind < 1 or h.kind > @backingInt(Kind.end)) return error.BadStep;
++        if (h.kind < 1 or h.kind > @backingInt(Kind.draft)) return error.BadStep;
+         const kind: Kind = @fromBackingInt(@intCast(h.kind));
+         switch (kind) {
+             .drop, .idle, .end, .shared, .release => {},
+@@ -92,6 +105,10 @@ pub fn follow(e: *engine.Engine, io: std.Io) !void {
+                 try e.verifyShared(parts[0..k]);
+             },
+             .keep => try e.keep(@intCast(h.a)),
++            .draft => {
++                if (h.a > engine.max_drafts) return error.BadStep;
++                try e.draft(step.ids, @intCast(h.a), out[0..@intCast(h.a)]);
++            },
+             .keep_state => if (try e.keepState() != h.a) return error.RanksOutOfStep,
+             .drop => for (step.ids) |id| e.dropState(id),
+             .release => e.release(h.slot),

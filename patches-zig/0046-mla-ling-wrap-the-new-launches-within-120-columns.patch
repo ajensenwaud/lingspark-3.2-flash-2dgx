@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sat, 12 Dec 2026 13:48:26 +1100
+Subject: [PATCH 46/58] mla, ling: wrap the new launches within 120 columns
+
+---
+ zig/src/cuda/mla.zig                | 45 +++++++++++++++++++++++++----
+ zig/src/families/ling/block_mla.zig |  8 +++--
+ zig/tests/cuda/mla_rows_bench.zig   | 19 ++++++++----
+ 3 files changed, 60 insertions(+), 12 deletions(-)
+
+diff --git a/zig/src/cuda/mla.zig b/zig/src/cuda/mla.zig
+index 9150791233..88c43548fd 100644
+--- a/zig/src/cuda/mla.zig
++++ b/zig/src/cuda/mla.zig
+@@ -255,19 +255,45 @@ pub const Mla = struct {
+ 
+     /// chunksK16 with wider chunks at depth: a row of n keys takes 512 << s keys a chunk, the largest leaving it
+     /// 2^lg chunks, so a window writes fewer partials. `nch` (512-key chunks) bounds the grid; mergeK16w merges.
+-    pub fn chunksK16w(m: *const Mla, s: Stream, qa: u64, cache: u64, pos: u64, p: Partials, rows: usize, heads: usize, nch: usize, scale: f32, lg: u5) !void {
++    pub fn chunksK16w(
++        m: *const Mla,
++        s: Stream,
++        qa: u64,
++        cache: u64,
++        pos: u64,
++        p: Partials,
++        rows: usize,
++        heads: usize,
++        nch: usize,
++        scale: f32,
++        lg: u5,
++    ) !void {
+         if (rows == 0 or nch == 0) return;
+         var a: Args = .{};
+-        inline for (.{ qa, cache, pos, p.po, p.pm, p.pl, i64of(rows), i64of(heads), scale, @as(c_int, lg) }) |v| a.add(v);
++        const lgc: c_int = lg;
++        inline for (.{ qa, cache, pos, p.po, p.pm, p.pl, i64of(rows), i64of(heads), scale, lgc }) |v| a.add(v);
+         const grid: launch_.Dim3 = .{ .x = @intCast(rows), .y = cdiv(heads, heads_tile), .z = @intCast(nch) };
+         try launch_.launch(m.chunks_k16w_fn, .{ .grid = grid, .block = .{ .x = 256 }, .shared = occSmem() }, s, &a);
+     }
+ 
+     /// chunksK16w over the 8-bit cache (row8 bytes a position): same partials and rule, mergeK16w merges them.
+-    pub fn chunks8(m: *const Mla, s: Stream, qa: u64, cache: u64, pos: u64, p: Partials, rows: usize, heads: usize, nch: usize, scale: f32, lg: u5) !void {
++    pub fn chunks8(
++        m: *const Mla,
++        s: Stream,
++        qa: u64,
++        cache: u64,
++        pos: u64,
++        p: Partials,
++        rows: usize,
++        heads: usize,
++        nch: usize,
++        scale: f32,
++        lg: u5,
++    ) !void {
+         if (rows == 0 or nch == 0) return;
+         var a: Args = .{};
+-        inline for (.{ qa, cache, pos, p.po, p.pm, p.pl, i64of(rows), i64of(heads), scale, @as(c_int, lg) }) |v| a.add(v);
++        const lgc: c_int = lg;
++        inline for (.{ qa, cache, pos, p.po, p.pm, p.pl, i64of(rows), i64of(heads), scale, lgc }) |v| a.add(v);
+         const grid: launch_.Dim3 = .{ .x = @intCast(rows), .y = cdiv(heads, heads_tile), .z = @intCast(nch) };
+         try launch_.launch(m.chunks8_fn, .{ .grid = grid, .block = .{ .x = 256 }, .shared = f8Smem() }, s, &a);
+     }
+@@ -289,7 +315,16 @@ pub const Mla = struct {
+     }
+ 
+     /// mergeRows over each row's own chunks under chunksK16w's rule, the positions read on the device.
+-    pub fn mergeK16w(m: *const Mla, s: Stream, p: Partials, out: u64, rows: usize, heads: usize, pos: u64, lg: u5) !void {
++    pub fn mergeK16w(
++        m: *const Mla,
++        s: Stream,
++        p: Partials,
++        out: u64,
++        rows: usize,
++        heads: usize,
++        pos: u64,
++        lg: u5,
++    ) !void {
+         if (rows == 0) return;
+         var a: Args = .{};
+         inline for (.{ p.po, p.pm, p.pl, out, i64of(rows), i64of(heads), pos, @as(c_int, lg) }) |v| a.add(v);
+diff --git a/zig/src/families/ling/block_mla.zig b/zig/src/families/ling/block_mla.zig
+index 7b781d6e9e..dbdb61c550 100644
+--- a/zig/src/families/ling/block_mla.zig
++++ b/zig/src/families/ling/block_mla.zig
+@@ -81,8 +81,12 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+             const qa = b.qa + row * H * kw * 2;
+             const out = b.ol + row * H * lw * 2;
+             if (g.kv8) {
+-                try ops.attention8(&o.m.ling, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, nch, scale);
+-            } else try ops.attention(&o.m.ling, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, lw, nch, scale);
++                const k = &o.m.ling;
++                try ops.attention8(k, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, nch, scale);
++            } else {
++                const k = &o.m.ling;
++                try ops.attention(k, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, lw, nch, scale);
++            }
+         }
+     }
+     if (wide and (split != null or g.kv8)) {
+diff --git a/zig/tests/cuda/mla_rows_bench.zig b/zig/tests/cuda/mla_rows_bench.zig
+index 45196a538c..dfba82a08a 100644
+--- a/zig/tests/cuda/mla_rows_bench.zig
++++ b/zig/tests/cuda/mla_rows_bench.zig
+@@ -186,7 +186,16 @@ pub fn run(gpu: check.Gpu) !void {
+         @field(b, f) = x.ptr;
+     }
+     const merge = try glue.function("tf_glm_merge");
+-    const t: Bench = .{ .gpu = gpu, .a = a, .k = &k, .merge = merge, .s = s, .b = b, .posb = held.items[2], .parts_buf = held.items[3..6].* };
++    const t: Bench = .{
++        .gpu = gpu,
++        .a = a,
++        .k = &k,
++        .merge = merge,
++        .s = s,
++        .b = b,
++        .posb = held.items[2],
++        .parts_buf = held.items[3..6].*,
++    };
+     try occupancy(&k);
+     var bad: usize = 0;
+     for (depths) |d| {
+@@ -224,14 +233,14 @@ pub fn run(gpu: check.Gpu) !void {
+                 d, rows, us[0] + us[3], us[0], us[3], us[1] + us[4], us[1], us[2] + us[4], us[2], us[4],
+                 same[0], same[1],
+             });
+-            for (lgs, 0..) |lg, i| std.debug.print("BENCH k16w {d} keys rows {d} lg {d}: {d:.1} us (chunks {d:.1} + merge " ++
+-                "{d:.1}) against k16 {d:.1}; == one row {any}\n", .{
++            for (lgs, 0..) |lg, i| std.debug.print("BENCH k16w {d} keys rows {d} lg {d}: {d:.1} us " ++
++                "(chunks {d:.1} + merge {d:.1}) against k16 {d:.1}; == one row {any}\n", .{
+                 d, rows, lg, us[5 + 2 * i] + us[6 + 2 * i], us[5 + 2 * i], us[6 + 2 * i], us[2] + us[4], same[2],
+             });
+             const w = 2 * (std.mem.indexOfScalar(u5, &lgs, lg_default) orelse 0);
+             const c8 = us[5 + 2 * lgs.len];
+-            std.debug.print("BENCH f8 {d} keys rows {d}: {d:.1} us (chunks {d:.1} + merge {d:.1}) against k16w {d:.1} " ++
+-                "and k16 {d:.1}; == one row {any}\n", .{
++            std.debug.print("BENCH f8 {d} keys rows {d}: {d:.1} us (chunks {d:.1} + merge {d:.1}) " ++
++                "against k16w {d:.1} and k16 {d:.1}; == one row {any}\n", .{
+                 d, rows, c8 + us[6 + w], c8, us[6 + w], us[5 + w] + us[6 + w], us[2] + us[4], same[3],
+             });
+         }

@@ -1,0 +1,192 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sun, 13 Dec 2026 07:13:23 +1100
+Subject: [PATCH 51/58] ling: TF_LING_DRAFT_VOCAB drafts greedy tokens from the
+ first n ids
+
+Greedy drafts can read a copy of the head's first n rows, whole on every
+rank, instead of each rank's half of the head and a gather. Sampled drafts
+keep the whole head. Off by default.
+---
+ docs/environment-names.md                    |  1 +
+ docs/environment.md                          |  1 +
+ zig/src/families/ling/engine.zig             | 18 +++++++++++++++---
+ zig/src/families/ling/native.zig             |  7 ++++++-
+ zig/src/families/ling/weights.zig            |  6 ++++++
+ zig/src/platform/environment_ling_rules.zig  |  1 +
+ zig/src/platform/environment_valid_cases.zig |  1 +
+ 7 files changed, 31 insertions(+), 4 deletions(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index bd14ab96f0..c5d2cdb5d9 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -798,6 +798,7 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LILICORR_DRAFTER` | release, tool, test | loads |
+ | `TF_LILICORR_FIXTURE` | release, tool, test | loads |
+ | `TF_LING_ATTN` | release, tool, test | other |
++| `TF_LING_DRAFT_VOCAB` | release, tool, test | other |
+ | `TF_LING_GRAPHS` | release, tool, test | other |
+ | `TF_LING_KV8` | release, tool, test | other |
+ | `TF_LING_KV_SPLIT` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index 809056f9f7..a572c3c7ba 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -161,6 +161,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_LING_GRAPHS` | Ling on CUDA: `1` (default) runs verify windows and MTP draft steps as CUDA graphs, `0` runs them eagerly; replays are byte-equal to eager steps |
+ | `TF_LING_MTP_DRAFTS` | Ling on CUDA with an MTP layer (Ling-3.1 and 3.2 ship one): tokens the layer drafts a round, chained, 1 to 6, default 2 (0 leaves the layer unloaded: copies alone); the round loop may draft fewer when acceptance is low. Drafted replies equal plain ones |
+ | `TF_LING_MTP_WINDOW` | Ling on CUDA with an MTP layer: the newest keys the layer's attention reads while it drafts, so a draft costs the same at any depth. `0` (default) reads them all. The window starts on 4,096-position steps, so it holds between n and n + 4,096 keys. Replies are unchanged; only how many drafts are accepted can change |
++| `TF_LING_DRAFT_VOCAB` | Ling on CUDA with an MTP layer: greedy drafts pick from the first n token ids only (a multiple of 128), from a copy of those head rows on every rank, so a draft reads a fraction of the head and skips a gather between the ranks. `0` (default) drafts from the whole vocabulary; sampled drafts always do. Replies are unchanged; only how many drafts are accepted can change |
+ | `TF_CUDA_HOST_WFE` | Exactly `0` or `1`, checked when the CUDA backend starts; default off. `1` on an aarch64 Linux host with FEAT_WFxT parks the RoCE proxy's idle polls and GLM's token readback waits (greedy pick, sampled draw, step broadcast) in WFET on the waited word's exclusive monitor, with a 1 ms counter deadline (after a long idle stretch the proxy naps as it does unset); any unexpected driver result hands the wait back to the existing synchronize. Tokens are unchanged |
+ | `TF_GEMMA4_FUSE_ROWS` | Gemma 4 on Metal with tensor units and 4-bit groups of 64: `1` fuses MLP glue and projections for windows of 2–16 rows. Default `0` |
+ | `TF_Q35_SKIP_XS` | Exactly `0` or `1`; default off. On a ModelOpt CUDA target, `1` suppresses norm and glue group-sum writes that its projections do not consume. Affine drafts and learning keep their required writes |
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index 73aab5dde7..01cefe63bd 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -38,6 +38,7 @@ pub const Options = struct {
+     context: ?usize = null, // the served context auto compares (null: the capacity)
+     tfq6: fw.Tfq6Acts = .{}, // TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: an A8 pack's int8 kernels by pass
+     mtp: bool = false, // load the MTP layer, if the checkpoint has one, and draft with it
++    draft_vocab: usize = 0, // TF_LING_DRAFT_VOCAB: greedy drafts pick from the first n token ids; 0: all
+     mtp_window: usize = 0, // TF_LING_MTP_WINDOW: the MTP layer's decode attention over its newest keys; 0: all
+     graphs: bool = true, // TF_LING_GRAPHS: verify windows and MTP steps as CUDA graphs (replays equal eager steps)
+ };
+@@ -130,6 +131,7 @@ pub const Engine = struct {
+             const g = o.group;
+             var at: weights.Options = .{ .rank = if (g) |x| @intCast(x.rank) else 0, .world = if (g) |x| @intCast(x.world) else 1 };
+             at.pack = .{ .io = io, .dir = dir };
++            at.draft_vocab = if (mtp) o.draft_vocab else 0;
+             e.w = try weights.load(gpa, d, e.stream, &pack, &opened.ck, c, layers, at);
+         }
+         errdefer e.w.drop(weights.drains(e.stream)); // leaked on a failed drain: a queued launch may read them
+@@ -480,8 +482,14 @@ pub const Engine = struct {
+         var last = n - 1; // h.bm's row of the newest token read
+         const f = h.forward(&e.m, e.stream, &h.bm);
+         for (0..depth) |j| {
+-            try f.logitsOf(last, 1);
+-            try e.draw(h.bm.logits, 1, q.st.pos + 1 + j, out[j..][0..1]);
++            const trim = if (q.sampling == null) e.w.draft_head else null;
++            if (trim) |t| { // the same rows on every rank: no gather
++                try f.ops().mm(t, h.bm.normed + last * D * 2, D, 1, h.bm.logits);
++                try e.top1(h.bm.logits, t.outputs(), 1, out[j..][0..1]);
++            } else {
++                try f.logitsOf(last, 1);
++                try e.draw(h.bm.logits, 1, q.st.pos + 1 + j, out[j..][0..1]);
++            }
+             if (j + 1 == depth) break;
+             try h.absorb(e.graphs, &e.m, e.stream, &h.bm, hd, out[j..][0..1], h.bm.normed + last * D * 2);
+             last = 0;
+@@ -494,7 +502,11 @@ pub const Engine = struct {
+             const span = [_]glm.shard.Span{.{ .lo = 0, .hi = e.c.vocab }};
+             return e.smp.draw(e.stream, .local, &span, &.{.{ .rank = 0, .logits = logits }}, rows, first, sampler.rule(s), out);
+         }
+-        const V: usize = e.c.vocab;
++        return e.top1(logits, e.c.vocab, rows, out);
++    }
++
++    /// The top of each of `rows` bf16 logits rows `V` wide, as token ids.
++    fn top1(e: *Engine, logits: u64, V: usize, rows: usize, out: []u32) !void {
+         for (0..rows) |r| {
+             var a: cuda.Args = .{};
+             inline for (.{ logits + r * V * 2, @as(i64, @intCast(V)), @as(u32, 0), e.pairs.ptr + r * 8 }) |v| a.add(v);
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 28453a372c..1f4378762f 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -30,6 +30,7 @@ pub const Options = struct {
+     tfq6: Tfq6Acts = .{},
+     mtp_drafts: ?u32 = null, // --mtp-drafts, else TF_LING_MTP_DRAFTS (modes)
+     mtp_window: u32 = 0, // TF_LING_MTP_WINDOW
++    draft_vocab: u32 = 0, // TF_LING_DRAFT_VOCAB
+     graphs: bool = true, // TF_LING_GRAPHS
+ };
+ 
+@@ -113,6 +114,8 @@ pub fn modes(o: Options) !Options {
+     if (m.mtp_drafts.? > engine.max_drafts) return error.BadMtpDrafts;
+     m.mtp_window = env.value(u32, "TF_LING_MTP_WINDOW", tp.env("TF_LING_MTP_WINDOW"), 0) catch
+         return error.BadMtpWindow;
++    m.draft_vocab = env.value(u32, "TF_LING_DRAFT_VOCAB", tp.env("TF_LING_DRAFT_VOCAB"), 0) catch
++        return error.BadDraftVocab;
+     m.graphs = 0 != env.value(u32, "TF_LING_GRAPHS", tp.env("TF_LING_GRAPHS"), 1) catch return error.BadGraphs;
+     return m;
+ }
+@@ -153,6 +156,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         .tfq6 = o.tfq6,
+         .mtp = o.drafts and o.mtp_drafts.? > 0,
+         .mtp_window = o.mtp_window,
++        .draft_vocab = o.draft_vocab,
+         .graphs = o.graphs,
+     });
+     errdefer own.e.deinit();
+@@ -205,7 +209,7 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split), @intFromBool(o.kv8) }));
+     const mtp = o.drafts and (o.mtp_drafts orelse 1) > 0; // the MTP layer loaded
+     h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode), @intFromBool(mtp) });
+-    h.update(std.mem.asBytes(&[_]u32{o.mtp_window})); // both ranks draft the same way
++    h.update(std.mem.asBytes(&[_]u32{ o.mtp_window, o.draft_vocab })); // both ranks draft the same way
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+     h.update(&bytes);
+     return h.finalResult();
+@@ -301,6 +305,7 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.BadGraphs => "TF_LING_GRAPHS: 1 (the default) runs decode steps as CUDA graphs, 0 eager",
+         error.BadMtpDrafts => "--mtp-drafts or TF_LING_MTP_DRAFTS: the MTP layer's drafts a round, 1 to 6",
+         error.BadMtpWindow => "TF_LING_MTP_WINDOW: the newest keys the MTP layer attends to, 0 (the default) for all",
++        error.BadDraftVocab => "TF_LING_DRAFT_VOCAB: 0 (the default) or a multiple of 128 up to the vocabulary",
+         error.InfiniteBiasPair => "a MoE layer's expert_bias puts +inf and -inf in one routing group (it scores NaN): the log names it",
+         error.QuantizedRouter => "Ling-3.1's routing kernels read a bf16 router (mlp.gate): this checkpoint quantized it",
+         error.PromptTooLong => "the prompt and its reply exceed the window: raise --context",
+diff --git a/zig/src/families/ling/weights.zig b/zig/src/families/ling/weights.zig
+index 7ed37f7836..e21e5bd500 100644
+--- a/zig/src/families/ling/weights.zig
++++ b/zig/src/families/ling/weights.zig
+@@ -71,6 +71,7 @@ pub const Options = struct {
+     experts: ?usize = null, // the first n routed experts of each MoE layer only (tests on a partial checkpoint)
+     rank: u32 = 0, // a TP rank of `world`: heads, widths and the head's vocabulary cut (weights_cut)
+     world: u32 = 1,
++    draft_vocab: usize = 0, // TF_LING_DRAFT_VOCAB: lm_head's first n rows again, whole on every rank
+     pack: ?struct { io: std.Io, dir: []const u8 } = null, // where a TFQ6 config's shards are
+ };
+ 
+@@ -83,6 +84,7 @@ pub const Weights = struct {
+     embed: u64 = 0, // bf16 [vocab][hidden]
+     norm: u64 = 0,
+     head: ?Proj = null, // null when tied: the embedding's rows
++    draft_head: ?Proj = null, // TF_LING_DRAFT_VOCAB: lm_head's first rows, whole on every rank (greedy drafts)
+     layers: []Layer = &.{},
+     mtp: ?Mtp = null, // loaded with the MTP layer (the last of `layers`)
+ 
+@@ -358,6 +360,10 @@ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, stream: cuda.Stream,
+     w.norm = try L.r.small("model.norm.weight", names.numel(&w.config, .final_norm), .bf16);
+     const hd = names.dims(&w.config, .lm_head).linear;
+     if (!c.tie) w.head = if (L.share(hd[0])) |s| try cuts.linear(&L.r, "lm_head", hd[0], hd[1], .{ .out = &.{s} }) else try L.r.linear("lm_head", hd[0], hd[1]);
++    const n = opts.draft_vocab;
++    if (n == 0) return w;
++    if (c.tie or n % 128 != 0 or n > hd[0]) return error.BadDraftVocab;
++    w.draft_head = try cuts.linear(&L.r, "lm_head", hd[0], hd[1], .{ .out = &.{.{ .lo = 0, .hi = n }} });
+     return w;
+ }
+ 
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index 9a0546cd0e..75e3b07cf8 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -15,4 +15,5 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_GRAPHS", .scope = .cuda, .kind = .u32, .max = 1, .forms = "1 (default: graphs) or 0" },
+     .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (2)" },
+     .{ .name = "TF_LING_MTP_WINDOW", .scope = .cuda, .kind = .u32, .max = 1 << 20, .forms = "0 (all, default) or keys" },
++    .{ .name = "TF_LING_DRAFT_VOCAB", .scope = .cuda, .kind = .u32, .max = 1 << 18, .forms = "0 (all, default) or ids" },
+ };
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 13f152ba4e..323a9f99f7 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -279,6 +279,7 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "fused", .n = 3 },
+     .{ .name = "TF_LING_MTP_DRAFTS", .raw = "4", .n = 4 },
+     .{ .name = "TF_LING_MTP_WINDOW", .raw = "8192", .n = 8192 },
++    .{ .name = "TF_LING_DRAFT_VOCAB", .raw = "32768", .n = 32768 },
+     .{ .name = "TF_LING_GRAPHS", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "1", .n = 1 },

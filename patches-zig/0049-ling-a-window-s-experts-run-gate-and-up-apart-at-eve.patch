@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 16:48:13 +1100
+Subject: [PATCH 49/58] ling: a window's experts run gate and up apart at every
+ row count; fused keeps the old way
+
+---
+ zig/src/families/ling/block_ffn.zig          | 3 ++-
+ zig/src/families/ling/graph.zig              | 6 ++++--
+ zig/src/families/ling/native.zig             | 5 +++--
+ zig/src/platform/environment_ling_rules.zig  | 2 +-
+ zig/src/platform/environment_valid_cases.zig | 1 +
+ 5 files changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/zig/src/families/ling/block_ffn.zig b/zig/src/families/ling/block_ffn.zig
+index 381ca40acd..b746d9e7b0 100644
+--- a/zig/src/families/ling/block_ffn.zig
++++ b/zig/src/families/ling/block_ffn.zig
+@@ -59,7 +59,8 @@ fn tfq(o: Ops, b: *const state.Buffers, a8: cuda.tfq6.MoeLayer, rows: usize, slo
+     var l = a8;
+     l.prefers_a8 = a8.prefers_a8 and o.m.tfq6.experts(o.prompt);
+     const how = o.m.tfq6.window.moe;
+-    l.solo = !o.prompt and rows <= 16 and how == .wide and !l.prefers_a8;
++    l.solo = !o.prompt and rows <= 16 and (how == .wide or how == .fused) and !l.prefers_a8;
++    l.split_gu = how == .wide;
+     if (o.prompt or rows > 16 or how == .batched or l.solo) return tfqRows(o, l, b.normed, b.pick, b.ey, rows, slots, top, lim);
+     const D: usize = l.dims;
+     for (0..rows) |r| try tfqRows(o, l, b.normed + r * D * 2, b.pick + r * slots * 4, b.ey + r * slots * D * 2, 1, slots, top, lim);
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index 7c6423d447..02b88c2af5 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -130,12 +130,14 @@ pub const Tfq6Acts = struct {
+     /// How a decode window's rows share launches. Every choice leaves each row's bytes as its own one-row step's;
+     /// the others are a check's arms. Projections: one read of the weights for the window, or a launch a row.
+     /// Routed experts: `wide` is every row's picks in one launch of the one-row kernels, `rows` a launch a row,
+-    /// `batched` main's tiles by expert (rows that pick the same expert read it once).
++    /// `batched` main's tiles by expert (rows that pick the same expert read it once). `wide` runs gate and up in
++    /// their own blocks at every row count, which fills the GPU better; `fused` is `wide` with the two in one block
++    /// from 3 rows (the way before).
+     /// `mma` is not one of them: decode rows that take int8 activations run the prompt's tensor-core kernel, whose
+     /// rows are each their own whatever the count, in place of the int8 decode kernel (a lossy arm against bf16).
+     pub const Window = struct {
+         dense: enum { shared, rows, mma } = .shared,
+-        moe: enum { wide, rows, batched } = .wide,
++        moe: enum { wide, rows, batched, fused } = .wide,
+     };
+ 
+     pub fn dense(a: Tfq6Acts, prompt: bool) bool {
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 7712931ed0..cb3227c840 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -104,7 +104,8 @@ pub fn modes(o: Options) !Options {
+     const q = env.value(u8, "TF_LING_TFQ6_DECODE", decode, @backingInt(d.decode)) catch return error.BadTfq6;
+     m.tfq6 = .{ .prompt = @fromBackingInt(@intCast(p)), .decode = @fromBackingInt(@intCast(q)) };
+     const win = env.value(u8, "TF_LING_TFQ6_WINDOW", tp.env("TF_LING_TFQ6_WINDOW"), 0) catch return error.BadTfq6;
+-    m.tfq6.window = ([_]Tfq6Acts.Window{ .{}, .{ .dense = .rows, .moe = .rows }, .{ .moe = .batched } })[win];
++    const wins = [_]Tfq6Acts.Window{ .{}, .{ .dense = .rows, .moe = .rows }, .{ .moe = .batched }, .{ .moe = .fused } };
++    m.tfq6.window = wins[win];
+     const n = env.value(u32, "TF_LING_MTP_DRAFTS", tp.env("TF_LING_MTP_DRAFTS"), mtp_default) catch
+         return error.BadMtpDrafts;
+     m.mtp_drafts = o.mtp_drafts orelse n; // --mtp-drafts first
+@@ -286,7 +287,7 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.YarnOff => "TF_LING_YARN=off keeps the plain rope, trained to the native window: lower --context or set it to auto or on",
+         error.BadYarnMode => "TF_LING_YARN: auto (YaRN past the native window, the default), on or off",
+         error.BadTfq6 => "TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: a8 (int8 activations), a16, dense or experts; " ++
+-            "TF_LING_TFQ6_WINDOW: wide, rows or batched",
++            "TF_LING_TFQ6_WINDOW: wide, rows, batched or fused",
+         error.BadKv8 => "TF_LING_KV8: off (the default, a bf16 latent cache) or on (8-bit rows, half the bytes)",
+         error.Kv8Split => "TF_LING_KV8=on takes a whole latent cache: set TF_LING_KV_SPLIT=off",
+         error.BadKvSplit => "TF_LING_KV_SPLIT: auto (the latent caches split over two ranks past 262,144 positions), on or off",
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index 1bee238e23..ceadd67ede 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -11,7 +11,7 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_KV8", .scope = .cuda, .kind = .word, .words = &.{ "off", "on" }, .forms = "off (default: a bf16 latent cache) or on (8-bit rows)" },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a8 (default), a16, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
+-    .{ .name = "TF_LING_TFQ6_WINDOW", .scope = .cuda, .kind = .word, .words = &.{ "wide", "rows", "batched" }, .forms = "wide (default), rows or batched" },
++    .{ .name = "TF_LING_TFQ6_WINDOW", .scope = .cuda, .kind = .word, .words = &.{ "wide", "rows", "batched", "fused" }, .forms = "wide (default), rows, batched or fused" },
+     .{ .name = "TF_LING_GRAPHS", .scope = .cuda, .kind = .u32, .max = 1, .forms = "1 (default: graphs) or 0" },
+     .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (2)" },
+ };
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 4c93b6ba99..45af71219d 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -276,6 +276,7 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_TFQ6_PROMPT", .raw = "a16", .n = 0 },
+     .{ .name = "TF_LING_TFQ6_DECODE", .raw = "a8", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "rows", .n = 1 },
++    .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "fused", .n = 3 },
+     .{ .name = "TF_LING_MTP_DRAFTS", .raw = "4", .n = 4 },
+     .{ .name = "TF_LING_GRAPHS", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },

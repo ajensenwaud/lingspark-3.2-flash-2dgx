@@ -1,0 +1,1083 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 08:28:45 +1100
+Subject: [PATCH 03/58] ling: load and run TFQ6 packs at TP=1 and TP=2
+
+A TFQ6 pack keeps the source's config.json, so the loader finds it by
+its TFP6 shards. Each rank cuts every projection and every expert's
+width along whole 128-wide blocks, as the EXL3 path does, and the
+forward runs them on main's TFQ6 dense and MoE kernels.
+---
+ zig/src/families/ling/block_ffn.zig        |  15 +
+ zig/src/families/ling/block_mla_prompt.zig |   4 +-
+ zig/src/families/ling/config.zig           |   1 +
+ zig/src/families/ling/cuda.zig             |   1 +
+ zig/src/families/ling/engine.zig           |   4 +-
+ zig/src/families/ling/graph.zig            |  49 +++-
+ zig/src/families/ling/native.zig           |   1 +
+ zig/src/families/ling/state.zig            |   7 +-
+ zig/src/families/ling/weights.zig          |  65 +++--
+ zig/src/families/ling/weights_cut.zig      |   7 +-
+ zig/src/families/ling/weights_proj.zig     |  44 ++-
+ zig/src/families/ling/weights_tfq.zig      | 323 +++++++++++++++++++++
+ zig/src/families/ling/weights_tfq_test.zig | 130 +++++++++
+ zig/tests/cuda/ling_clamp.zig              |   1 +
+ zig/tests/cuda/ling_exl3_clamp.zig         |   2 +-
+ zig/tests/cuda/ling_weights_tests.zig      |  16 +-
+ 16 files changed, 621 insertions(+), 49 deletions(-)
+ create mode 100644 zig/src/families/ling/weights_tfq.zig
+ create mode 100644 zig/src/families/ling/weights_tfq_test.zig
+
+diff --git a/zig/src/families/ling/block_ffn.zig b/zig/src/families/ling/block_ffn.zig
+index 5a93e22956..794959a835 100644
+--- a/zig/src/families/ling/block_ffn.zig
++++ b/zig/src/families/ling/block_ffn.zig
+@@ -39,6 +39,7 @@ pub fn moe(o: Ops, b: *const state.Buffers, e: weights.Moe, g: *const graph.Grap
+     switch (e.routed) {
+         .grouped => |l| try grouped(o, b, l, rows, slots, E),
+         .lanes => |ls| for (ls, 0..) |x, j| try mlp(o, b, x, b.normed, D, rows, lim.routed, b.ey + j * rows * D * 2),
++        .tfq6 => |l| try tfq(o, b, l, rows, slots, top, lim.routed),
+     }
+     if (e.shared) |s| try mlp(o, b, s, b.normed, D, rows, e.shared_limit, b.sh);
+     var a: cuda.Args = .{};
+@@ -46,6 +47,20 @@ pub fn moe(o: Ops, b: *const state.Buffers, e: weights.Moe, g: *const graph.Grap
+     try cuda.launch.launch(o.m.combine, .{ .grid = .{ .x = @intCast(rows), .y = @intCast((D + 255) / 256) }, .block = .{ .x = 256 } }, o.s, &a);
+ }
+ 
++/// TFQ6 experts on every row's top-k slots into bf16 slot rows; decode rows one at a time, as plain decode runs them.
++/// The kernel clamps g before silu, Ling after: they differ only past the limit, by silu(L) against L (5e-5 of it).
++fn tfq(o: Ops, b: *const state.Buffers, l: cuda.tfq6.MoeLayer, rows: usize, slots: usize, top: usize, lim: f32) !void {
++    if (o.prompt or rows > 16) return tfqRows(o, l, b.normed, b.pick, b.ey, rows, slots, top, lim);
++    const D: usize = l.dims;
++    for (0..rows) |r| try tfqRows(o, l, b.normed + r * D * 2, b.pick + r * slots * 4, b.ey + r * slots * D * 2, 1, slots, top, lim);
++}
++
++fn tfqRows(o: Ops, l: cuda.tfq6.MoeLayer, x: u64, pick: u64, ey: u64, rows: usize, slots: usize, top: usize, lim: f32) !void {
++    const mode: cuda.tfq6_format.MoeActMode = if (lim > 0) .swiglu_clamp else .swiglu_plain;
++    const s: u32 = @intCast(slots);
++    return cuda.tfq6.moe_rt.launchMoe(o.m.tq, o.s, l, x, l.dims, pick, s, ey, s, rows, @intCast(top), mode, lim, 0, false, false, null);
++}
++
+ /// Grouped experts on every row's top-k slots (the shared slot skipped): gate-up SwiGLU, then down to bf16 slot rows.
+ fn grouped(o: Ops, b: *const state.Buffers, l: cuda.experts.Layer, rows: usize, slots: usize, count: usize) !void {
+     const pairs = rows * slots;
+diff --git a/zig/src/families/ling/block_mla_prompt.zig b/zig/src/families/ling/block_mla_prompt.zig
+index edd5f08bef..783d3926cf 100644
+--- a/zig/src/families/ling/block_mla_prompt.zig
++++ b/zig/src/families/ling/block_mla_prompt.zig
+@@ -55,7 +55,9 @@ pub fn attend(o: Ops, b: *const state.Buffers, a: weights.Mla, g: *const graph.G
+         const rows_at = cache + k0 * kw * 2;
+         // b.qa holds this block's n keys and values; the kernel zero-fills keys past n and masks rows past sg.rows
+         var j: usize = 0; // kv_b on the decode lane, as the absorbed copies were made
+-        while (j < n) : (j += b.rows) try o.m.linear().decode(o.s, a.kv_b, .{ .x = rows_at + j * kw * 2, .ldx = kw, .part = o.part }, b.qa + j * H * 256 * 2, @min(b.rows, n - j));
++        while (j < n) : (j += b.rows) {
++            try o.lane(a.kv_b, rows_at + j * kw * 2, kw, @min(b.rows, n - j), b.qa + j * H * 256 * 2);
++        }
+         var x: cuda.Args = .{};
+         inline for (.{ b.q + sg.row0 * H * 192 * 2, b.qa, rows_at, co, cm, cl, b.vn + sg.row0 * H * 128 * 2 }) |v| x.add(v);
+         inline for (.{ sg.rows, H, n, k0, st.pos }) |v| x.add(@as(c_int, @intCast(v)));
+diff --git a/zig/src/families/ling/config.zig b/zig/src/families/ling/config.zig
+index 73f433c305..d8b82bd507 100644
+--- a/zig/src/families/ling/config.zig
++++ b/zig/src/families/ling/config.zig
+@@ -76,6 +76,7 @@ pub const Config = struct {
+     eos_n: u32,
+     bos: ?u32,
+     quant: Quant,
++    tfq6: bool = false, // TFP6 shards beside the safetensors (weights.open): the config still names the source's format
+     codebook: ?Codebook = null, // an EXL3 pack's declared codebook, which each marker must match; null: markers decide
+     plain_text: [8192]u8, // modules_to_not_convert (FP8) or ignore / exclude_modules (ModelOpt), packed
+     plain_ends: [512]u16, // plain_ends[i] ends entry i
+diff --git a/zig/src/families/ling/cuda.zig b/zig/src/families/ling/cuda.zig
+index 6e82f004ce..0b661288a0 100644
+--- a/zig/src/families/ling/cuda.zig
++++ b/zig/src/families/ling/cuda.zig
+@@ -34,6 +34,7 @@ test {
+     _ = @import("weights_size.zig");
+     _ = @import("weights_bias_test.zig");
+     _ = @import("weights_marker_test.zig");
++    _ = @import("weights_tfq_test.zig");
+     _ = @import("names_test.zig");
+     _ = @import("synth.zig");
+     _ = ops;
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index 1a8b8db7e7..e4750f9b9f 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -103,7 +103,9 @@ pub const Engine = struct {
+             var pack = try cuda.modelopt.Packer.load(d);
+             defer pack.unload();
+             const g = o.group;
+-            e.w = try weights.load(gpa, d, e.stream, &pack, &opened.ck, c, layers, .{ .rank = if (g) |x| @intCast(x.rank) else 0, .world = if (g) |x| @intCast(x.world) else 1 });
++            var at: weights.Options = .{ .rank = if (g) |x| @intCast(x.rank) else 0, .world = if (g) |x| @intCast(x.world) else 1 };
++            at.pack = .{ .io = io, .dir = dir };
++            e.w = try weights.load(gpa, d, e.stream, &pack, &opened.ck, c, layers, at);
+         }
+         errdefer e.w.drop(weights.drains(e.stream)); // leaked on a failed drain: a queued launch may read them
+         e.main = e.w;
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index e5d69057b8..afab5e55e0 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -26,6 +26,7 @@ pub const Modules = struct {
+     combine: cuda.Function,
+     pattn: cuda.Function, // tf_ling_pattn: MLA prompt rows in the expanded form
+     x3: *Exl3,
++    tq: *cuda.tfq6.Kernels, // TFQ6 projections and experts, heap-held like x3
+ 
+     /// main's shared EXL3 kernels, heap-held (the grouped view points at its kernels): dense rows, grouped experts.
+     pub const Exl3 = struct {
+@@ -68,6 +69,9 @@ pub const Modules = struct {
+         x3.grouped = .{ .d = d, .kernels = &x3.experts };
+         x3.tiles = try cuda.exl3.Dense.load(d);
+         x3.tiles.?.implementation = .tiles;
++        m.tq = try std.heap.page_allocator.create(cuda.tfq6.Kernels);
++        errdefer std.heap.page_allocator.destroy(m.tq);
++        m.tq.* = try cuda.tfq6.Kernels.load(d);
+         m.x3 = x3;
+         return m;
+     }
+@@ -82,6 +86,8 @@ pub const Modules = struct {
+         if (m.x3.tiles) |*t| t.unload();
+         m.x3.dense.unload();
+         std.heap.page_allocator.destroy(m.x3);
++        m.tq.unload();
++        std.heap.page_allocator.destroy(m.tq);
+         m.* = undefined;
+     }
+ 
+@@ -104,6 +110,9 @@ pub const Modules = struct {
+     }
+ };
+ 
++/// Decode rows up to this many take TFQ6's split-K partials (engine.shared_rows); more run unsplit.
++const tfq_rows = 64;
++
+ fn cdiv(a: usize, b: usize) u32 {
+     return @intCast((a + b - 1) / b);
+ }
+@@ -123,7 +132,11 @@ pub const Ops = struct {
+     }
+ 
+     /// out [rows][n] bf16 = x rows (`ldx` apart) through `w` in whatever format it loaded.
+-    pub fn mm(o: Ops, w: Proj, x: u64, ldx: usize, rows: usize, out: u64) !void {
++    pub fn mm(o: Ops, p: Proj, x: u64, ldx: usize, rows: usize, out: u64) !void {
++        const w = switch (p) {
++            .ql => |q| q,
++            .tfq => |t| return o.tfq(t, x, ldx, rows, out),
++        };
+         const in: cuda.qlinear.Rows = .{ .x = x, .ldx = ldx, .part = o.part };
+         if (o.prompt) return o.m.promptLinear().prompt(o.s, w, in, out, rows) catch |err| switch (err) {
+             // a matrix the tiles refuse: 128-row blocks
+@@ -133,6 +146,20 @@ pub const Ops = struct {
+         return o.m.linear().decode(o.s, w, in, out, rows);
+     }
+ 
++    /// A TFQ6 matrix: decode rows split K as one row does, so a verify window's rows equal plain decode's.
++    fn tfq(o: Ops, t: cuda.tfq6.DenseWeight, x: u64, ldx: usize, rows: usize, out: u64) !void {
++        const split = if (o.prompt or rows > tfq_rows) 1 else cuda.tfq6.pickSplitK(t.n, t.k, 1);
++        return o.m.tq.matvecDecodeA16(o.s, t, x, ldx, out, t.effN(), rows, split, false, false);
++    }
++
++    /// `w` on the decode lane whatever the pass, as absorbOf made kv_b's copies: TFQ6 unsplit.
++    pub fn lane(o: Ops, w: Proj, x: u64, ldx: usize, rows: usize, out: u64) !void {
++        switch (w) {
++            .ql => |q| try o.m.linear().decode(o.s, q, .{ .x = x, .ldx = ldx, .part = o.part }, out, rows),
++            .tfq => |t| try o.m.tq.matvecDecodeA16(o.s, t, x, ldx, out, t.effN(), rows, 1, false, false),
++        }
++    }
++
+     /// Bytes [rows][row_bytes] from rows `src_pitch` apart into rows `dst_pitch` apart, as they are.
+     pub fn copy(o: Ops, src: u64, src_pitch: usize, dst: u64, dst_pitch: usize, rows: usize, row_bytes: usize) !void {
+         var a: cuda.Args = .{};
+@@ -203,6 +230,9 @@ pub const Graph = struct {
+         defer gpa.free(zero);
+         @memset(zero, 0);
+         g.zero_bias = try g.store.keep(zero, "ling.zero_bias");
++        // n x split-K stays under 32,768 floats a row (tfq6.pickSplitK); experts' room for 512 rows, more chunked
++        if (w.tfq) try m.tq.reserve(0, tfq_rows * 32768);
++        if (w.tfq) try m.tq.reserveMoe(512 * @as(usize, c.topk) * c.moe_inter);
+         g.absorb = try gpa.alloc(Absorb, g.mla_layers);
+         for (w.layers, g.slot) |l, x| if (l.mixer == .mla) {
+             g.absorb[x] = try absorbOf(gpa, &g.store, m, s, c, l.mixer.mla.kv_b, l.index);
+@@ -247,13 +277,20 @@ fn absorbOf(gpa: std.mem.Allocator, store: *weights.Store, m: *const Modules, s:
+     defer freeDrained(s, &x, pending);
+     var y = try cuda.DeviceBuffer.alloc(store.d, lw * n * 2);
+     defer freeDrained(s, &y, pending);
+-    var part = try cuda.DeviceBuffer.alloc(store.d, @max(16, m.lane.partBytes(lw, switch (kv_b) {
+-        .fp8g, .nvfp4, .fp8, .bf16 => |q| q,
+-        else => return error.FormatNotBuilt,
+-    })));
++    const lane = switch (kv_b) {
++        .ql => |w| switch (w) {
++            .fp8g, .nvfp4, .fp8, .bf16 => |q| q,
++            else => return error.FormatNotBuilt,
++        },
++        .tfq => null,
++    };
++    var part = try cuda.DeviceBuffer.alloc(store.d, if (lane) |q| @max(16, m.lane.partBytes(lw, q)) else 16);
+     defer freeDrained(s, &part, pending);
+     pending = true;
+-    try m.linear().decode(s, kv_b, .{ .x = x.ptr, .ldx = lw, .part = part.ptr }, y.ptr, lw);
++    switch (kv_b) {
++        .ql => |w| try m.linear().decode(s, w, .{ .x = x.ptr, .ldx = lw, .part = part.ptr }, y.ptr, lw),
++        .tfq => |t| try m.tq.matvecDecodeA16(s, t, x.ptr, lw, y.ptr, n, lw, 1, false, false),
++    }
+     try s.synchronize();
+     pending = false;
+     const t = try gpa.alloc(u16, lw * n);
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index eab227b3c9..42067f4955 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -57,6 +57,7 @@ pub fn weightShare(a: std.mem.Allocator, io: std.Io, dir: []const u8, total: u64
+     _ = world;
+     const p = tp.place(tp.env) catch return total;
+     if (p.world == 1) return total;
++    if (weights.tfq.detect(io, dir)) return total / p.world; // every TFQ6 tensor but the embedding is cut in half
+     return weights.size.rankBytesAt(a, io, dir, p.rank, p.world) catch total; // each buffer the loader keeps
+ }
+ 
+diff --git a/zig/src/families/ling/state.zig b/zig/src/families/ling/state.zig
+index 7de4cd5ad4..231ea3d19a 100644
+--- a/zig/src/families/ling/state.zig
++++ b/zig/src/families/ling/state.zig
+@@ -89,8 +89,11 @@ fn partBytes(m: *const graph.Modules, w: *const weights.Weights, rows: usize) us
+     const one = struct {
+         fn of(mo: *const graph.Modules, p: weights.Proj, r: usize, best: *usize) void {
+             const q = switch (p) {
+-                .fp8g, .nvfp4, .fp8, .bf16 => |x| x,
+-                else => return,
++                .ql => |ql| switch (ql) {
++                    .fp8g, .nvfp4, .fp8, .bf16 => |x| x,
++                    else => return,
++                },
++                .tfq => return, // the graph reserves TFQ6's own partials
+             };
+             for (1..r + 1) |k| best.* = @max(best.*, mo.lane.partBytes(k, q));
+         }
+diff --git a/zig/src/families/ling/weights.zig b/zig/src/families/ling/weights.zig
+index 73b7b8d07d..2009b09d2c 100644
+--- a/zig/src/families/ling/weights.zig
++++ b/zig/src/families/ling/weights.zig
+@@ -8,6 +8,7 @@ const routing = @import("route.zig");
+ pub const proj = @import("weights_proj.zig");
+ pub const cuts = @import("weights_cut.zig");
+ pub const size = @import("weights_size.zig");
++pub const tfq = @import("weights_tfq.zig");
+ 
+ const Config = config.Config;
+ const Role = names.Role;
+@@ -67,12 +68,14 @@ pub const Options = struct {
+     experts: ?usize = null, // the first n routed experts of each MoE layer only (tests on a partial checkpoint)
+     rank: u32 = 0, // a TP rank of `world`: heads, widths and the head's vocabulary cut (weights_cut)
+     world: u32 = 1,
++    pack: ?struct { io: std.Io, dir: []const u8 } = null, // where a TFQ6 config's shards are
+ };
+ 
+ pub const Weights = struct {
+     config: Config, // this rank's share (weights_cut.rankConfig): every width the forward runs at
+     rank: u32 = 0,
+     world: u32 = 1,
++    tfq: bool = false, // TFQ6 projections or experts: graph reserves the kernels' room
+     store: Store,
+     embed: u64 = 0, // bf16 [vocab][hidden]
+     norm: u64 = 0,
+@@ -133,6 +136,12 @@ const Loader = struct {
+         return L.r.small(if (bare) m else try std.fmt.bufPrint(&b, "{s}.weight", .{m}), names.numel(L.c, role), to);
+     }
+ 
++    /// A bare fp32 vector of layer i (A_log, dt_bias), cut to `s` at TP=2.
++    fn vec(L: *Loader, i: u32, role: Role, s: ?cuts.Span) !u64 {
++        const sp = s orelse return L.small(i, role, .f32);
++        return cuts.small(&L.r, try L.module(i, role), names.numel(L.c, role), .f32, sp);
++    }
++
+     /// The MLP of gate, up and down `role`s under `prefix`, at names.dims' widths.
+     fn mlp(L: *Loader, prefix: []const u8, gate: Role) !Mlp {
+         const nk = names.dims(L.c, gate).linear;
+@@ -151,17 +160,19 @@ const Loader = struct {
+         var b: [64]u8 = undefined;
+         var cb: [96]u8 = undefined;
+         if (L.c.quant == .exl3) return L.kdaFused(i, n);
++        const heads = L.share(L.c.kda_heads);
++        const conv = try std.fmt.bufPrint(&cb, "model.layers.{d}.attention.conv", .{i});
+         return .{
+-            .q = try L.lin(i, .kda_q),
+-            .k = try L.lin(i, .kda_k),
+-            .v = try L.lin(i, .kda_v),
+-            .b = try L.lin(i, .kda_b),
+-            .f = try L.lin(i, .kda_f),
+-            .g = try L.lin(i, .kda_g),
+-            .o = try L.lin(i, .kda_o),
+-            .conv = try L.r.convs(try std.fmt.bufPrint(&b, "model.layers.{d}.attention.", .{i}), n, try std.fmt.bufPrint(&cb, "model.layers.{d}.attention.conv", .{i})),
+-            .a_log = try L.small(i, .kda_a_log, .f32),
+-            .dt_bias = try L.small(i, .kda_dt_bias, .f32),
++            .q = try L.cutLin(i, .kda_q, true),
++            .k = try L.cutLin(i, .kda_k, true),
++            .v = try L.cutLin(i, .kda_v, true),
++            .b = try L.cutLin(i, .kda_b, true),
++            .f = try L.cutLin(i, .kda_f, true),
++            .g = try L.cutLin(i, .kda_g, true),
++            .o = try L.cutLin(i, .kda_o, false),
++            .conv = try L.r.convs(try std.fmt.bufPrint(&b, "model.layers.{d}.attention.", .{i}), n, conv, L.share(n)),
++            .a_log = try L.vec(i, .kda_a_log, heads),
++            .dt_bias = try L.vec(i, .kda_dt_bias, L.share(n)),
+             .o_norm = try L.small(i, .kda_o_norm, .bf16),
+         };
+     }
+@@ -176,8 +187,11 @@ const Loader = struct {
+         const qkv_name = try std.fmt.bufPrint(&b, "model.layers.{d}.attention.qkv_proj", .{i});
+         const qkv = if (L.opts.world == 1) try L.r.linear(qkv_name, 3 * n, d) else try cuts.linear(&L.r, qkv_name, 3 * n, d, .{ .out = &sp });
+         const w = switch (qkv) {
+-            .exl3 => |x| x,
+-            else => return error.UnexpectedTensor, // a bf16 pack keeps q, k and v apart (the other path)
++            .ql => |q| switch (q) {
++                .exl3 => |x| x,
++                else => return error.UnexpectedTensor, // a bf16 pack keeps q, k and v apart (the other path)
++            },
++            .tfq => return error.UnexpectedTensor,
+         };
+         const conv = try std.fmt.bufPrint(&b, "model.layers.{d}.attention.conv1d.weight", .{i});
+         const t = try L.r.ck.get(conv);
+@@ -186,9 +200,9 @@ const Loader = struct {
+             return error.UnexpectedTensor;
+         }
+         if (L.opts.world > 1) return .{
+-            .q = .{ .exl3 = try w.columns(0, @intCast(h)) },
+-            .k = .{ .exl3 = try w.columns(@intCast(h), @intCast(h)) },
+-            .v = .{ .exl3 = try w.columns(@intCast(2 * h), @intCast(h)) },
++            .q = .{ .ql = .{ .exl3 = try w.columns(0, @intCast(h)) } },
++            .k = .{ .ql = .{ .exl3 = try w.columns(@intCast(h), @intCast(h)) } },
++            .v = .{ .ql = .{ .exl3 = try w.columns(@intCast(2 * h), @intCast(h)) } },
+             .b = try L.cutLin(i, .kda_b, true),
+             .f = try L.cutLin(i, .kda_f, true),
+             .g = try L.cutLin(i, .kda_g, true),
+@@ -202,9 +216,9 @@ const Loader = struct {
+         defer host.deinit(L.r.gpa);
+         try proj.append(L.r.gpa, &host, t, .f32);
+         return .{
+-            .q = .{ .exl3 = try w.columns(0, @intCast(n)) },
+-            .k = .{ .exl3 = try w.columns(@intCast(n), @intCast(n)) },
+-            .v = .{ .exl3 = try w.columns(@intCast(2 * n), @intCast(n)) },
++            .q = .{ .ql = .{ .exl3 = try w.columns(0, @intCast(n)) } },
++            .k = .{ .ql = .{ .exl3 = try w.columns(@intCast(n), @intCast(n)) } },
++            .v = .{ .ql = .{ .exl3 = try w.columns(@intCast(2 * n), @intCast(n)) } },
+             .b = try L.lin(i, .kda_b),
+             .f = try L.lin(i, .kda_f),
+             .g = try L.lin(i, .kda_g),
+@@ -237,7 +251,9 @@ const Loader = struct {
+         const c = L.c;
+         const route = try L.module(i, .router);
+         var rb: [128]u8 = undefined;
+-        const plain_router = if (c.quant == .exl3) !L.r.ck.has(try std.fmt.bufPrint(&rb, "{s}.trellis", .{route})) else c.format(route) == .bf16;
++        const trellis = try std.fmt.bufPrint(&rb, "{s}.trellis", .{route});
++        // a TFQ6 pack keeps every router as a residual; small() refuses one that is not bf16 or fp32
++        const plain_router = if (c.tfq6) true else if (c.quant == .exl3) !L.r.ck.has(trellis) else c.format(route) == .bf16;
+         if (!plain_router) {
+             std.log.err("{s} is {t}: the routing kernels read a bf16 router", .{ route, c.format(route) });
+             return error.QuantizedRouter;
+@@ -290,7 +306,7 @@ pub fn routerBias(r: *proj.Reader, i: u32) !u64 {
+ 
+ /// Backbone layers `layers` from `ck`, each tensor in its stored format; `stream` blocking. FP8 and NVFP4 are refused.
+ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, stream: cuda.Stream, pack: *const cuda.modelopt.Packer, ck: *core.Checkpoint, c: Config, layers: []const u32, opts: Options) !Weights {
+-    if (c.quant == .fp8_block128 or c.quant == .nvfp4) {
++    if (!c.tfq6 and (c.quant == .fp8_block128 or c.quant == .nvfp4)) {
+         std.log.err("a {t} checkpoint: Ling on CUDA loads EXL3 packs (and bf16 for checks); FP8 and NVFP4 are not loaded yet", .{c.quant});
+         return error.LingFormat;
+     }
+@@ -301,8 +317,13 @@ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, stream: cuda.Stream,
+     };
+     if (opts.world == 0 or opts.rank >= opts.world) return error.BadRank;
+     var w: Weights = .{ .config = rc, .rank = opts.rank, .world = opts.world, .store = .{ .gpa = gpa, .d = d } };
++    w.tfq = c.tfq6;
+     const full = c; // the loader reads the file's shapes; the forward runs the rank's
+     var L: Loader = .{ .r = .{ .gpa = gpa, .stream = stream, .pack = pack, .ck = ck, .c = &full, .store = &w.store }, .c = &full, .opts = opts };
++    const where = if (c.tfq6) opts.pack orelse return error.NoTfq6Pack else null;
++    var pk: ?tfq.Pack = if (where) |p| try tfq.Pack.open(gpa, p.io, p.dir) else null;
++    defer if (pk) |*p| p.deinit();
++    if (pk) |*p| L.r.tfq = p;
+     errdefer w.store.drop(L.r.settled()); // the packers' outputs freed only once nothing queued writes them
+     const out = try gpa.alloc(Layer, layers.len);
+     errdefer gpa.free(out);
+@@ -310,6 +331,7 @@ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, stream: cuda.Stream,
+         if (i >= c.layers) return error.BadLayer;
+         l.* = try L.layer(i);
+         ck.release(); // a layer's pages out of the cache before the next: the GPU shares this memory
++        if (pk) |*p| p.release();
+     }
+     w.layers = out;
+     if (!opts.globals) return w;
+@@ -342,7 +364,8 @@ pub fn open(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, why: *config.Wh
+     const cwd = std.Io.Dir.cwd();
+     const json = try cwd.readFileAlloc(io, try std.fs.path.join(a, &.{ dir, "config.json" }), a, .limited(1 << 22));
+     const hf = cwd.readFileAlloc(io, try std.fs.path.join(a, &.{ dir, "hf_quant_config.json" }), a, .limited(1 << 22)) catch null;
+-    const c = try config.parseWith(gpa, json, hf, why);
++    var c = try config.parseWith(gpa, json, hf, why);
++    c.tfq6 = tfq.detect(io, dir);
+     try kdaGeometry(&c, why);
+     return .{ .ck = try core.Checkpoint.openModel(gpa, io, dir), .c = c };
+ }
+diff --git a/zig/src/families/ling/weights_cut.zig b/zig/src/families/ling/weights_cut.zig
+index b227ee825c..eb8d1fc09e 100644
+--- a/zig/src/families/ling/weights_cut.zig
++++ b/zig/src/families/ling/weights_cut.zig
+@@ -31,8 +31,8 @@ pub fn even(total: usize, rank: usize, world: usize) Span {
+ /// A rank's config: heads and widths divided by the world, each share whole 128-wide blocks (EXL3's tiles).
+ pub fn rankConfig(c: config.Config, world: u32, why: *config.Why) !config.Config {
+     if (world == 1) return c;
+-    if (c.quant != .exl3) {
+-        why.set("TP over {d} ranks reads EXL3 packs only (their 128-wide blocks are the cuts)", .{world});
++    if (c.quant != .exl3 and !c.tfq6) {
++        why.set("TP over {d} ranks reads EXL3 and TFQ6 packs only (their 128-wide blocks are the cuts)", .{world});
+         return error.TpFormat;
+     }
+     var r = c;
+@@ -76,9 +76,10 @@ fn rowsOf(t: Tensor, s: Span) Tensor {
+ /// Linear `module` [n, k], cut; whole when the cut is empty (the TP=1 path, as Reader.linear reads it).
+ pub fn linear(r: *Reader, module: []const u8, n: usize, k: usize, cut: Cut) !Proj {
+     if (cut.out.len == 0 and cut.in == null) return r.linear(module, n, k);
++    if (r.tfq) |p| return try @import("weights_tfq.zig").linear(r, p, module, n, k, cut) orelse plain(r, module, n, k, cut);
+     var b: [256]u8 = undefined;
+     const trellis = try std.fmt.bufPrint(&b, "{s}.trellis", .{module});
+-    if (r.c.quant == .exl3 and r.ck.has(trellis)) return .{ .exl3 = try exl3(r, module, n, k, cut) };
++    if (r.c.quant == .exl3 and r.ck.has(trellis)) return .{ .ql = .{ .exl3 = try exl3(r, module, n, k, cut) } };
+     if (r.c.format(module) != .bf16 and r.c.quant != .exl3) return error.TpFormat;
+     return plain(r, module, n, k, cut);
+ }
+diff --git a/zig/src/families/ling/weights_proj.zig b/zig/src/families/ling/weights_proj.zig
+index e87cc8cbd8..89d5d42f28 100644
+--- a/zig/src/families/ling/weights_proj.zig
++++ b/zig/src/families/ling/weights_proj.zig
+@@ -9,14 +9,31 @@ const cuts = @import("weights_cut.zig");
+ const Span = cuts.Span;
+ const Tensor = core.checkpoint.Tensor;
+ 
+-/// One projection in the format its checkpoint stores: a lane matmul view (bf16) or main's EXL3 arm.
+-pub const Proj = cuda.qlinear.Weight;
++/// One projection in the format its checkpoint stores: main's qlinear (bf16 lanes, EXL3), or a TFQ6 matrix.
++pub const Proj = union(enum) {
++    ql: cuda.qlinear.Weight,
++    tfq: cuda.tfq6.DenseWeight,
++
++    pub fn outputs(p: Proj) usize {
++        return switch (p) {
++            .ql => |w| w.outputs(),
++            .tfq => |w| w.effN(),
++        };
++    }
++
++    pub fn inputs(p: Proj) usize {
++        return switch (p) {
++            .ql => |w| w.inputs(),
++            .tfq => |w| w.effK(),
++        };
++    }
++};
+ 
+ /// Gate, up and down: the dense MLP, the shared expert, and one bf16 routed expert.
+ pub const Mlp = struct { gate: Proj, up: Proj, down: Proj };
+ 
+-/// Routed experts: the grouped kernels' layout (exl3), or bf16 lane weights (no grouped bf16 kernel).
+-pub const Routed = union(enum) { grouped: cuda.experts.Layer, lanes: []Mlp };
++/// Routed experts: the grouped kernels' layout (exl3), bf16 lane weights (no grouped bf16 kernel), or TFQ6's.
++pub const Routed = union(enum) { grouped: cuda.experts.Layer, lanes: []Mlp, tfq6: cuda.tfq6.MoeLayer };
+ 
+ /// One upload, by the checkpoint name it came from (tests find small tensors by it).
+ pub const Named = struct { name: []u8, ptr: u64, len: usize };
+@@ -125,6 +142,7 @@ pub const Reader = struct {
+     ck: *core.Checkpoint,
+     c: *const config.Config,
+     store: *Store,
++    tfq: ?*@import("weights_tfq.zig").Pack = null, // a TFQ6 pack's shards: linears found there load from them
+     queued: bool = false, // an upload or packer launch not yet drained
+     buf: [256]u8 = undefined,
+ 
+@@ -141,11 +159,12 @@ pub const Reader = struct {
+     /// Linear `module` [n, k] in the format its config gives it; a file tensor of another format or shape is refused.
+     pub fn linear(r: *Reader, module: []const u8, n: usize, k: usize) !Proj {
+         if (k % cuda.qmmf.group != 0) return error.UnexpectedTensor;
++        if (r.tfq) |p| return try @import("weights_tfq.zig").linear(r, p, module, n, k, .{}) orelse r.bf16(module, n, k);
+         return switch (r.c.format(module)) {
+             .bf16 => r.bf16(module, n, k),
+             .fp8_block128, .nvfp4 => error.LingFormat, // weights.load refuses these checkpoints first
+             // an EXL3 pack keeps what exllamav3 left unquantized (b_proj, kv_b_proj, the head gate) as bf16 weights
+-            .exl3 => if (r.ck.has(try r.name(module, "trellis"))) .{ .exl3 = try r.exl3Linear(module, n, k) } else r.bf16(module, n, k),
++            .exl3 => if (r.ck.has(try r.name(module, "trellis"))) .{ .ql = .{ .exl3 = try r.exl3Linear(module, n, k) } } else r.bf16(module, n, k),
+         };
+     }
+ 
+@@ -244,7 +263,7 @@ pub const Reader = struct {
+         r.queued = true;
+         try r.pack.bf16Lane(r.stream, src.ptr, out, n, k);
+         try r.drain();
+-        return .{ .bf16 = cuda.modelopt.bf16Weight(out, n, k) };
++        return .{ .ql = .{ .bf16 = cuda.modelopt.bf16Weight(out, n, k) } };
+     }
+ 
+     /// Gate, up [width, dims] and down [dims, width] under `prefix` (`prefix`gate_proj and so on).
+@@ -271,8 +290,8 @@ pub const Reader = struct {
+         return r.store.keep(host.items, tensor);
+     }
+ 
+-    /// The three short-conv weights [n, 1, taps] as one fp32 [3n][taps]: #804 KDA's q|k|v channels.
+-    pub fn convs(r: *Reader, prefix: []const u8, n: usize, out_name: []const u8) !u64 {
++    /// The three short-conv weights [n, 1, taps] as one fp32 [3n][taps]: #804 KDA's q|k|v channels (`s` of each).
++    pub fn convs(r: *Reader, prefix: []const u8, n: usize, out_name: []const u8, s: ?cuts.Span) !u64 {
+         var host: std.ArrayList(u8) = .empty;
+         defer host.deinit(r.gpa);
+         inline for (.{ "q", "k", "v" }) |x| {
+@@ -282,7 +301,13 @@ pub const Reader = struct {
+                 std.log.err("{s}" ++ x ++ "_conv1d: {t} {any}, expected [{d}, 1, {d}]", .{ prefix, t.dtype, t.shape[0..t.rank], n, r.c.conv });
+                 return error.UnexpectedTensor;
+             }
+-            try append(r.gpa, &host, t, .f32);
++            var u = t;
++            if (s) |sp| {
++                const row = t.bytes.len / n;
++                u.bytes = t.bytes[sp.lo * row .. sp.hi * row];
++                u.shape[0] = sp.len();
++            }
++            try append(r.gpa, &host, u, .f32);
+         }
+         return r.store.keep(host.items, out_name);
+     }
+@@ -290,6 +315,7 @@ pub const Reader = struct {
+     /// Layer i's routed experts 0..count [width, dims], one format; `cut`: a TP rank's span of the width (EXL3 only).
+     pub fn experts(r: *Reader, i: u32, count: usize, width: usize, dims: usize, limit: f32, cut: ?Span) !Routed {
+         const names = @import("names.zig");
++        if (r.tfq) |p| return .{ .tfq6 = try @import("weights_tfq.zig").experts(r, p, i, count, width, dims, cut) };
+         var b: [192]u8 = undefined;
+         const f = r.c.format(try names.moduleName(&b, i, .expert_gate, 0));
+         for (0..count) |e| for ([_]names.Role{ .expert_gate, .expert_up, .expert_down }) |role| {
+diff --git a/zig/src/families/ling/weights_tfq.zig b/zig/src/families/ling/weights_tfq.zig
+new file mode 100644
+index 0000000000..30aad8b5c5
+--- /dev/null
++++ b/zig/src/families/ling/weights_tfq.zig
+@@ -0,0 +1,323 @@
++//! TFQ6 packs: TFP6 shards beside the safetensors, read as whole tensors or as a TP rank's 128-wide blocks.
++const std = @import("std");
++const cuda = @import("cuda");
++const cuts = @import("weights_cut.zig");
++const proj = @import("weights_proj.zig");
++
++const tfq6 = cuda.tfq6_format;
++const Span = cuts.Span;
++const Cut = cuts.Cut;
++const Meta = *align(1) const tfq6.Tfp6TensorMeta;
++const Shard = tfq6.Tfp6Shard;
++const MoeLayer = cuda.tfq6.MoeLayer;
++
++/// Whether `dir` holds a TFQ6 pack. Its config.json is the source's, so the shards decide, not the config.
++pub fn detect(io: std.Io, dir: []const u8) bool {
++    var d = std.Io.Dir.cwd().openDir(io, dir, .{ .iterate = true }) catch return false;
++    defer d.close(io);
++    var it = d.iterate();
++    while (it.next(io) catch null) |e| if (e.kind == .file and std.mem.endsWith(u8, e.name, ".tffp6")) return true;
++    return false;
++}
++
++/// Host lists a cut lands in: weight words, block scales, and S_u and S_v back to back.
++pub const Lists = struct {
++    words: std.ArrayList(u32) = .empty,
++    scales: std.ArrayList(u16) = .empty,
++    susv: std.ArrayList(u16) = .empty,
++
++    pub fn deinit(l: *Lists, gpa: std.mem.Allocator) void {
++        l.words.deinit(gpa);
++        l.scales.deinit(gpa);
++        l.susv.deinit(gpa);
++    }
++};
++
++/// Where a cut landed in its Lists (words in u32s, the rest in halves) and the matrix it makes.
++pub const Placed = struct {
++    words: u64,
++    scales: u32,
++    su: ?u32 = null,
++    sv: ?u32 = null,
++    n: u32,
++    k: u32,
++    orig_n: u32,
++    orig_k: u32,
++    rate: u8,
++};
++
++fn whole(s: Span, limit: u32) !void {
++    if (s.lo % 128 != 0 or s.hi % 128 != 0 or s.hi <= s.lo or s.hi > limit) return error.TpCut;
++}
++
++/// `v` (a shard's unaligned words or halves) appended to `l`.
++fn put(comptime T: type, gpa: std.mem.Allocator, l: *std.ArrayList(T), v: []align(1) const T) !void {
++    @memcpy(std.mem.sliceAsBytes(try l.addManyAsSlice(gpa, v.len)), std.mem.sliceAsBytes(v));
++}
++
++fn halves(gpa: std.mem.Allocator, l: *std.ArrayList(u16), v: []align(1) const u16) !u32 {
++    const at: u32 = @intCast(l.items.len);
++    try put(u16, gpa, l, v);
++    return at;
++}
++
++/// Tensor `m` of `sh` into `l`: whole, its output rows `c.out` or its input columns `c.in`, each whole 128-blocks.
++/// A super-block is its own words and scale, so a cut copies blocks as stored; S_u follows columns, S_v rows.
++pub fn place(gpa: std.mem.Allocator, l: *Lists, sh: Shard, m: Meta, c: Cut, su_at: ?u32) !Placed {
++    if (m.isMixed() or m.hasA8()) {
++        std.log.warn("{s}: mixed row-block rates and A8 tensors are not read yet", .{m.nameSlice()});
++        return error.Tfq6Format;
++    }
++    const cut = c.out.len > 0 or c.in != null;
++    if (cut and (m.origR() != m.r or m.origC() != m.c)) return error.TpCut; // a padded matrix is not split
++    const bw: usize = (try tfq6.rateSpec(m.rate_x2)).block128Words();
++    const nbc: usize = m.c / 128;
++    const w = sh.tensorWords(m);
++    const sc = sh.tensorScales(m);
++    var p: Placed = .{
++        .words = l.words.items.len,
++        .scales = @intCast(l.scales.items.len),
++        .n = m.r,
++        .k = m.c,
++        .orig_n = m.origR(),
++        .orig_k = m.origC(),
++        .rate = @intCast(m.rate_x2),
++    };
++    if (c.in) |s| {
++        if (c.out.len > 0) return error.TpCut;
++        try whole(s, m.c);
++        const c0 = s.lo / 128;
++        const c1 = s.hi / 128;
++        for (0..m.r / 128) |br| {
++            try put(u32, gpa, &l.words, w[(br * nbc + c0) * bw .. (br * nbc + c1) * bw]);
++            try put(u16, gpa, &l.scales, sc[br * nbc + c0 .. br * nbc + c1]);
++        }
++        p.k = @intCast(s.len());
++        p.orig_k = p.k;
++        if (sh.tensorSu(m)) |v| p.su = try halves(gpa, &l.susv, v[s.lo..s.hi]);
++        if (sh.tensorSv(m)) |v| p.sv = try halves(gpa, &l.susv, v);
++        return p;
++    }
++    if (c.out.len == 0) {
++        try put(u32, gpa, &l.words, w);
++        try put(u16, gpa, &l.scales, sc);
++    } else {
++        p.n = 0;
++        for (c.out) |s| {
++            try whole(s, m.r);
++            try put(u32, gpa, &l.words, w[(s.lo / 128) * nbc * bw .. (s.hi / 128) * nbc * bw]);
++            try put(u16, gpa, &l.scales, sc[(s.lo / 128) * nbc .. (s.hi / 128) * nbc]);
++            p.n += @intCast(s.len());
++        }
++        p.orig_n = p.n;
++    }
++    // gate and up share one S_u in a pack written with shared groups; a row cut keeps it whole
++    if (sh.tensorSu(m)) |v| p.su = su_at orelse try halves(gpa, &l.susv, v);
++    if (sh.tensorSv(m)) |v| {
++        if (c.out.len == 0) p.sv = try halves(gpa, &l.susv, v) else {
++            p.sv = @intCast(l.susv.items.len);
++            for (c.out) |s| try put(u16, gpa, &l.susv, v[s.lo..s.hi]);
++        }
++    }
++    return p;
++}
++
++/// A mapped shard: the file stays open so its pages can be dropped once read.
++const Mapped = struct {
++    file: std.Io.File,
++    map: std.Io.File.MemoryMap,
++    sh: Shard,
++
++    fn open(io: std.Io, path: []const u8) !Mapped {
++        var f = try std.Io.Dir.cwd().openFile(io, path, .{});
++        errdefer f.close(io);
++        const len = std.math.cast(usize, (try f.stat(io)).size) orelse return error.InvalidTfq6Shard;
++        var map = try std.Io.File.MemoryMap.create(io, f, .{ .len = len, .protection = .{ .read = true, .write = false } });
++        errdefer map.destroy(io);
++        const sh = tfq6.validateTfp6Shard(map.memory) catch |err| {
++            std.log.warn("{s}: not a valid TFP6 shard ({t})", .{ path, err });
++            return err;
++        };
++        return .{ .file = f, .map = map, .sh = sh };
++    }
++
++    /// The shard's pages out of memory: the GPU shares it.
++    fn drop(m: *Mapped) void {
++        if (@import("builtin").os.tag != .linux) return;
++        _ = std.os.linux.madvise(m.map.memory.ptr, m.map.memory.len, std.os.linux.MADV.DONTNEED);
++        _ = std.os.linux.fadvise(m.file.handle, 0, 0, std.os.linux.POSIX_FADV.DONTNEED);
++    }
++
++    fn close(m: *Mapped, io: std.Io) void {
++        m.drop();
++        m.map.destroy(io);
++        m.file.close(io);
++    }
++};
++
++/// A pack open for one load: the dense shards, and the MoE shard of the layer being read.
++pub const Pack = struct {
++    gpa: std.mem.Allocator,
++    io: std.Io,
++    dir: []const u8,
++    dense: std.ArrayList(Mapped) = .empty,
++    moe: ?Mapped = null,
++    moe_layer: u32 = 0,
++
++    pub fn open(gpa: std.mem.Allocator, io: std.Io, dir: []const u8) !Pack {
++        var p: Pack = .{ .gpa = gpa, .io = io, .dir = dir };
++        errdefer p.deinit();
++        var d = try std.Io.Dir.cwd().openDir(io, dir, .{ .iterate = true });
++        defer d.close(io);
++        var it = d.iterate();
++        while (try it.next(io)) |e| {
++            const dense = std.mem.endsWith(u8, e.name, ".tffp6") and !std.mem.startsWith(u8, e.name, "moe_L");
++            if (e.kind != .file or !dense) continue;
++            const path = try std.fs.path.join(gpa, &.{ dir, e.name });
++            defer gpa.free(path);
++            try p.dense.append(gpa, try Mapped.open(io, path));
++        }
++        return p;
++    }
++
++    pub fn deinit(p: *Pack) void {
++        for (p.dense.items) |*m| m.close(p.io);
++        p.dense.deinit(p.gpa);
++        if (p.moe) |*m| m.close(p.io);
++        p.* = undefined;
++    }
++
++    /// Every page read so far dropped (each layer's tensors are read once).
++    pub fn release(p: *Pack) void {
++        for (p.dense.items) |*m| m.drop();
++    }
++
++    /// Layer i's MoE shard, mapped until the next layer's.
++    pub fn layer(p: *Pack, i: u32) !*const Shard {
++        if (p.moe) |*m| {
++            if (p.moe_layer == i) return &m.sh;
++            m.close(p.io);
++            p.moe = null;
++        }
++        const path = (try cuda.tfq6.findMoeShard(p.gpa, p.io, p.dir, i)) orelse {
++            std.log.warn("{s}: no moe_L{d:0>2}.tffp6 for layer {d}'s experts", .{ p.dir, i, i });
++            return error.MissingTfq6MoeShard;
++        };
++        defer p.gpa.free(path);
++        p.moe = try Mapped.open(p.io, path);
++        p.moe_layer = i;
++        return &p.moe.?.sh;
++    }
++
++    /// Linear `module` (an HF name without `.weight`) if the pack holds it; shared experts sit in their layer's shard.
++    pub fn find(p: *Pack, module: []const u8) !?struct { sh: *const Shard, m: Meta } {
++        const tag = ".mlp.shared_experts.";
++        if (std.mem.indexOf(u8, module, tag)) |at| {
++            const i = try std.fmt.parseInt(u32, module["model.layers.".len..at], 10);
++            const sh = try p.layer(i);
++            var b: [32]u8 = undefined;
++            const rest = module[at + tag.len ..];
++            const stem = rest[0 .. std.mem.indexOf(u8, rest, "_proj") orelse rest.len];
++            const m = sh.find(try std.fmt.bufPrint(&b, "shared.{s}", .{stem})) orelse return null;
++            return .{ .sh = sh, .m = m };
++        }
++        for (p.dense.items) |*d| if (d.sh.find(module)) |m| return .{ .sh = &d.sh, .m = m };
++        return null;
++    }
++};
++
++/// Linear `module` [n, k] cut by `c`, uploaded, if the pack holds it.
++pub fn linear(r: *proj.Reader, p: *Pack, module: []const u8, n: usize, k: usize, c: Cut) !?proj.Proj {
++    const f = (try p.find(module)) orelse return null;
++    if (f.m.origR() != n or f.m.origC() != k) {
++        const held = .{ module, n, k, f.m.origR(), f.m.origC() };
++        std.log.err("{s}: the config makes it [{d}, {d}], the pack holds [{d}, {d}]", held);
++        return error.UnexpectedTensor;
++    }
++    var l: Lists = .{};
++    defer l.deinit(r.gpa);
++    const at = try place(r.gpa, &l, f.sh.*, f.m, c, null);
++    var b: [256]u8 = undefined;
++    const w = try r.store.keep(std.mem.sliceAsBytes(l.words.items), module);
++    const sc_name = try std.fmt.bufPrint(&b, "{s}.scales", .{module});
++    const sc = try r.store.keep(std.mem.sliceAsBytes(l.scales.items), sc_name);
++    const sv = try r.store.keep(std.mem.sliceAsBytes(l.susv.items), try std.fmt.bufPrint(&b, "{s}.su_sv", .{module}));
++    var d: cuda.tfq6.DenseWeight = .{
++        .words = w,
++        .scales = sc,
++        .n = at.n,
++        .k = at.k,
++        .orig_n = at.orig_n,
++        .orig_k = at.orig_k,
++        .rate_x2 = at.rate,
++        .flags = f.m.flags,
++    };
++    if (at.su) |o| d.su = sv + @as(u64, o) * 2;
++    if (at.sv) |o| d.sv = sv + @as(u64, o) * 2;
++    @memcpy(d.name[0..f.m.name.len], &f.m.name);
++    return .{ .tfq = d };
++}
++
++/// Layer i's routed experts 0..count from its moe_L shard, each width cut to `cut`: gate and up rows, down columns.
++pub fn experts(r: *proj.Reader, p: *Pack, i: u32, count: usize, width: usize, dims: usize, cut: ?Span) !MoeLayer {
++    const sh = try p.layer(i);
++    const s = cut orelse Span{ .lo = 0, .hi = width };
++    var l: Lists = .{};
++    defer l.deinit(r.gpa);
++    const metas = try r.gpa.alloc(tfq6.ExpertMeta, count);
++    defer r.gpa.free(metas);
++    var nb: [32]u8 = undefined;
++    for (metas, 0..) |*em, e| {
++        var got: [3]Meta = undefined;
++        for (&got, [_][]const u8{ "gate", "up", "down" }, 0..) |*g, role, j| {
++            const name = try std.fmt.bufPrint(&nb, "e{d:0>3}.{s}", .{ e, role });
++            g.* = sh.find(name) orelse return error.MissingTfq6Expert;
++            const nk = if (j < 2) [2]usize{ width, dims } else [2]usize{ dims, width };
++            if (g.*.origR() != nk[0] or g.*.origC() != nk[1] or g.*.r != nk[0] or g.*.c != nk[1]) {
++                const what = .{ i, e, role, g.*.r, g.*.c, nk[0], nk[1] };
++                std.log.err("layer {d} expert {d} {s}: [{d}, {d}], expected [{d}, {d}]", what);
++                return error.UnexpectedTensor;
++            }
++        }
++        const pg = try place(r.gpa, &l, sh.*, got[0], .{ .out = &.{s} }, null);
++        const shared_su = got[0].hasSu() and got[1].hasSu() and got[0].su_off == got[1].su_off;
++        const pu = try place(r.gpa, &l, sh.*, got[1], .{ .out = &.{s} }, if (shared_su) pg.su else null);
++        const pd = try place(r.gpa, &l, sh.*, got[2], .{ .in = s }, null);
++        em.* = expertMeta(pg, pu, pd);
++    }
++    var b: [96]u8 = undefined;
++    const pre = "model.layers.{d}.mlp.experts.";
++    return .{
++        .words = try r.store.keep(std.mem.sliceAsBytes(l.words.items), try std.fmt.bufPrint(&b, pre ++ "words", .{i})),
++        .scales = try r.store.keep(std.mem.sliceAsBytes(l.scales.items), try std.fmt.bufPrint(&b, pre ++ "sc", .{i})),
++        .su_sv = try r.store.keep(std.mem.sliceAsBytes(l.susv.items), try std.fmt.bufPrint(&b, pre ++ "su_sv", .{i})),
++        .metas = try r.store.keep(std.mem.sliceAsBytes(metas), try std.fmt.bufPrint(&b, pre ++ "metas", .{i})),
++        .dims = @intCast(dims),
++        .inter = @intCast(s.len()),
++        .experts = @intCast(count),
++        .total_experts = @intCast(count),
++    };
++}
++
++/// One expert's descriptor in the MoE kernels' form, from where its three cuts landed.
++pub fn expertMeta(g: Placed, u: Placed, d: Placed) tfq6.ExpertMeta {
++    var em = std.mem.zeroes(tfq6.ExpertMeta);
++    em.gate_word_off = g.words;
++    em.up_word_off = u.words;
++    em.down_word_off = d.words;
++    em.gate_sc_off = g.scales;
++    em.up_sc_off = u.scales;
++    em.down_sc_off = d.scales;
++    em.gate_su_off = g.su orelse 0;
++    em.gate_sv_off = g.sv orelse 0;
++    em.up_su_off = u.su orelse 0;
++    em.up_sv_off = u.sv orelse 0;
++    em.down_su_off = d.su orelse 0;
++    em.down_sv_off = d.sv orelse 0;
++    em.gate_rate_x2 = g.rate;
++    em.up_rate_x2 = u.rate;
++    em.down_rate_x2 = d.rate;
++    const bits = [6]bool{ g.su != null, g.sv != null, u.su != null, u.sv != null, d.su != null, d.sv != null };
++    for (bits, 0..) |on, j| em.flags |= @as(u32, @intFromBool(on)) << @intCast(j);
++    return em;
++}
+diff --git a/zig/src/families/ling/weights_tfq_test.zig b/zig/src/families/ling/weights_tfq_test.zig
+new file mode 100644
+index 0000000000..5e8dde6bbc
+--- /dev/null
++++ b/zig/src/families/ling/weights_tfq_test.zig
+@@ -0,0 +1,130 @@
++//! TFQ6 pack reading on the host: detection, a rank's 128-block cuts against the whole tensor's product, refusals.
++const std = @import("std");
++const cuda = @import("cuda");
++const tq = @import("weights_tfq.zig");
++const cuts = @import("weights_cut.zig");
++
++const tfq6 = cuda.tfq6_format;
++const t = std.testing;
++
++/// A 256 x 256 tensor at 2 bpw with random words and finite scales, S_u and S_v, as one shard holds it.
++const Fixture = struct {
++    words: [4 * 1024]u32,
++    scales: [4]u16,
++    susv: [512]u16,
++    metas: [1]tfq6.Tfp6TensorMeta,
++
++    fn init(f: *Fixture, seed: u64) void {
++        var rng = std.Random.DefaultPrng.init(seed);
++        const r = rng.random();
++        for (&f.words) |*w| w.* = r.int(u32);
++        for (&f.scales) |*s| s.* = @bitCast(@as(f16, @floatCast(0.5 + r.float(f32))));
++        for (&f.susv) |*s| s.* = @bitCast(@as(f16, @floatCast(0.5 + r.float(f32))));
++        var m = std.mem.zeroes(tfq6.Tfp6TensorMeta);
++        @memcpy(m.name[0..4], "proj");
++        m.r = 256;
++        m.c = 256;
++        m.rate_x2 = 4;
++        m.flags = tfq6.flag_has_su | tfq6.flag_has_sv;
++        m.su_off = 0;
++        m.sv_off = 256;
++        m.word_count = f.words.len;
++        f.metas = .{m};
++    }
++
++    fn shard(f: *const Fixture) tfq6.Tfp6Shard {
++        return .{
++            .bytes = &.{},
++            .header = undefined,
++            .metas = &f.metas,
++            .scales = &f.scales,
++            .su_sv = &f.susv,
++            .weights = &f.words,
++        };
++    }
++};
++
++/// The A16 reference product of what `place` put in `l`: n outputs of x.
++fn product(l: *const tq.Lists, p: tq.Placed, x: []const f32, y: []f64) !void {
++    const su: ?[]align(1) const u16 = if (p.su) |o| l.susv.items[o..][0..p.k] else null;
++    const sv: ?[]align(1) const u16 = if (p.sv) |o| l.susv.items[o..][0..p.n] else null;
++    try tfq6.matvecRef(l.words.items[p.words..], l.scales.items[p.scales..], p.n, p.k, p.rate, su, sv, x, false, y);
++}
++
++test "a rank's row cut computes the whole tensor's rows bit for bit, column cuts sum to its product" {
++    var f: Fixture = undefined;
++    f.init(7);
++    const sh = f.shard();
++    var x: [256]f32 = undefined;
++    var rng = std.Random.DefaultPrng.init(3);
++    for (&x) |*v| v.* = rng.random().floatNorm(f32);
++    var whole: tq.Lists = .{};
++    defer whole.deinit(t.allocator);
++    var full: [256]f64 = undefined;
++    try product(&whole, try tq.place(t.allocator, &whole, sh, &f.metas[0], .{}, null), &x, &full);
++
++    var rows: tq.Lists = .{};
++    defer rows.deinit(t.allocator);
++    const pr = try tq.place(t.allocator, &rows, sh, &f.metas[0], .{ .out = &.{.{ .lo = 128, .hi = 256 }} }, null);
++    try t.expectEqual(@as(u32, 128), pr.n);
++    try t.expectEqual(@as(usize, 2 * 1024), rows.words.items.len); // two of the four blocks, words as stored
++    var half: [128]f64 = undefined;
++    try product(&rows, pr, &x, &half);
++    try t.expectEqualSlices(f64, full[128..], &half);
++
++    var sum: [256]f64 = @splat(0);
++    for ([_]usize{ 0, 128 }) |lo| {
++        var cols: tq.Lists = .{};
++        defer cols.deinit(t.allocator);
++        const pc = try tq.place(t.allocator, &cols, sh, &f.metas[0], .{ .in = .{ .lo = lo, .hi = lo + 128 } }, null);
++        try t.expectEqual(@as(u32, 128), pc.k);
++        var y: [256]f64 = undefined;
++        try product(&cols, pc, x[lo..][0..128], &y);
++        for (&sum, y) |*s, v| s.* += v;
++    }
++    for (full, sum) |a, b| try t.expectApproxEqRel(a, b, 1e-9);
++}
++
++test "cuts off the 128 grid, cuts of padded tensors, mixed rates and A8 tensors are refused" {
++    var f: Fixture = undefined;
++    f.init(1);
++    var l: tq.Lists = .{};
++    defer l.deinit(t.allocator);
++    const m = &f.metas[0];
++    const off: cuts.Span = .{ .lo = 64, .hi = 192 };
++    try t.expectError(error.TpCut, tq.place(t.allocator, &l, f.shard(), m, .{ .out = &.{off} }, null));
++    try t.expectError(error.TpCut, tq.place(t.allocator, &l, f.shard(), m, .{ .in = .{ .lo = 128, .hi = 384 } }, null));
++    f.metas[0].orig_r = 200;
++    const first: cuts.Span = .{ .lo = 0, .hi = 128 };
++    try t.expectError(error.TpCut, tq.place(t.allocator, &l, f.shard(), m, .{ .out = &.{first} }, null));
++    f.metas[0].orig_r = 0;
++    f.metas[0].flags |= tfq6.flag_a8_hadamard;
++    try t.expectError(error.Tfq6Format, tq.place(t.allocator, &l, f.shard(), m, .{}, null));
++}
++
++test "an expert's descriptor points at its three cuts and flags each S_u and S_v it has" {
++    const gu: tq.Placed = .{ .words = 0, .scales = 0, .su = 0, .sv = 4096, .n = 640, .k = 4096, .orig_n = 640, .orig_k = 4096, .rate = 5 };
++    var u = gu;
++    u.words = 51200;
++    u.scales = 160;
++    u.sv = 4736;
++    const d: tq.Placed = .{ .words = 112640, .scales = 320, .su = 5376, .n = 4096, .k = 640, .orig_n = 4096, .orig_k = 640, .rate = 4 };
++    const g = gu;
++    const em = tq.expertMeta(g, u, d);
++    try t.expectEqual(@as(u32, 0b011111), em.flags);
++    try t.expectEqual(em.gate_su_off, em.up_su_off); // gate and up read one S_u
++    try t.expectEqual(@as(u64, 112640), em.down_word_off);
++    try t.expectEqual(@as(u32, 5376), em.down_su_off);
++}
++
++test "a folder is a TFQ6 pack when it holds a TFP6 shard, whatever its config says" {
++    const io = t.io;
++    var tmp = t.tmpDir(.{});
++    defer tmp.cleanup();
++    const path = try std.fmt.allocPrint(t.allocator, ".zig-cache/tmp/{s}", .{tmp.sub_path});
++    defer t.allocator.free(path);
++    try tmp.dir.writeFile(io, .{ .sub_path = "config.json", .data = "{}" });
++    try t.expect(!tq.detect(io, path));
++    try tmp.dir.writeFile(io, .{ .sub_path = "moe_L04.tffp6", .data = "" });
++    try t.expect(tq.detect(io, path));
++}
+diff --git a/zig/tests/cuda/ling_clamp.zig b/zig/tests/cuda/ling_clamp.zig
+index 3614a0def5..db341c6f61 100644
+--- a/zig/tests/cuda/ling_clamp.zig
++++ b/zig/tests/cuda/ling_clamp.zig
+@@ -158,6 +158,7 @@ pub fn run(gpu: check.Gpu, dir: []const u8) !void {
+             try expertsOrder(&r, &kit, &o.ck, &w.config, last, l);
+         },
+         .lanes => std.debug.print("RESULT {t}: routed experts run as lanes, through the glue checked above\n", .{o.c.quant}),
++        .tfq6 => return error.NotGrouped,
+     }
+     check.pass("ling-clamp {t}: min(silu(g), L) * clip(u, -L, L) within float64 bounds (worst {d:.3}), GLM's order beside it", .{ o.c.quant, r.worst });
+ }
+diff --git a/zig/tests/cuda/ling_exl3_clamp.zig b/zig/tests/cuda/ling_exl3_clamp.zig
+index 322b006b8b..8298508238 100644
+--- a/zig/tests/cuda/ling_exl3_clamp.zig
++++ b/zig/tests/cuda/ling_exl3_clamp.zig
+@@ -73,7 +73,7 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+     const l = switch (w.layers[0].ffn) {
+         .moe => |m| switch (m.routed) {
+             .grouped => |x| x,
+-            .lanes => return error.NotGrouped,
++            .lanes, .tfq6 => return error.NotGrouped,
+         },
+         .dense => return error.NotMoe,
+     };
+diff --git a/zig/tests/cuda/ling_weights_tests.zig b/zig/tests/cuda/ling_weights_tests.zig
+index 82b0c433f3..1429481eeb 100644
+--- a/zig/tests/cuda/ling_weights_tests.zig
++++ b/zig/tests/cuda/ling_weights_tests.zig
+@@ -108,7 +108,11 @@ pub fn reference(a: std.mem.Allocator, m: Mat, x: []const u16, rows: usize) !str
+ }
+ 
+ /// The view's tag is the format the config gives the module.
+-fn tagged(w: W.Proj, f: Quant) bool {
++fn tagged(p: W.Proj, f: Quant) bool {
++    const w = switch (p) {
++        .ql => |q| q,
++        .tfq => return false,
++    };
+     return switch (w) {
+         .bf16 => f == .bf16,
+         .fp8g => f == .fp8_block128,
+@@ -118,10 +122,11 @@ fn tagged(w: W.Proj, f: Quant) bool {
+ }
+ 
+ /// One projection: its tag, then decode and prompt rows against the file's float64 product.
+-pub fn linear(r: *Rig, kit: *const Kit, ck: *core.Checkpoint, c: *const Config, module: []const u8, w: W.Proj, rows: usize) !void {
+-    const n = w.outputs();
+-    const k = w.inputs();
+-    try check.expect(tagged(w, c.format(module)), "{s}: loaded as {s}, the config says {t}", .{ module, @tagName(w), c.format(module) });
++pub fn linear(r: *Rig, kit: *const Kit, ck: *core.Checkpoint, c: *const Config, module: []const u8, p: W.Proj, rows: usize) !void {
++    const n = p.outputs();
++    const k = p.inputs();
++    try check.expect(tagged(p, c.format(module)), "{s}: loaded as {s}, the config says {t}", .{ module, @tagName(p), c.format(module) });
++    const w = p.ql;
+     const m = try Mat.read(ck, c, module, n, k);
+     const x = try r.bfs(rows * k, 1.0);
+     const ref = try reference(r.a, m, x, rows);
+@@ -288,6 +293,7 @@ pub fn layers(r: *Rig, kit: *const Kit, ck: *core.Checkpoint, w: *const W.Weight
+                 for ([_]Role{ .expert_gate, .expert_up, .expert_down }, [_]W.Proj{ m.gate, m.up, m.down }) |role, p| try linear(r, kit, ck, c, try ling.names.moduleName(&b, l.index, role, @intCast(e)), p, 3);
+                 np += 3;
+             },
++            .tfq6 => return error.Tfq6NotChecked,
+         };
+         ns += try smalls(r, ck, c, l);
+     }

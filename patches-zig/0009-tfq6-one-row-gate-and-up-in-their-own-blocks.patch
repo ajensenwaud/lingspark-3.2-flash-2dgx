@@ -1,0 +1,170 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:50:21 +1100
+Subject: [PATCH 09/58] tfq6: one-row gate and up in their own blocks
+
+A 640-wide expert at one row launched 40 blocks on GB10's 48 SMs.
+Gate and up now take a block each and a small kernel applies the
+activation: twice the blocks, the same sums in the same order.
+---
+ zig/kernels/cuda/tfq6_moe.cuh    | 80 ++++++++++++++++++++++++++++++++
+ zig/src/cuda/tfq6.zig            |  4 ++
+ zig/src/cuda/tfq6_moe_launch.zig | 25 +++++++++-
+ 3 files changed, 108 insertions(+), 1 deletion(-)
+
+diff --git a/zig/kernels/cuda/tfq6_moe.cuh b/zig/kernels/cuda/tfq6_moe.cuh
+index 9b06c5baeb..88aa23ffc5 100644
+--- a/zig/kernels/cuda/tfq6_moe.cuh
++++ b/zig/kernels/cuda/tfq6_moe.cuh
+@@ -402,6 +402,86 @@ extern "C" __global__ __launch_bounds__(256, 3) void tf_tfq6_moe_gu_swiglu(
+     }
+ }
+ 
++// Solo M=1 gate/up with gate and up in their own blocks (blockIdx.z 0 and 1), twice the blocks for narrow experts.
++// Each writes its row block's 128 sums before the output rotation to pre[slot][2][inter]; tf_tfq6_moe_gu_finish then
++// rotates, scales and activates them. Same sums in the same order as tf_tfq6_moe_gu_swiglu: 0 bit diffs.
++extern "C" __global__ __launch_bounds__(256, 3) void tf_tfq6_moe_gu_half(
++    const uint32_t* __restrict__ words, const uint16_t* __restrict__ scales,
++    const uint16_t* __restrict__ su_sv, const Tfq6ExpertMeta* __restrict__ metas,
++    const void* __restrict__ x, const int32_t* __restrict__ picks, float* __restrict__ pre,
++    uint32_t dims, uint32_t inter, uint32_t experts, uint32_t top_k, uint32_t pick_stride, uint32_t x_stride,
++    uint32_t flags
++) {
++    uint32_t br = blockIdx.x, slot_flat = blockIdx.y, pass = blockIdx.z;
++    uint32_t row = slot_flat / top_k, s = slot_flat - row * top_k;
++    int32_t eid = picks[static_cast<uint64_t>(row) * pick_stride + s];
++    if (eid < 0 || static_cast<uint32_t>(eid) >= experts) return;
++
++    __shared__ alignas(16) float sx[8][128];
++    __shared__ float sy[128];
++    __shared__ Tfq6ExpertMeta s_em;
++    uint32_t tid = threadIdx.x, warp = tid >> 5, lane = tid & 31u, g = lane >> 2, t = lane & 3u;
++    if (tid == 0u) s_em = metas[eid];
++    __syncthreads();
++
++    uint32_t nbc = dims >> 7, in_f32 = flags & 1u;
++    bool hsu = (s_em.flags & (pass == 0u ? 1u : 4u)) != 0u;
++    uint32_t soff = (pass == 0u) ? s_em.gate_su_off : s_em.up_su_off;
++    uint32_t r2 = (pass == 0u) ? s_em.gate_rate_x2 : s_em.up_rate_x2;
++    uint64_t woff = (pass == 0u) ? s_em.gate_word_off : s_em.up_word_off;
++    uint64_t scoff = (pass == 0u) ? s_em.gate_sc_off : s_em.up_sc_off;
++    Tfq6LaneDesc d = tfq6_make_lane_desc(r2, lane);
++    const uint32_t* rw = words + woff + static_cast<uint64_t>(br) * nbc * (256ull * r2);
++    const uint16_t* rsc = scales + scoff + static_cast<uint64_t>(br) * nbc;
++    uint64_t x_base = static_cast<uint64_t>(row) * x_stride;
++    float lo[1] = { 0.0f }, hi[1] = { 0.0f };
++    for (uint32_t bc_base = 0u; bc_base < nbc; bc_base += 8u) {
++        uint32_t bc_w = bc_base + warp;
++        if (bc_w < nbc) {
++            uint32_t col = bc_w * 128u + lane * 4u;
++            float4 vx = tfq6_load4_x(x, x_base, col, dims, in_f32);
++            vx = tfq6_mul_su(vx, su_sv, soff, col, hsu);
++            tfq6_fwht128_simd4(vx, lane);
++            *reinterpret_cast<float4*>(sx[warp] + lane * 4u) = vx;
++        }
++        __syncthreads();
++        uint32_t clen = min(8u, nbc - bc_base);
++        if (r2 <= 8u) tfq6m_small_chunk_step<1u, false>(rw, rsc, bc_base, clen, d, sx, warp, lane, lo, hi);
++        else tfq6m_small_chunk_step<1u, true>(rw, rsc, bc_base, clen, d, sx, warp, lane, lo, hi);
++        __syncthreads();
++    }
++    lo[0] += __shfl_xor_sync(0xFFFFFFFFu, lo[0], 1); lo[0] += __shfl_xor_sync(0xFFFFFFFFu, lo[0], 2);
++    hi[0] += __shfl_xor_sync(0xFFFFFFFFu, hi[0], 1); hi[0] += __shfl_xor_sync(0xFFFFFFFFu, hi[0], 2);
++    if (t == 0u) { sy[warp * 16u + g] = lo[0]; sy[warp * 16u + g + 8u] = hi[0]; }
++    __syncthreads();
++    if (tid < 128u) pre[(static_cast<uint64_t>(slot_flat) * 2u + pass) * inter + br * 128u + tid] = sy[tid];
++}
++
++// tf_tfq6_moe_gu_half's sums: the output rotation, S_v and the activation, as tf_tfq6_moe_gu_swiglu's warp 0 does.
++extern "C" __global__ __launch_bounds__(32) void tf_tfq6_moe_gu_finish(
++    const uint16_t* __restrict__ su_sv, const Tfq6ExpertMeta* __restrict__ metas, const int32_t* __restrict__ picks,
++    const float* __restrict__ pre, void* __restrict__ act_out, uint32_t inter, uint32_t experts, uint32_t top_k,
++    uint32_t pick_stride, uint32_t act_mode, float param0, float param1, uint32_t flags
++) {
++    uint32_t br = blockIdx.x, slot_flat = blockIdx.y, lane = threadIdx.x;
++    uint32_t row = slot_flat / top_k, s = slot_flat - row * top_k;
++    int32_t eid = picks[static_cast<uint64_t>(row) * pick_stride + s];
++    if (eid < 0 || static_cast<uint32_t>(eid) >= experts) return;
++    const Tfq6ExpertMeta& em = metas[eid];
++    uint32_t col = br * 128u + lane * 4u;
++    const float* pg = pre + static_cast<uint64_t>(slot_flat) * 2u * inter;
++    float4 vg = *reinterpret_cast<const float4*>(pg + col);
++    float4 vu = *reinterpret_cast<const float4*>(pg + inter + col);
++    tfq6_fwht128_simd4(vg, lane); tfq6_fwht128_simd4(vu, lane);
++    vg = tfq6_mul_su(vg, su_sv, em.gate_sv_off, col, (em.flags & 2u) != 0u);
++    vu = tfq6_mul_su(vu, su_sv, em.up_sv_off, col, (em.flags & 8u) != 0u);
++    float4 va = make_float4(
++        tfq6_activate(vg.x, vu.x, act_mode, param0, param1), tfq6_activate(vg.y, vu.y, act_mode, param0, param1),
++        tfq6_activate(vg.z, vu.z, act_mode, param0, param1), tfq6_activate(vg.w, vu.w, act_mode, param0, param1)
++    );
++    tfq6_store4_y(act_out, static_cast<uint64_t>(slot_flat) * inter, col, inter, va, (flags >> 2) & 1u);
++}
++
+ // Solo M=1 MoE down_proj (4 KiB SMEM, 0 LUT, writes zero on EP-in-TP eid=-1 sentinel, 0 bit diffs vs batched).
+ extern "C" __global__ __launch_bounds__(256, 3) void tf_tfq6_moe_down(
+     const uint32_t* __restrict__ words, const uint16_t* __restrict__ scales,
+diff --git a/zig/src/cuda/tfq6.zig b/zig/src/cuda/tfq6.zig
+index 065a30371e..9d6390ef45 100644
+--- a/zig/src/cuda/tfq6.zig
++++ b/zig/src/cuda/tfq6.zig
+@@ -173,6 +173,8 @@ pub const Kernels = struct {
+     moe_own_picks: Function,
+     moe_bucket: Function,
+     moe_gu: Function,
++    moe_gu_half: Function,
++    moe_gu_finish: Function,
+     moe_down: Function,
+     moe_ergo_up_relu2: Function,
+     moe_ergo_finalize: Function,
+@@ -222,6 +224,8 @@ pub const Kernels = struct {
+             .moe_own_picks = try mod.function("tf_tfq6_moe_own_picks"),
+             .moe_bucket = try mod.function("tf_tfq6_moe_bucket_tokens"),
+             .moe_gu = try mod.function("tf_tfq6_moe_gu_swiglu"),
++            .moe_gu_half = try mod.function("tf_tfq6_moe_gu_half"),
++            .moe_gu_finish = try mod.function("tf_tfq6_moe_gu_finish"),
+             .moe_down = try mod.function("tf_tfq6_moe_down"),
+             .moe_ergo_up_relu2 = try mod.function("tf_tfq6_moe_ergo_up_relu2"),
+             .moe_ergo_finalize = try mod.function("tf_tfq6_moe_ergo_finalize"),
+diff --git a/zig/src/cuda/tfq6_moe_launch.zig b/zig/src/cuda/tfq6_moe_launch.zig
+index 1c6d03645d..40f07a7393 100644
+--- a/zig/src/cuda/tfq6_moe_launch.zig
++++ b/zig/src/cuda/tfq6_moe_launch.zig
+@@ -138,7 +138,13 @@ pub fn launchMoe(
+             }
+         } else {
+             const slots: u32 = @intCast(take * top_k);
+-            {
++            // narrow experts fill few SMs: gate and up in their own blocks, the same sums (no change to any bit)
++            const act_elem: usize = if (act.fp32) 4 else 2;
++            const pre_off = std.mem.alignForward(usize, @as(usize, slots) * l.inter * act_elem, 256);
++            const half = (l.inter >> 7) * slots < 96 and pre_off + @as(usize, slots) * 2 * l.inter * 4 <= act.elements * act_elem;
++            if (half) {
++                try launchGuHalf(k, stream, l, x_off, p_off, act.ptr, act.ptr + pre_off, slots, top_k, pick_stride, x_stride, mode, param0, param1, flags);
++            } else {
+                 var a: launch_.Args = .{};
+                 a.add(l.words);
+                 a.add(l.scales);
+@@ -182,6 +188,23 @@ pub fn launchMoe(
+     }
+ }
+ 
++/// One-row gate and up as two blocks a row block (tf_tfq6_moe_gu_half), then the activation (tf_tfq6_moe_gu_finish).
++fn launchGuHalf(k: *const base.Kernels, stream: Stream, l: MoeLayer, x: u64, picks: u64, act: u64, pre: u64, slots: u32, top_k: u32, pick_stride: u32, x_stride: usize, mode: tfq6.MoeActMode, param0: f32, param1: f32, flags: u32) !void {
++    {
++        var a: launch_.Args = .{};
++        inline for (.{ l.words, l.scales, l.su_sv, l.metas, x, picks, pre }) |v| a.add(v);
++        inline for (.{ l.dims, l.inter, l.experts, top_k, pick_stride, @as(u32, @intCast(x_stride)), flags }) |v| a.add(v);
++        try launch_.launch(k.moe_gu_half, .{ .grid = .{ .x = l.inter >> 7, .y = slots, .z = 2 }, .block = .{ .x = 256 } }, stream, &a);
++    }
++    var a: launch_.Args = .{};
++    inline for (.{ l.su_sv, l.metas, picks, pre, act }) |v| a.add(v);
++    inline for (.{ l.inter, l.experts, top_k, pick_stride, @backingInt(mode) }) |v| a.add(v);
++    a.add(param0);
++    a.add(param1);
++    a.add(flags);
++    try launch_.launch(k.moe_gu_finish, .{ .grid = .{ .x = l.inter >> 7, .y = slots }, .block = .{ .x = 32 } }, stream, &a);
++}
++
+ pub fn launchMoeErgo(
+     k: *const base.Kernels,
+     stream: Stream,

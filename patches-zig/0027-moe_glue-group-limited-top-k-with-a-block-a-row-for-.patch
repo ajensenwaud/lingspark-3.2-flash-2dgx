@@ -1,0 +1,209 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 03:22:50 +1100
+Subject: [PATCH 27/58] moe_glue: group-limited top-k with a block a row for
+ decode windows
+
+One warp ranking 512 experts took about 21 us a row. Up to 8 rows now
+take a block each, an expert a thread, with the same picks and weights.
+---
+ zig/kernels/cuda/moe_glue.cu    | 104 ++++++++++++++++++++++++++++++++
+ zig/src/cuda/moe_glue.zig       |  15 ++++-
+ zig/tests/cuda/contract_moe.zig |   9 ++-
+ 3 files changed, 125 insertions(+), 3 deletions(-)
+
+diff --git a/zig/kernels/cuda/moe_glue.cu b/zig/kernels/cuda/moe_glue.cu
+index a2a12bec70..1724c63f92 100644
+--- a/zig/kernels/cuda/moe_glue.cu
++++ b/zig/kernels/cuda/moe_glue.cu
+@@ -276,6 +276,110 @@ extern "C" __global__ void __launch_bounds__(256) tf_moe_topk_sigmoid_score_grou
+     score_warp<PER, true>(logits, bias, pick, wts, rows, ne, topk, shared, normalize, scale, slices, groups, keep);
+ }
+ 
++// score_warp<PER, true>'s picks and weights with an expert a thread and a block a row, for decode windows: the
++// groups each whole warps (ne / groups a multiple of 32, ne <= 512), one barrier a pick.
++template <bool HIGH = false>
++__device__ __forceinline__ void score_row(const float* logits, const float* bias, int* pick, float* wts, int rows,
++                                          int ne, int topk, int shared, int normalize, float scale, int slices,
++                                          int groups, int keep) {
++    __shared__ float s_a[16], s_b[16], s_x[32];
++    __shared__ unsigned s_key[2][16], s_id[2][16], s_kept;
++    __shared__ int s_pick[32];
++    const int e = threadIdx.x, warp = e >> 5, lane = e & 31, nw = blockDim.x >> 5;
++    const int64_t r = blockIdx.x;
++    const bool live = e < ne;
++    const float* lg = logits + r * ne;
++    float part[MAXSK];
++    const float b = live && bias != nullptr ? bias[e] : 0.f;
++#pragma unroll
++    for (int s = 0; s < MAXSK; ++s) part[s] = live && s < slices ? lg[static_cast<int64_t>(s) * rows * ne + e] : 0.f;
++    float l = part[0];
++#pragma unroll
++    for (int s = 1; s < MAXSK; ++s)
++        if (s < slices) l = __fadd_rn(l, part[s]);
++    const float x = live ? tf_glue::tf_sigmoid(l) : 0.f;
++    const float vj = __fadd_rn(x, b);
++    float v = live && vj == vj ? vj : -INFINITY;
++    const int gs = ne / groups, wpg = gs >> 5;
++    { // each warp's best two, then each group's from its warps, as keep_groups merges lanes
++        float a = v, c = -INFINITY;
++        for (int m = 16; m > 0; m >>= 1) {
++            const float oa = __shfl_xor_sync(0xFFFFFFFFu, a, m), oc = __shfl_xor_sync(0xFFFFFFFFu, c, m);
++            c = fmaxf(fminf(a, oa), fmaxf(c, oc));
++            a = fmaxf(a, oa);
++        }
++        if (lane == 0) s_a[warp] = a, s_b[warp] = c;
++    }
++    __syncthreads();
++    if (warp == 0) {
++        float gscore = -INFINITY;
++        bool on = lane < groups;
++        if (on) {
++            float a = s_a[lane * wpg], c = s_b[lane * wpg];
++            for (int w = 1; w < wpg; ++w) {
++                const float oa = s_a[lane * wpg + w], oc = s_b[lane * wpg + w];
++                c = fmaxf(fminf(a, oa), fmaxf(c, oc));
++                a = fmaxf(a, oa);
++            }
++            gscore = __fadd_rn(a, c);
++        }
++        unsigned kept = 0u;
++        for (int k = 0; k < keep; ++k) { // keep_groups' rule: the largest sum, then the lowest group among equals
++            const unsigned key = on ? ordered(gscore) : 0u;
++            const unsigned top = __reduce_max_sync(0xFFFFFFFFu, key);
++            unsigned id = __reduce_min_sync(0xFFFFFFFFu, on && key == top ? static_cast<unsigned>(lane) : 32u);
++            if constexpr (HIGH) {
++                const unsigned hi = __reduce_max_sync(0xFFFFFFFFu, on && key == top ? lane + 1u : 0u);
++                id = hi == 0u ? 32u : hi - 1u;
++            }
++            if (id >= 32u) break;
++            kept |= 1u << id;
++            if (lane == static_cast<int>(id)) on = false;
++        }
++        if (lane == 0) s_kept = kept;
++    }
++    __syncthreads();
++    if (live && !((s_kept >> (e / gs)) & 1u)) v = -INFINITY;
++    for (int k = 0; k < topk; ++k) { // the largest value, then the lowest id among equals; buffers alternate a pick
++        const unsigned key = live ? ordered(v) : 0u;
++        const unsigned top = __reduce_max_sync(0xFFFFFFFFu, key);
++        const unsigned mine = live && key == top ? static_cast<unsigned>(e) : 0xFFFFFFFFu;
++        const unsigned id = __reduce_min_sync(0xFFFFFFFFu, mine);
++        if (lane == 0) s_key[k & 1][warp] = top, s_id[k & 1][warp] = id;
++        __syncthreads();
++        const unsigned wk = lane < nw ? s_key[k & 1][lane] : 0u;
++        const unsigned wt = __reduce_max_sync(0xFFFFFFFFu, wk);
++        const unsigned bi = __reduce_min_sync(0xFFFFFFFFu, lane < nw && wk == wt ? s_id[k & 1][lane] : ~0u);
++        if (static_cast<unsigned>(e) == bi) s_x[k] = x, s_pick[k] = e, v = -INFINITY;
++    }
++    __syncthreads();
++    if (warp != 0) return;
++    const int slots = topk + shared;
++    const float xk = lane < topk ? s_x[lane] : 0.f;
++    float sum = 0.f;
++    for (int k = 0; k < topk; ++k) sum = __fadd_rn(sum, __shfl_sync(0xFFFFFFFFu, xk, k));
++    if (lane < topk) {
++        pick[r * slots + lane] = s_pick[lane];
++        wts[r * slots + lane] = __fmul_rn(normalize ? __fdiv_rn(xk, __fadd_rn(sum, 1e-20f)) : xk, scale);
++    }
++    if (lane < shared) pick[r * slots + topk + lane] = ne + lane, wts[r * slots + topk + lane] = 1.f;
++}
++
++#define TF_MOE_ROW_ARGS                                                                                        \
++    const float *logits, const float *bias, int *pick, float *wts, int rows, int ne, int topk, int shared,   \
++        int normalize, float scale, int slices, int groups, int keep
++#define TF_MOE_ROW_PASS logits, bias, pick, wts, rows, ne, topk, shared, normalize, scale, slices, groups, keep
++extern "C" __global__ void __launch_bounds__(512) tf_moe_topk_sigmoid_score_groups_row(TF_MOE_ROW_ARGS) {
++    score_row(TF_MOE_ROW_PASS);
++}
++
++// The row form's planted control: the highest of equal groups kept.
++extern "C" __global__ void __launch_bounds__(512) tf_ctl_moe_topk_score_groups_row_high(TF_MOE_ROW_ARGS) {
++    score_row<true>(TF_MOE_ROW_PASS);
++}
++#undef TF_MOE_ROW_ARGS
++#undef TF_MOE_ROW_PASS
++
+ // The contract's planted control for the tie rule: tf_moe_topk_sigmoid_score_groups keeping the highest equal group.
+ extern "C" __global__ void __launch_bounds__(256) tf_ctl_moe_topk_score_groups_high(const float* logits, const float* bias,
+                                                                                     int* pick, float* wts, int rows, int ne,
+diff --git a/zig/src/cuda/moe_glue.zig b/zig/src/cuda/moe_glue.zig
+index 8920f4bf8b..3efd41b3f1 100644
+--- a/zig/src/cuda/moe_glue.zig
++++ b/zig/src/cuda/moe_glue.zig
+@@ -27,6 +27,15 @@ pub const Route = struct { experts: usize, topk: usize, shared: bool, normalize:
+ /// Groups a group-limited route holds at most (a warp's lanes).
+ pub const most_groups = 32;
+ 
++/// Rows the group-limited score form takes a block a row at most (decode windows): one warp a row is ~20 us at 512.
++pub const row_form_rows = 8;
++
++/// The row form's shape: an expert a thread, each group whole warps.
++fn rowForm(r: Route, rows: usize) bool {
++    const whole = r.experts % r.groups == 0 and (r.experts / r.groups) % 32 == 0;
++    return rows <= row_form_rows and r.experts <= 512 and whole;
++}
++
+ pub const MoeGlue = struct {
+     mod: Module,
+     topk_fn: Function,
+@@ -34,13 +43,15 @@ pub const MoeGlue = struct {
+     topk_score_fn: Function,
+     topk_score128_fn: Function, // the score form up to 128 experts
+     topk_groups_fn: Function, // the score form, group-limited
++    topk_groups_row_fn: Function, // the same, a block a row, for decode windows
+     combine_fn: Function,
+ 
+     pub fn load(d: *const Driver) !MoeGlue {
+         if (!kernels.available) return error.BuiltWithoutKernels;
+         var mod = try Module.load(d, kernels.moe_glue);
+         errdefer mod.unload();
+-        return .{ .mod = mod, .topk_fn = try mod.function("tf_moe_topk_sigmoid"), .topk_warp_fn = try mod.function("tf_moe_topk_sigmoid_warp"), .topk_score_fn = try mod.function("tf_moe_topk_sigmoid_score_warp"), .topk_score128_fn = try mod.function("tf_moe_topk_sigmoid_score_warp_128"), .topk_groups_fn = try mod.function("tf_moe_topk_sigmoid_score_groups"), .combine_fn = try mod.function("tf_moe_combine") };
++        return .{ .mod = mod, .topk_fn = try mod.function("tf_moe_topk_sigmoid"), .topk_warp_fn = try mod.function("tf_moe_topk_sigmoid_warp"), .topk_score_fn = try mod.function("tf_moe_topk_sigmoid_score_warp"), .topk_score128_fn = try mod.function("tf_moe_topk_sigmoid_score_warp_128"), .topk_groups_fn = try mod.function("tf_moe_topk_sigmoid_score_groups"),
++            .topk_groups_row_fn = try mod.function("tf_moe_topk_sigmoid_score_groups_row"), .combine_fn = try mod.function("tf_moe_combine") };
+     }
+ 
+     pub fn unload(g: *MoeGlue) void {
+@@ -72,6 +83,8 @@ pub const MoeGlue = struct {
+         if (r.groups > 1) {
+             a.add(@as(i32, @intCast(r.groups)));
+             a.add(@as(i32, @intCast(r.keep)));
++            const one: launch_.Config = .{ .grid = .{ .x = @intCast(rows) }, .block = .{ .x = 512 } };
++            if (rowForm(r, rows)) return launch_.launch(g.topk_groups_row_fn, one, s, &a);
+             return launch_.launch(g.topk_groups_fn, .{ .grid = .{ .x = @intCast((rows + 7) / 8), .y = 1, .z = 1 }, .block = .{ .x = 256 } }, s, &a);
+         }
+         if (warp) return launch_.launch(if (!r.score) g.topk_warp_fn else if (r.experts <= 128) g.topk_score128_fn else g.topk_score_fn, .{ .grid = .{ .x = @intCast((rows + 7) / 8), .y = 1, .z = 1 }, .block = .{ .x = 256 } }, s, &a);
+diff --git a/zig/tests/cuda/contract_moe.zig b/zig/tests/cuda/contract_moe.zig
+index 945a23c659..78bb4e4304 100644
+--- a/zig/tests/cuda/contract_moe.zig
++++ b/zig/tests/cuda/contract_moe.zig
+@@ -24,7 +24,11 @@ pub const Route = struct { name: []const u8, shared: bool, normalize: bool = fal
+ 
+ const nemotron: []const c.Shape = &.{ .{ .rows = 16, .n = 128, .k = 6 }, .{ .rows = 300, .n = 128, .k = 6 } };
+ const bolt: []const c.Shape = &.{ .{ .rows = 16, .n = 496, .k = 9 }, .{ .rows = 300, .n = 496, .k = 9 } };
+-const ling: []const c.Shape = &.{ .{ .rows = 16, .n = 512, .k = 8 }, .{ .rows = 300, .n = 512, .k = 8 } };
++/// Ling: 1 and 8 rows take the row form (moe_glue.row_form_rows), 16 and 300 the warp form.
++const ling: []const c.Shape = &.{
++    .{ .rows = 1, .n = 512, .k = 8 },  .{ .rows = 8, .n = 512, .k = 8 },
++    .{ .rows = 16, .n = 512, .k = 8 }, .{ .rows = 300, .n = 512, .k = 8 },
++};
+ const groups256: []const c.Shape = &.{ .{ .rows = 16, .n = 256, .k = 8 }, .{ .rows = 300, .n = 256, .k = 8 } };
+ 
+ pub const routes = [_]Route{
+@@ -34,7 +38,7 @@ pub const routes = [_]Route{
+     .{ .name = "cuda moe top-k tf_moe_topk_sigmoid_score_warp_128 (Nemotron: 128 experts, top 6 normalized x2.5 + 2 shared)", .shared = true, .shared_slots = 2, .normalize = true, .scale = 2.5, .warp = true, .score = true },
+     .{ .name = "cuda moe top-k tf_moe_topk_sigmoid_score_warp (Bolt: 496 experts, top 9 normalized x2.5)", .shared = false, .normalize = true, .scale = 2.5, .warp = true, .score = true },
+     .{ .name = "control: score top-k ranking logit + bias (tf_moe_topk_sigmoid_warp)", .shared = false, .normalize = true, .scale = 2.5, .warp = true, .score = true, .plant = true },
+-    .{ .name = "cuda moe top-k tf_moe_topk_sigmoid_score_groups (Ling-3.1: 512 experts, 4 of 8 groups, top 8 normalized x2.5 + shared)", .shared = true, .normalize = true, .scale = 2.5, .warp = true, .score = true, .groups = 8, .keep = 4, .experts = 512 },
++    .{ .name = "cuda moe top-k tf_moe_topk_sigmoid_score_groups(_row to 8 rows) (Ling: 512 experts, 4 of 8 groups, top 8 x2.5 + shared)", .shared = true, .normalize = true, .scale = 2.5, .warp = true, .score = true, .groups = 8, .keep = 4, .experts = 512 },
+     .{ .name = "cuda moe top-k tf_moe_topk_sigmoid_score_groups (256 experts, 4 of 8 groups, top 8 normalized x2.5 + shared)", .shared = true, .normalize = true, .scale = 2.5, .warp = true, .score = true, .groups = 8, .keep = 4, .experts = 256 },
+     .{ .name = "control: group-limited top-k ranking every group (tf_moe_topk_sigmoid_score_warp)", .shared = true, .normalize = true, .scale = 2.5, .warp = true, .score = true, .plant = true, .groups = 8, .keep = 4, .experts = 512 },
+     .{ .name = "control: group-limited top-k keeping the highest of equal groups (tf_ctl_moe_topk_score_groups_high)", .shared = true, .normalize = true, .scale = 2.5, .warp = true, .score = true, .groups = 8, .keep = 4, .experts = 512, .high = true },
+@@ -100,6 +104,7 @@ pub const TopK = struct {
+         if (self.route.high and self.ctl == null) {
+             var m = self.g.*;
+             m.topk_groups_fn = try self.g.mod.function("tf_ctl_moe_topk_score_groups_high");
++            m.topk_groups_row_fn = try self.g.mod.function("tf_ctl_moe_topk_score_groups_row_high");
+             self.ctl = m;
+         }
+         const ne = shape.n;

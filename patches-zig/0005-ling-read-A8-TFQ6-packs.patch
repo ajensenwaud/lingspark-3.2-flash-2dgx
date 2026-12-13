@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:12:27 +1100
+Subject: [PATCH 05/58] ling: read A8 TFQ6 packs
+
+An A8 pack holds the same weight bytes as an A16 one; the flag only
+says its activations may go through int8. The loader now takes A8
+tensors and cuts them as before: their activations scale per 128
+columns, so a cut on that grid keeps the math. A layer's experts must
+be all A8 or all A16, as the kernels take them.
+---
+ zig/src/families/ling/weights_tfq.zig      | 18 +++++++++--
+ zig/src/families/ling/weights_tfq_test.zig | 35 ++++++++++++++++++++--
+ 2 files changed, 49 insertions(+), 4 deletions(-)
+
+diff --git a/zig/src/families/ling/weights_tfq.zig b/zig/src/families/ling/weights_tfq.zig
+index 30aad8b5c5..a83d5ac70e 100644
+--- a/zig/src/families/ling/weights_tfq.zig
++++ b/zig/src/families/ling/weights_tfq.zig
+@@ -64,8 +64,9 @@ fn halves(gpa: std.mem.Allocator, l: *std.ArrayList(u16), v: []align(1) const u1
+ /// Tensor `m` of `sh` into `l`: whole, its output rows `c.out` or its input columns `c.in`, each whole 128-blocks.
+ /// A super-block is its own words and scale, so a cut copies blocks as stored; S_u follows columns, S_v rows.
+ pub fn place(gpa: std.mem.Allocator, l: *Lists, sh: Shard, m: Meta, c: Cut, su_at: ?u32) !Placed {
+-    if (m.isMixed() or m.hasA8()) {
+-        std.log.warn("{s}: mixed row-block rates and A8 tensors are not read yet", .{m.nameSlice()});
++    // A8 keeps the weight bytes; its activations scale per 128 columns, so a cut on that grid keeps the math
++    if (m.isMixed()) {
++        std.log.warn("{s}: mixed row-block rates are not read yet", .{m.nameSlice()});
+         return error.Tfq6Format;
+     }
+     const cut = c.out.len > 0 or c.in != null;
+@@ -267,6 +268,7 @@ pub fn experts(r: *proj.Reader, p: *Pack, i: u32, count: usize, width: usize, di
+     const metas = try r.gpa.alloc(tfq6.ExpertMeta, count);
+     defer r.gpa.free(metas);
+     var nb: [32]u8 = undefined;
++    var a8: ?bool = null; // the kernels take a layer's experts all A8 or all A16
+     for (metas, 0..) |*em, e| {
+         var got: [3]Meta = undefined;
+         for (&got, [_][]const u8{ "gate", "up", "down" }, 0..) |*g, role, j| {
+@@ -278,12 +280,17 @@ pub fn experts(r: *proj.Reader, p: *Pack, i: u32, count: usize, width: usize, di
+                 std.log.err("layer {d} expert {d} {s}: [{d}, {d}], expected [{d}, {d}]", what);
+                 return error.UnexpectedTensor;
+             }
++            sameA8(&a8, g.*) catch |err| {
++                std.log.err("layer {d} expert {d} {s}: A8 and A16 experts in one layer", .{ i, e, role });
++                return err;
++            };
+         }
+         const pg = try place(r.gpa, &l, sh.*, got[0], .{ .out = &.{s} }, null);
+         const shared_su = got[0].hasSu() and got[1].hasSu() and got[0].su_off == got[1].su_off;
+         const pu = try place(r.gpa, &l, sh.*, got[1], .{ .out = &.{s} }, if (shared_su) pg.su else null);
+         const pd = try place(r.gpa, &l, sh.*, got[2], .{ .in = s }, null);
+         em.* = expertMeta(pg, pu, pd);
++        if (a8 == true) em.flags |= 64;
+     }
+     var b: [96]u8 = undefined;
+     const pre = "model.layers.{d}.mlp.experts.";
+@@ -296,9 +303,16 @@ pub fn experts(r: *proj.Reader, p: *Pack, i: u32, count: usize, width: usize, di
+         .inter = @intCast(s.len()),
+         .experts = @intCast(count),
+         .total_experts = @intCast(count),
++        .prefers_a8 = a8 orelse false,
+     };
+ }
+ 
++/// `m`'s A8 flag against the layer's so far (`a8`): the MoE kernels take a layer all A8 or all A16.
++pub fn sameA8(a8: *?bool, m: Meta) !void {
++    if ((a8.* orelse m.hasA8()) != m.hasA8()) return error.Tfq6MixedA8Group;
++    a8.* = m.hasA8();
++}
++
+ /// One expert's descriptor in the MoE kernels' form, from where its three cuts landed.
+ pub fn expertMeta(g: Placed, u: Placed, d: Placed) tfq6.ExpertMeta {
+     var em = std.mem.zeroes(tfq6.ExpertMeta);
+diff --git a/zig/src/families/ling/weights_tfq_test.zig b/zig/src/families/ling/weights_tfq_test.zig
+index 5e8dde6bbc..507fc63ceb 100644
+--- a/zig/src/families/ling/weights_tfq_test.zig
++++ b/zig/src/families/ling/weights_tfq_test.zig
+@@ -85,7 +85,7 @@ test "a rank's row cut computes the whole tensor's rows bit for bit, column cuts
+     for (full, sum) |a, b| try t.expectApproxEqRel(a, b, 1e-9);
+ }
+ 
+-test "cuts off the 128 grid, cuts of padded tensors, mixed rates and A8 tensors are refused" {
++test "cuts off the 128 grid, cuts of padded tensors and mixed rates are refused" {
+     var f: Fixture = undefined;
+     f.init(1);
+     var l: tq.Lists = .{};
+@@ -98,10 +98,41 @@ test "cuts off the 128 grid, cuts of padded tensors, mixed rates and A8 tensors
+     const first: cuts.Span = .{ .lo = 0, .hi = 128 };
+     try t.expectError(error.TpCut, tq.place(t.allocator, &l, f.shard(), m, .{ .out = &.{first} }, null));
+     f.metas[0].orig_r = 0;
+-    f.metas[0].flags |= tfq6.flag_a8_hadamard;
++    f.metas[0].flags |= tfq6.flag_per_rowblk_rate;
+     try t.expectError(error.Tfq6Format, tq.place(t.allocator, &l, f.shard(), m, .{}, null));
+ }
+ 
++test "an A8 tensor cuts to the same words, scales, S_u and S_v as its A16 twin" {
++    var f: Fixture = undefined;
++    f.init(5);
++    const c: cuts.Cut = .{ .in = .{ .lo = 128, .hi = 256 } };
++    var plain: tq.Lists = .{};
++    defer plain.deinit(t.allocator);
++    const pp = try tq.place(t.allocator, &plain, f.shard(), &f.metas[0], c, null);
++    f.metas[0].flags |= tfq6.flag_a8_hadamard;
++    var a8: tq.Lists = .{};
++    defer a8.deinit(t.allocator);
++    const pa = try tq.place(t.allocator, &a8, f.shard(), &f.metas[0], c, null);
++    try t.expectEqualDeep(pp, pa);
++    try t.expectEqualSlices(u32, plain.words.items, a8.words.items);
++    try t.expectEqualSlices(u16, plain.scales.items, a8.scales.items);
++    try t.expectEqualSlices(u16, plain.susv.items, a8.susv.items); // S_u of columns 128..256: whole A8 blocks
++}
++
++test "a layer's experts are all A8 or all A16" {
++    var f: Fixture = undefined;
++    f.init(2);
++    var a8: ?bool = null;
++    try tq.sameA8(&a8, &f.metas[0]);
++    try t.expectEqual(@as(?bool, false), a8);
++    f.metas[0].flags |= tfq6.flag_a8_hadamard;
++    try t.expectError(error.Tfq6MixedA8Group, tq.sameA8(&a8, &f.metas[0]));
++    a8 = null;
++    try tq.sameA8(&a8, &f.metas[0]);
++    try tq.sameA8(&a8, &f.metas[0]);
++    try t.expectEqual(@as(?bool, true), a8);
++}
++
+ test "an expert's descriptor points at its three cuts and flags each S_u and S_v it has" {
+     const gu: tq.Placed = .{ .words = 0, .scales = 0, .su = 0, .sv = 4096, .n = 640, .k = 4096, .orig_n = 640, .orig_k = 4096, .rate = 5 };
+     var u = gu;

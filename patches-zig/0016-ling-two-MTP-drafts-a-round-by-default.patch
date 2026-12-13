@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 19:06:32 +1100
+Subject: [PATCH 16/58] ling: two MTP drafts a round by default
+
+At TP=2 on the TFQ6 pack a window costs about 18 ms a row and a chained
+step about 2.2 ms. At the measured acceptance a third draft never pays
+(spec_depth: depth 1 or 2 best from 55% to 75% a draft).
+---
+ docs/environment.md                         | 2 +-
+ zig/src/families/ling/mtp.zig               | 4 ++--
+ zig/src/platform/environment_ling_rules.zig | 2 +-
+ 3 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/docs/environment.md b/docs/environment.md
+index f31080b283..7686d5800e 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -156,7 +156,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_LING_YARN`, `TF_LING_KV_SPLIT` | Ling on CUDA: `auto` (default), `on` or `off`. YaRN extends the MLA rope past the native 262,144 positions to 1,048,576; `auto` turns it on when `--context` passes the native window. The split keeps half the latent cache on each of two ranks; `auto` splits at two ranks past the native window |
+ | `TF_LING_TFQ6_PROMPT`, `TF_LING_TFQ6_DECODE` | Ling on CUDA with an A8 TFQ6 pack: `a8` runs that pass's projections and experts on int8 activations (a 128-wide Hadamard, a scale per 128 columns), `a16` on bf16 ones; the weights are the same. `dense` takes int8 for the projections (shared experts with them) alone, `experts` for the routed experts alone. Prompt default `a8`, decode default `a16`. An A16 pack ignores both |
+ | `TF_LING_GRAPHS` | Ling on CUDA: `1` (default) runs verify windows and MTP draft steps as CUDA graphs, `0` runs them eagerly; replays are byte-equal to eager steps |
+-| `TF_LING_MTP_DRAFTS` | Ling on CUDA with an MTP layer (Ling-3.1 and 3.2 ship one): tokens the layer drafts a round, chained, 1 to 6, default 3 (0 leaves the layer unloaded: copies alone); the round loop may draft fewer when acceptance is low. Drafted replies equal plain ones |
++| `TF_LING_MTP_DRAFTS` | Ling on CUDA with an MTP layer (Ling-3.1 and 3.2 ship one): tokens the layer drafts a round, chained, 1 to 6, default 2 (0 leaves the layer unloaded: copies alone); the round loop may draft fewer when acceptance is low. Drafted replies equal plain ones |
+ | `TF_CUDA_HOST_WFE` | Exactly `0` or `1`, checked when the CUDA backend starts; default off. `1` on an aarch64 Linux host with FEAT_WFxT parks the RoCE proxy's idle polls and GLM's token readback waits (greedy pick, sampled draw, step broadcast) in WFET on the waited word's exclusive monitor, with a 1 ms counter deadline (after a long idle stretch the proxy naps as it does unset); any unexpected driver result hands the wait back to the existing synchronize. Tokens are unchanged |
+ | `TF_GEMMA4_FUSE_ROWS` | Gemma 4 on Metal with tensor units and 4-bit groups of 64: `1` fuses MLP glue and projections for windows of 2–16 rows. Default `0` |
+ | `TF_Q35_SKIP_XS` | Exactly `0` or `1`; default off. On a ModelOpt CUDA target, `1` suppresses norm and glue group-sum writes that its projections do not consume. Affine drafts and learning keep their required writes |
+diff --git a/zig/src/families/ling/mtp.zig b/zig/src/families/ling/mtp.zig
+index 2e6e9609dc..372a70edb8 100644
+--- a/zig/src/families/ling/mtp.zig
++++ b/zig/src/families/ling/mtp.zig
+@@ -10,8 +10,8 @@ const glue = @import("graph.zig").glue;
+ 
+ /// The longest chain one round drafts (TF_LING_MTP_DRAFTS).
+ pub const max_drafts = 6;
+-/// Drafts a round by default: the depth that priced best on code, chat, agent and report prompts (results/s1-mtp.md).
+-pub const default_drafts = 3;
++/// Drafts a round at most by default: deeper chains never priced ahead at TP=2 on the TFQ6 pack (results/s1-mtp.md).
++pub const default_drafts = 2;
+ 
+ /// The MTP layer's graph over a view of the weights (its layer alone, its norm as `norm`) and its scratch.
+ pub const Head = struct {
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index 8e543fd663..8f097f8099 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -10,5 +10,5 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a8 (default), a16, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
+     .{ .name = "TF_LING_GRAPHS", .scope = .cuda, .kind = .u32, .max = 1, .forms = "1 (default: graphs) or 0" },
+-    .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (3)" },
++    .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (2)" },
+ };

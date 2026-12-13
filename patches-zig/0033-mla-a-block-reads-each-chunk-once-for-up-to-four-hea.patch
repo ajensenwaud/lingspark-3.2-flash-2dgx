@@ -1,0 +1,386 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 14:26:23 +1100
+Subject: [PATCH 33/58] mla: a block reads each chunk once for up to four head
+ tiles, same bits a tile
+
+tf_mla_chunks_rows_m2/m4 run tf_mla_chunks_r16's sums for up to four 16-head tiles of any rows a block: a decode
+row's 32 heads, or two rows of a window, read the chunk once instead of once a tile. Queries come from global as
+ldmatrix gives them, so the smem holds the keys. tf_mla_merge_rows is tf_glm_merge's dense loop a column block at a
+time, with eight chunks' loads ahead of their sums: at 256K it no longer waits on 512 loads in a row.
+---
+ zig/kernels/cuda/common/mla_rows.cuh | 223 +++++++++++++++++++++++++++
+ zig/kernels/cuda/mla.cu              |  22 +++
+ zig/src/cuda/mla.zig                 |  58 +++++++
+ 3 files changed, 303 insertions(+)
+ create mode 100644 zig/kernels/cuda/common/mla_rows.cuh
+
+diff --git a/zig/kernels/cuda/common/mla_rows.cuh b/zig/kernels/cuda/common/mla_rows.cuh
+new file mode 100644
+index 0000000000..428ba0515c
+--- /dev/null
++++ b/zig/kernels/cuda/common/mla_rows.cuh
+@@ -0,0 +1,223 @@
++// tf_mla_chunks_r16's sums with each chunk read once a block: a block takes up to MT 16-head tiles, any rows'.
++// Each tile's scores, softmax steps and value sums run in the one-tile kernel's order, so its partials are the same
++// bits; queries come from global (their fragments as ldmatrix gives them), which frees the smem for more tiles.
++#pragma once
++
++#include "common/mla.cuh"
++
++namespace mla_rows {
++
++using namespace glm_attn;
++constexpr int RW = 64, KW = LW + RW;
++
++// kv double buffer, then p [MT * 16][32], then red [MT * 16][4] and stat [2][MT * 16] in fp32
++template <int MT>
++constexpr int smem() {
++  return (2 * KT * KW + MT * 16 * KT) * 2 + (MT * 16 * 4 + 2 * MT * 16) * 4;
++}
++
++__device__ __forceinline__ uint32_t pair(const __nv_bfloat16* row, int col, bool ok) {
++  return ok ? __ldg(reinterpret_cast<const unsigned int*>(row + col)) : 0u;
++}
++
++// Block (_, MT tiles from y * MT, chunk z); tile i is row (y * MT + i) / ht's heads ((y * MT + i) % ht) * 16 ...
++template <int MT>
++__device__ void chunks(const __nv_bfloat16* qa, const __nv_bfloat16* lc, const int* pos, float* po, float* pm,
++                       float* pl, int64_t rows, int64_t heads, float scale) {
++  extern __shared__ __align__(16) unsigned char smem_rows[];
++  __nv_bfloat16* kvs = reinterpret_cast<__nv_bfloat16*>(smem_rows);
++  __nv_bfloat16* ps = kvs + 2 * KT * KW;
++  float* red = reinterpret_cast<float*>(ps + MT * 16 * KT);
++  float* stat = red + MT * 16 * 4;
++  const int t = threadIdx.x, lane = t & 31, warp = t >> 5, g = lane >> 2, q = lane & 3;
++  const int kg = warp & 3, hh = warp >> 2;
++  const int64_t ht = (heads + 15) / 16, t0 = (int64_t)blockIdx.y * MT, c = blockIdx.z, start = c * CH;
++  const int nt = (int)min((int64_t)MT, rows * ht - t0);
++  const int64_t p0 = pos[0], most = p0 + (t0 + nt - 1) / ht; // the block's last row sees the most keys
++  const bool live = start <= most;
++  auto row_of = [&](int i) { return (t0 + i) / ht; };
++  auto head_of = [&](int i) { return ((t0 + i) % ht) * 16; };
++  auto load_kv = [&](int tile) {
++    __nv_bfloat16* dst = kvs + (tile & 1) * KT * KW;
++    const int64_t first = start + tile * KT;
++    for (int idx = t; idx < KT * (KW / 8); idx += blockDim.x) {
++      const int key = idx / (KW / 8), u = idx % (KW / 8);
++      const int64_t ki = first + key;
++      const bool ok = ki <= most; // a row's own later keys hold p = 0, as the one-tile kernel's zeros
++      cp16(dst + wide<KW>(key, u), lc + (ok ? ki : 0) * KW + u * 8, ok);
++    }
++  };
++  float m[MT][2], l[MT][2], o[MT][8][4], sc[(MT + 1) / 2][4];
++  for (int i = 0; i < MT; ++i)
++    for (int e = 0; e < 2; ++e) m[i][e] = -INFINITY, l[i][e] = 0.0f;
++  for (int i = 0; i < MT; ++i)
++    for (int j = 0; j < 8; ++j)
++      for (int e = 0; e < 4; ++e) o[i][j][e] = 0.0f;
++  constexpr int tiles = CH / KT;
++  if (live) {
++    load_kv(0);
++    commit();
++    load_kv(1);
++    commit();
++  }
++  for (int tile = 0; live && tile < tiles; ++tile) {
++    if (tile + 1 < tiles)
++      wait<1>();
++    else
++      wait<0>();
++    __syncthreads();
++    const __nv_bfloat16* kv = kvs + (tile & 1) * KT * KW;
++    const int64_t first = start + tile * KT;
++#pragma unroll
++    for (int k = 0; k < (MT + 1) / 2; ++k) { // warps 0-3 score tiles 0, 2, ..., warps 4-7 tiles 1, 3, ...
++      const int i = 2 * k + hh;
++      if (i >= nt) continue;
++      const int64_t h = head_of(i) + g, limit = p0 + row_of(i);
++      const __nv_bfloat16* q0 = qa + (row_of(i) * heads + h) * KW;
++      const __nv_bfloat16* q8 = q0 + 8 * KW;
++      const bool ok0 = h < heads, ok8 = h + 8 < heads;
++      float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++#pragma unroll 4
++      for (int kk = 0; kk < KW; kk += 32) {
++        uint32_t a0[4], a1[4], b[4];
++        a0[0] = pair(q0, kk + 2 * q, ok0), a0[1] = pair(q8, kk + 2 * q, ok8);
++        a0[2] = pair(q0, kk + 8 + 2 * q, ok0), a0[3] = pair(q8, kk + 8 + 2 * q, ok8);
++        a1[0] = pair(q0, kk + 16 + 2 * q, ok0), a1[1] = pair(q8, kk + 16 + 2 * q, ok8);
++        a1[2] = pair(q0, kk + 24 + 2 * q, ok0), a1[3] = pair(q8, kk + 24 + 2 * q, ok8);
++        ldm4<false>(b, kv + wide<KW>(kg * 8 + (lane & 7), (kk >> 3) + (lane >> 3)));
++        glm_router::mma16816(acc, a0, b);
++        glm_router::mma16816(acc, a1, b + 2);
++      }
++      float* s = sc[k];
++      for (int e = 0; e < 2; ++e) {
++        const bool ok = first + kg * 8 + q * 2 + e <= limit;
++        s[e] = ok ? __fmul_rn(acc[e], scale) : -INFINITY;
++        s[e + 2] = ok ? __fmul_rn(acc[e + 2], scale) : -INFINITY;
++      }
++      for (int hf = 0; hf < 2; ++hf) {
++        const float mx = quad_max(fmaxf(s[hf * 2], s[hf * 2 + 1]));
++        if (q == 0) red[(i * 16 + hf * 8 + g) * 4 + kg] = mx;
++      }
++    }
++    __syncthreads();
++    if (t < MT * 64) {
++      float v = red[t];
++      v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 2));
++      v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 1));
++      if ((t & 3) == 0) stat[t / 4] = v;
++    }
++    __syncthreads();
++    float alpha[MT][2];
++#pragma unroll
++    for (int i = 0; i < MT; ++i)
++      for (int hf = 0; hf < 2; ++hf) {
++        const float tm = stat[i * 16 + hf * 8 + g];
++        const bool active = tm != -INFINITY;
++        const float nm = active ? fmaxf(m[i][hf], tm) : m[i][hf];
++        alpha[i][hf] = active ? (m[i][hf] == -INFINITY ? 0.0f : glm_triton::exp_approx(m[i][hf] - nm)) : 1.0f;
++        if ((i & 1) == hh && i < nt) {
++          const int64_t limit = p0 + row_of(i);
++          float p[2];
++          for (int e = 0; e < 2; ++e) {
++            const bool ok = first + kg * 8 + q * 2 + e <= limit;
++            p[e] = active && ok ? glm_triton::exp_approx(sc[i >> 1][hf * 2 + e] - nm) : 0.0f;
++          }
++          const int hr = i * 16 + hf * 8 + g, col = kg * 8 + q * 2;
++          *reinterpret_cast<__nv_bfloat162*>(ps + narrow(hr, col >> 3) + (col & 7)) = __floats2bfloat162_rn(p[0], p[1]);
++          const float s = quad_sum(p[0] + p[1]);
++          if (q == 0) red[hr * 4 + kg] = s;
++        }
++        m[i][hf] = nm;
++      }
++    __syncthreads();
++    if (t < MT * 64) {
++      float v = red[t];
++      v = v + __shfl_xor_sync(0xffffffffu, v, 2);
++      v = v + __shfl_xor_sync(0xffffffffu, v, 1);
++      if ((t & 3) == 0) stat[MT * 16 + t / 4] = v;
++    }
++#pragma unroll
++    for (int i = 0; i < MT; ++i)
++      for (int j = 0; j < 8; ++j)
++        for (int e = 0; e < 4; ++e) o[i][j][e] = __fmul_rn(o[i][j][e], alpha[i][e / 2]);
++#pragma unroll
++    for (int k16 = 0; k16 < KT; k16 += 16) {
++      uint32_t a[MT][4];
++#pragma unroll
++      for (int i = 0; i < MT; ++i)
++        if (i < nt) ldm4<false>(a[i], ps + narrow(i * 16 + (lane & 15), (k16 >> 3) + (lane >> 4)));
++#pragma unroll
++      for (int j = 0; j < 8; j += 2) {
++        uint32_t b[4];
++        ldm4<true>(b, kv + wide<KW>(k16 + (lane & 15), ((warp * 64 + j * 8) >> 3) + (lane >> 4)));
++#pragma unroll
++        for (int i = 0; i < MT; ++i) {
++          if (i >= nt) continue;
++          glm_router::mma16816(o[i][j], a[i], b);
++          glm_router::mma16816(o[i][j + 1], a[i], b + 2);
++        }
++      }
++    }
++    __syncthreads();
++#pragma unroll
++    for (int i = 0; i < MT; ++i)
++      for (int hf = 0; hf < 2; ++hf) l[i][hf] = __fmaf_rn(l[i][hf], alpha[i][hf], stat[MT * 16 + i * 16 + hf * 8 + g]);
++    if (tile + 2 < tiles) load_kv(tile + 2);
++    commit();
++  }
++#pragma unroll
++  for (int i = 0; i < MT; ++i) {
++    if (i >= nt) continue;
++    for (int e = 0; e < 4; ++e) {
++      const int64_t hd = head_of(i) + g + (e / 2) * 8;
++      if (hd >= heads) continue;
++      const int64_t base = (c * rows + row_of(i)) * heads + hd;
++      for (int j = 0; j < 8; ++j) po[base * LW + warp * 64 + j * 8 + q * 2 + e % 2] = o[i][j][e];
++      if (warp == 0 && q == 0 && e % 2 == 0) {
++        pm[base] = m[i][e / 2];
++        pl[base] = l[i][e / 2];
++      }
++    }
++  }
++}
++
++// tf_glm_merge's sums (dense) a column at a time: block (row, head, 128 columns) of 32 threads, 4 columns a thread,
++// PF chunks' partials loaded before they are merged in order, so a long cache's chunks are not a load each.
++template <int PF>
++__device__ __forceinline__ void merge(const float* po, const float* pm, const float* pl, __nv_bfloat16* out,
++                                      int64_t rows, int64_t heads, int nch) {
++  const int64_t r = blockIdx.x, h = blockIdx.y;
++  const int k0 = blockIdx.z * 128 + threadIdx.x * 4;
++  float m = -INFINITY, l = 0.0f, o[4] = {0.0f, 0.0f, 0.0f, 0.0f};
++  for (int c0 = 0; c0 < nch; c0 += PF) {
++    float cm[PF], cl[PF];
++    float4 v[PF];
++#pragma unroll
++    for (int i = 0; i < PF; ++i) {
++      const int64_t base = ((int64_t)min(c0 + i, nch - 1) * rows + r) * heads + h;
++      cm[i] = pm[base], cl[i] = pl[base];
++      v[i] = __ldg(reinterpret_cast<const float4*>(po + base * LW + k0));
++    }
++#pragma unroll
++    for (int i = 0; i < PF; ++i) {
++      const int c = c0 + i;
++      if (c >= nch) break;
++      const float x[4] = {v[i].x, v[i].y, v[i].z, v[i].w};
++      const bool active = cl[i] > 0.0f;
++      const float nm = active ? fmaxf(m, cm[i]) : m;
++      const float b = active ? glm_triton::exp_approx(cm[i] - nm) : 0.0f;
++      if (c == 0) {
++        for (int j = 0; j < 4; ++j) o[j] = __fmaf_rn(b, x[j], 0.0f);
++        l = __fmaf_rn(b, cl[i], 0.0f);
++      } else {
++        const float a = active ? (m == -INFINITY ? 0.0f : glm_triton::exp_approx(m - nm)) : 1.0f;
++        for (int j = 0; j < 4; ++j) o[j] = __fmaf_rn(o[j], a, __fmul_rn(b, x[j]));
++        l = __fmaf_rn(l, a, __fmul_rn(b, cl[i]));
++      }
++      m = nm;
++    }
++  }
++  for (int j = 0; j < 4; ++j) out[(r * heads + h) * LW + k0 + j] = __float2bfloat16_rn(glm_triton::div_full(o[j], l));
++}
++
++}  // namespace mla_rows
+diff --git a/zig/kernels/cuda/mla.cu b/zig/kernels/cuda/mla.cu
+index 676ba98f4f..673f6e1049 100644
+--- a/zig/kernels/cuda/mla.cu
++++ b/zig/kernels/cuda/mla.cu
+@@ -3,6 +3,7 @@
+ #include <stdint.h>
+ 
+ #include "common/mla.cuh"
++#include "common/mla_rows.cuh"
+ 
+ // The 16-head chunk tiles over 576-wide q and keys (the latent, then 64 roped columns), in wide_smem<16, 64>() bytes.
+ extern "C" __global__ void __launch_bounds__(256)
+@@ -20,6 +21,27 @@ extern "C" __global__ void __launch_bounds__(256)
+                                              nullptr, 0, nullptr, world, rank);
+ }
+ 
++// tf_mla_chunks_r16's tiles, up to MT a block, so a block reads its chunk once for all of them: grid (1, tiles / MT,
++// chunks). The tiles run a row's 16-head tiles, then the next row's; each tile's partials as tf_mla_chunks_r16's.
++extern "C" __global__ void __launch_bounds__(256)
++    tf_mla_chunks_rows_m2(const __nv_bfloat16* qa, const __nv_bfloat16* lc, const int* pos, float* po, float* pm,
++                          float* pl, int64_t rows, int64_t heads, float scale) {
++  mla_rows::chunks<2>(qa, lc, pos, po, pm, pl, rows, heads, scale);
++}
++
++extern "C" __global__ void __launch_bounds__(256)
++    tf_mla_chunks_rows_m4(const __nv_bfloat16* qa, const __nv_bfloat16* lc, const int* pos, float* po, float* pm,
++                          float* pl, int64_t rows, int64_t heads, float scale) {
++  mla_rows::chunks<4>(qa, lc, pos, po, pm, pl, rows, heads, scale);
++}
++
++// tf_glm_merge's dense sums, block (row, head, 128 columns) of 32: eight chunks' loads ahead of their sums.
++extern "C" __global__ void __launch_bounds__(32)
++    tf_mla_merge_rows(const float* po, const float* pm, const float* pl, __nv_bfloat16* out, int64_t rows,
++                      int64_t heads, int nch) {
++  mla_rows::merge<8>(po, pm, pl, out, rows, heads, nch);
++}
++
+ // One rank's chunks of a split cache merged into one (o, m, l in fp32), block (row, head) of 128.
+ extern "C" __global__ void __launch_bounds__(128)
+     tf_mla_merge_part(const float* po, const float* pm, const float* pl, float* qo, float* qm, float* ql, int64_t rows,
+diff --git a/zig/src/cuda/mla.zig b/zig/src/cuda/mla.zig
+index 934f481c86..2216fbbe21 100644
+--- a/zig/src/cuda/mla.zig
++++ b/zig/src/cuda/mla.zig
+@@ -46,6 +46,20 @@ pub fn chunksSmem(comptime hb: u32) u32 {
+     return (hb * 576 + 2 * 32 * 576 + hb * 32) * 2 + (hb * 4 + 2 * hb) * 4;
+ }
+ 
++/// mla_rows::smem<mt>(): the chunk tiles with queries read from global, so the smem holds keys and mt tiles' p.
++pub fn rowsSmem(mt: u32) u32 {
++    return (2 * 32 * 576 + mt * 16 * 32) * 2 + (mt * 16 * 4 + 2 * mt * 16) * 4;
++}
++
++/// The rows form's blocks a chunk: rows x 16-head tiles, up to `mt` (2 or 4) a block, so each block reads it once.
++pub const RowsGrid = struct { mt: u32, blocks: u32 };
++
++pub fn rowsGrid(rows: usize, heads: usize) RowsGrid {
++    const t = rows * cdiv(heads, heads_tile);
++    const mt: u32 = if (t <= 2) 2 else 4;
++    return .{ .mt = mt, .blocks = cdiv(t, mt) };
++}
++
+ /// The rope's inv_freq: theta^(-2i / 64) for i < 32, from float64 rounded to fp32.
+ pub fn ropeFreqs(theta: f64) [rope_width / 2]f32 {
+     var f: [rope_width / 2]f32 = undefined;
+@@ -77,6 +91,8 @@ pub const Mla = struct {
+     gate_fn: Function,
+     expand_v_256_fn: Function,
+     merge_sink_fn: Function,
++    chunks_rows_fn: [2]Function, // tf_mla_chunks_rows_m2, _m4
++    merge_rows_fn: Function,
+ 
+     pub fn load(d: *const Driver) !Mla {
+         if (!kernels.available) return error.BuiltWithoutKernels;
+@@ -94,9 +110,13 @@ pub const Mla = struct {
+             .gate_fn = try mod.function("tf_mla_gate"),
+             .expand_v_256_fn = try mod.function("tf_mla_expand_v_256"),
+             .merge_sink_fn = try mod.function("tf_mla_merge_sink"),
++            .chunks_rows_fn = .{ try mod.function("tf_mla_chunks_rows_m2"), try mod.function("tf_mla_chunks_rows_m4") },
++            .merge_rows_fn = try mod.function("tf_mla_merge_rows"),
+         };
+         try m.chunks_fn.allowDynamicShared(chunksSmem(heads_tile));
+         try m.chunks_split_fn.allowDynamicShared(chunksSmem(heads_tile));
++        try m.chunks_rows_fn[0].allowDynamicShared(rowsSmem(2));
++        try m.chunks_rows_fn[1].allowDynamicShared(rowsSmem(4));
+         return m;
+     }
+ 
+@@ -157,6 +177,35 @@ pub const Mla = struct {
+         try launch_.launch(m.chunks_fn, .{ .grid = .{ .x = @intCast(rows), .y = cdiv(heads, heads_tile), .z = @intCast(nch) }, .block = .{ .x = 256 }, .shared = chunksSmem(heads_tile) }, s, &a);
+     }
+ 
++    /// chunks' partials (same bits a tile) with each chunk read once a block of up to four tiles, a linear cache.
++    pub fn chunksRows(
++        m: *const Mla,
++        s: Stream,
++        qa: u64,
++        cache: u64,
++        pos: u64,
++        p: Partials,
++        rows: usize,
++        heads: usize,
++        nch: usize,
++        scale: f32,
++    ) !void {
++        const g = rowsGrid(rows, heads);
++        var a: Args = .{};
++        inline for (.{ qa, cache, pos, p.po, p.pm, p.pl, i64of(rows), i64of(heads), scale }) |v| a.add(v);
++        const f = m.chunks_rows_fn[@intFromBool(g.mt == 4)];
++        const grid: launch_.Dim3 = .{ .x = 1, .y = g.blocks, .z = @intCast(nch) };
++        try launch_.launch(f, .{ .grid = grid, .block = .{ .x = 256 }, .shared = rowsSmem(g.mt) }, s, &a);
++    }
++
++    /// GLM's dense merge (same bits) into bf16 rows, a block a row, head and 128 columns, loads eight chunks ahead.
++    pub fn mergeRows(m: *const Mla, s: Stream, p: Partials, out: u64, rows: usize, heads: usize, nch: usize) !void {
++        var a: Args = .{};
++        inline for (.{ p.po, p.pm, p.pl, out, i64of(rows), i64of(heads), cint(nch) }) |v| a.add(v);
++        const grid: launch_.Dim3 = .{ .x = @intCast(rows), .y = @intCast(heads), .z = latent_width / 128 };
++        try launch_.launch(m.merge_rows_fn, .{ .grid = grid, .block = .{ .x = 32 } }, s, &a);
++    }
++
+     /// The chunk tiles over a split cache: this rank's `nch` chunks (chunk z * world + rank of the positions) into `p`.
+     pub fn chunksSplit(m: *const Mla, s: Stream, qa: u64, cache: u64, pos: u64, p: Partials, rows: usize, heads: usize, nch: usize, scale: f32, world: usize, rank: usize) !void {
+         if (nch == 0 or rows == 0) return;
+@@ -192,6 +241,15 @@ pub const Mla = struct {
+     }
+ };
+ 
++test "mla: the rows form puts up to four 16-head tiles in a block and fits a GB10 block's smem" {
++    try std.testing.expectEqual(RowsGrid{ .mt = 2, .blocks = 1 }, rowsGrid(1, 32)); // a decode row: one block a chunk
++    try std.testing.expectEqual(RowsGrid{ .mt = 4, .blocks = 1 }, rowsGrid(2, 32));
++    try std.testing.expectEqual(RowsGrid{ .mt = 4, .blocks = 2 }, rowsGrid(3, 32));
++    try std.testing.expectEqual(RowsGrid{ .mt = 4, .blocks = 32 }, rowsGrid(128, 8));
++    try std.testing.expectEqual(@as(u32, 79360), rowsSmem(4));
++    try std.testing.expect(rowsSmem(4) <= 99 * 1024);
++}
++
+ test "mla: the roped chunk tiles fit the 99 KiB a GB10 block may take, and other widths are refused" {
+     try std.testing.expectEqual(@as(u32, 93568), chunksSmem(heads_tile)); // common/mla.cuh's wide_smem<16, 64>()
+     try std.testing.expect(chunksSmem(heads_tile) <= 99 * 1024);

@@ -1,0 +1,328 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sun, 13 Dec 2026 15:00:38 +1100
+Subject: [PATCH 58/58] tests: time an MLA prompt chunk to 256K in
+ ling-prefill-bench
+
+---
+ zig/tests/cuda/ling_prefill_bench.zig | 271 ++++++++++++++++++++++++++
+ zig/tests/cuda/ling_tp.zig            |   2 +-
+ zig/tests/cuda/main.zig               |   1 +
+ zig/tests/cuda/main_usage.zig         |   1 +
+ 4 files changed, 274 insertions(+), 1 deletion(-)
+ create mode 100644 zig/tests/cuda/ling_prefill_bench.zig
+
+diff --git a/zig/tests/cuda/ling_prefill_bench.zig b/zig/tests/cuda/ling_prefill_bench.zig
+new file mode 100644
+index 0000000000..5e968300a9
+--- /dev/null
++++ b/zig/tests/cuda/ling_prefill_bench.zig
+@@ -0,0 +1,271 @@
++//! `ling-prefill-bench`: one 1,024-row prompt chunk's MLA attention for one layer at Ling-3.2-flash's TP=2 rank
++//! shapes (32 heads) on one GB10, at depths 4K to 256K over an 8-bit latent cache. Each 1,024-key block turns its
++//! 8-bit rows back to bf16, rebuilds the keys and values through kv_b, then runs the flash tiles. The keys come from
++//! kv_b on the decode lane (today's form) or from tf_ling_kvb on tensor cores. Prints each step's time, each depth's
++//! chunk, the outputs' closeness, and whether a chunk cut in two leaves every row's bytes as one chunk does.
++const std = @import("std");
++const cuda = @import("cuda");
++const check = @import("check.zig");
++
++const tf6 = cuda.tfq6;
++const fmt = cuda.tfq3_format.tfq6;
++
++const H = 32; // MLA heads a rank
++const lw = 512;
++const kw = 576; // latent row: 512 + the roped 64
++const kvn = H * 256; // kv_b's outputs a rank: nope 128 and v 128 a head
++const rows = 1024; // a prompt chunk
++const kb = 1024; // keys a block (the 8-bit cache's b.rows)
++const depths = [_]usize{ 4096, 32768, 131072, 262144 - rows };
++const smem_pattn: u32 = 2 * 64 * (24 + 16) * 16;
++const reps = 3;
++
++const Bench = struct {
++    s: cuda.Stream,
++    k6: *tf6.Kernels,
++    mla: *cuda.mla.Mla,
++    pattn: cuda.Function,
++    kvb: cuda.Function,
++    w: tf6.DenseWeight,
++    wk: u64,
++    wv: u64,
++    cache: u64, // 8-bit rows, cuda.mla.row8 bytes each
++    lat: u64, // bf16 [kb][576]
++    qa: u64, // bf16 [kb][H][256]
++    q: u64, // bf16 [rows][H][192]
++    co: u64,
++    cm: u64,
++    cl: u64,
++    out: u64, // bf16 [rows][H][128]
++
++    fn keys(b: *const Bench, lane: bool, n: usize) !void {
++        if (lane) return b.k6.matvecDecodeA16(b.s, b.w, b.lat, kw, b.qa, kvn, n, 1, false, false);
++        var x: cuda.Args = .{};
++        inline for (.{ b.lat, b.wk, b.wv, b.qa }) |v| x.add(v);
++        inline for (.{ n, kw, H }) |v| x.add(@as(c_int, @intCast(v)));
++        const grid: cuda.launch.Dim3 = .{ .x = @intCast((n + 127) / 128), .y = 2 * H };
++        try cuda.launch.launch(b.kvb, .{ .grid = grid, .block = .{ .x = 256 } }, b.s, &x);
++    }
++
++    fn attend(b: *const Bench, r0: usize, m: usize, n: usize, k0: usize, pos: usize, first: bool, last: bool) !void {
++        var x: cuda.Args = .{};
++        inline for (.{ b.q + r0 * H * 192 * 2, b.qa, b.lat, b.co + r0 * H * 128 * 4, b.cm + r0 * H * 4 }) |v| x.add(v);
++        inline for (.{ b.cl + r0 * H * 4, b.out + r0 * H * 128 * 2 }) |v| x.add(v);
++        inline for (.{ m, H, n, k0, pos }) |v| x.add(@as(c_int, @intCast(v)));
++        x.add(@as(f32, 1.0 / @sqrt(192.0)));
++        x.add(@as(c_int, @intFromBool(first)));
++        x.add(@as(c_int, @intFromBool(last)));
++        const grid: cuda.launch.Dim3 = .{ .x = @intCast((m + 127) / 128), .y = H };
++        try cuda.launch.launch(b.pattn, .{ .grid = grid, .block = .{ .x = 256 }, .shared = smem_pattn }, b.s, &x);
++    }
++
++    /// Rows r0 .. r0 + m of a chunk at `pos` over every key up to their own, `blk` keys a block (block_mla_prompt).
++    fn chunk(b: *const Bench, lane: bool, r0: usize, m: usize, pos: usize, blk: usize) !void {
++        const end = pos + m;
++        var k0: usize = 0;
++        while (k0 < end) : (k0 += blk) {
++            const n = @min(blk, end - k0);
++            try b.mla.latRead8(b.s, b.cache + k0 * cuda.mla.row8, b.lat, n);
++            try b.keys(lane, n);
++            try b.attend(r0, m, n, k0, pos, k0 == 0, k0 + blk >= end);
++        }
++    }
++};
++
++fn timed(gpu: check.Gpu, s: cuda.Stream, comptime f: anytype, args: anytype, iters: usize) !f64 {
++    var t: [reps]f64 = undefined;
++    try @call(.auto, f, args);
++    try s.synchronize();
++    for (&t) |*x| {
++        const t0 = check.now(gpu.io);
++        for (0..iters) |_| try @call(.auto, f, args);
++        try s.synchronize();
++        x.* = @as(f64, @floatFromInt(check.now(gpu.io) - t0)) / 1e6 / @as(f64, @floatFromInt(iters));
++    }
++    return check.median(&t);
++}
++
++fn bf(v: u16) f32 {
++    return @bitCast(@as(u32, v) << 16);
++}
++
++/// Max abs error, max abs error over the reference's max magnitude, and relative L2 of `got` against `want`.
++fn close(got: []const u16, want: []const u16) [3]f64 {
++    var mx: f64 = 0;
++    var ref: f64 = 0;
++    var e2: f64 = 0;
++    var r2: f64 = 0;
++    for (got, want) |g, w| {
++        const d = @as(f64, bf(g)) - bf(w);
++        mx = @max(mx, @abs(d));
++        ref = @max(ref, @abs(@as(f64, bf(w))));
++        e2 += d * d;
++        r2 += @as(f64, bf(w)) * bf(w);
++    }
++    return .{ mx, mx / ref, @sqrt(e2 / r2) };
++}
++
++pub fn run(gpu: check.Gpu) !void {
++    var arena = std.heap.ArenaAllocator.init(gpu.gpa);
++    defer arena.deinit();
++    const a = arena.allocator();
++    var s = try cuda.Stream.init(gpu.d, false);
++    defer s.deinit();
++    var k6 = try tf6.Kernels.load(gpu.d);
++    defer k6.unload();
++    var mla = try cuda.mla.Mla.load(gpu.d);
++    defer mla.unload();
++    var mod = try cuda.Module.load(gpu.d, cuda.kernels.ling_glue);
++    defer mod.unload();
++    const pattn = try mod.function("tf_ling_pattn");
++    try pattn.allowDynamicShared(smem_pattn);
++    var prng = std.Random.DefaultPrng.init(0x1a7e);
++    const rng = prng.random();
++    var bufs: std.ArrayList(cuda.DeviceBuffer) = .empty;
++    defer for (bufs.items) |*x| x.free();
++
++    // kv_b at the pack's MLA rate (5 bits), random words; its bf16 copies through the lane on identity rows (absorbOf)
++    const wn = try a.alloc(u32, @intCast(try fmt.tensorU32Words(kvn, lw, 10)));
++    rng.bytes(std.mem.sliceAsBytes(wn));
++    const sc = try a.alloc(u16, @intCast(fmt.matScales(kvn, lw)));
++    for (sc) |*v| v.* = @bitCast(@as(f16, @floatCast(0.01 + rng.float(f32) * 0.02)));
++    const sv = try a.alloc(u16, kvn + lw);
++    for (sv) |*v| v.* = @bitCast(@as(f16, @floatCast(0.5 + rng.float(f32))));
++    const w: tf6.DenseWeight = .{
++        .words = try up(gpu, a, &bufs, std.mem.sliceAsBytes(wn)),
++        .scales = try up(gpu, a, &bufs, std.mem.sliceAsBytes(sc)),
++        .su = try up(gpu, a, &bufs, std.mem.sliceAsBytes(sv[0..lw])),
++        .sv = try up(gpu, a, &bufs, std.mem.sliceAsBytes(sv[lw..])),
++        .n = kvn,
++        .k = lw,
++        .rate_x2 = 10,
++    };
++    const eye = try a.alloc(u16, lw * lw);
++    @memset(eye, 0);
++    for (0..lw) |i| eye[i * lw + i] = 0x3f80;
++    const eyed = try up(gpu, a, &bufs, std.mem.sliceAsBytes(eye));
++    const wt = try alloc(gpu, a, &bufs, lw * kvn * 2);
++    try k6.matvecDecodeA16(s, w, eyed, lw, wt, kvn, lw, 1, false, false);
++    try s.synchronize();
++    const t = try a.alloc(u16, lw * kvn);
++    try download(gpu, wt, t);
++    const wkv = try a.alloc(u16, 2 * H * 128 * lw); // wk [H][128][512], then wv
++    for (0..H) |h| for (0..256) |j| for (0..lw) |c| {
++        const at = if (j < 128) (h * 128 + j) * lw + c else H * 128 * lw + (h * 128 + j - 128) * lw + c;
++        wkv[at] = t[c * kvn + h * 256 + j];
++    };
++    const wkvd = try up(gpu, a, &bufs, std.mem.sliceAsBytes(wkv));
++
++    // the 8-bit cache: codes clear of E4M3's NaN, both scales 1
++    const total = depths[depths.len - 1] + rows;
++    const cache = try a.alloc(u8, total * cuda.mla.row8);
++    rng.bytes(cache);
++    for (0..total) |r| {
++        const row = cache[r * cuda.mla.row8 ..][0..cuda.mla.row8];
++        for (row[0..kw]) |*x| x.* &= 0xb7;
++        @memcpy(row[kw .. kw + 8], std.mem.sliceAsBytes(&[2]f32{ 1.0, 1.0 }));
++    }
++    const q = try a.alloc(u16, rows * H * 192);
++    for (q) |*v| v.* = @truncate(@as(u32, @bitCast(rng.float(f32) * 2 - 1)) >> 16);
++    const b: Bench = .{
++        .s = s,
++        .k6 = &k6,
++        .mla = &mla,
++        .pattn = pattn,
++        .kvb = try mod.function("tf_ling_kvb"),
++        .w = w,
++        .wk = wkvd,
++        .wv = wkvd + H * 128 * lw * 2,
++        .cache = try up(gpu, a, &bufs, cache),
++        .lat = try alloc(gpu, a, &bufs, 2 * kb * kw * 2),
++        .qa = try alloc(gpu, a, &bufs, 2 * kb * kvn * 2),
++        .q = try up(gpu, a, &bufs, std.mem.sliceAsBytes(q)),
++        .co = try alloc(gpu, a, &bufs, rows * H * 128 * 4),
++        .cm = try alloc(gpu, a, &bufs, rows * H * 4),
++        .cl = try alloc(gpu, a, &bufs, rows * H * 4),
++        .out = try alloc(gpu, a, &bufs, rows * H * 128 * 2),
++    };
++
++    // one block's steps: interior keys every row sees (first = last = false), then the chunk's own diagonal block
++    const mac_kvb: f64 = @as(f64, kb) * lw * kvn;
++    const mac_att: f64 = @as(f64, rows) * kb * H * (192 + 128);
++    const t_lat = try timed(gpu, s, cuda.mla.Mla.latRead8, .{ &mla, s, b.cache, b.lat, kb }, 20);
++    const t_lane = try timed(gpu, s, Bench.keys, .{ &b, true, kb }, 5);
++    const t_kvb = try timed(gpu, s, Bench.keys, .{ &b, false, kb }, 20);
++    const t_int = try timed(gpu, s, Bench.attend, .{ &b, 0, rows, kb, 0, 8 * kb, false, false }, 10);
++    const t_diag = try timed(gpu, s, Bench.attend, .{ &b, 0, rows, kb, 0, 0, false, false }, 10);
++    std.debug.print("BENCH prefill block of {d} keys: lat8 read {d:.3} ms, kv_b lane {d:.3} ms ({d:.1} TFLOP/s), " ++
++        "kv_b tiles {d:.3} ms ({d:.1} TFLOP/s), attention {d:.3} ms ({d:.1} TFLOP/s), diagonal {d:.3} ms\n", .{
++        kb, t_lat, t_lane, 2 * mac_kvb / t_lane / 1e9, t_kvb, 2 * mac_kvb / t_kvb / 1e9, t_int,
++        2 * mac_att / t_int / 1e9, t_diag,
++    });
++
++    // closeness of the keys, and of a chunk's outputs at two depths: lane (today) against tiles
++    const n_out = rows * H * 128;
++    const ref = try a.alloc(u16, @max(kb * kvn, n_out));
++    const got = try a.alloc(u16, @max(kb * kvn, n_out));
++    try mla.latRead8(s, b.cache, b.lat, kb);
++    try b.keys(true, kb);
++    try s.synchronize();
++    try download(gpu, b.qa, ref[0 .. kb * kvn]);
++    try b.keys(false, kb);
++    try s.synchronize();
++    try download(gpu, b.qa, got[0 .. kb * kvn]);
++    const ck = close(got[0 .. kb * kvn], ref[0 .. kb * kvn]);
++    std.debug.print("BENCH prefill keys tiles vs lane: max abs {e:.3}, max rel {e:.3}, rel L2 {e:.3}\n", .{
++        ck[0], ck[1], ck[2],
++    });
++    // the same keys in launches of 128 and 896 rows: each key's bytes as in one launch
++    try b.keys(false, 128);
++    try s.synchronize();
++    const part = try a.alloc(u16, kb * kvn);
++    try download(gpu, b.qa, part);
++    const same_keys = std.mem.eql(u16, part[0 .. 128 * kvn], got[0 .. 128 * kvn]);
++    var bad: usize = @intFromBool(!same_keys);
++    for ([_]usize{ 4096, 32768 }) |d| {
++        try b.chunk(true, 0, rows, d, kb);
++        try s.synchronize();
++        try download(gpu, b.out, ref[0..n_out]);
++        try b.chunk(false, 0, rows, d, kb);
++        try s.synchronize();
++        try download(gpu, b.out, got[0..n_out]);
++        const c = close(got[0..n_out], ref[0..n_out]);
++        // chunked == whole: rows 0-511 then 512-1023 as their own chunks, 512 keys a block
++        try b.chunk(false, 0, 512, d, 512);
++        try b.chunk(false, 512, 512, d + 512, 512);
++        try s.synchronize();
++        try download(gpu, b.out, part[0..n_out]);
++        const same = std.mem.eql(u16, part[0..n_out], got[0..n_out]);
++        bad += @intFromBool(!same);
++        std.debug.print("BENCH prefill output at {d}: tiles vs lane max abs {e:.3}, max rel {e:.3}, rel L2 {e:.3}; " ++
++            "two chunks == one: {any}\n", .{ d, c[0], c[1], c[2], same });
++    }
++
++    for (depths) |d| {
++        const lane = try timed(gpu, s, Bench.chunk, .{ &b, true, 0, rows, d, kb }, 1);
++        const tiles = try timed(gpu, s, Bench.chunk, .{ &b, false, 0, rows, d, kb }, 1);
++        std.debug.print("BENCH prefill chunk at {d}: lane {d:.1} ms, tiles {d:.1} ms ({d:.2}x); " ++
++            "9 layers a token: {d:.3} -> {d:.3} ms\n", .{
++            d, lane, tiles, lane / tiles, 9 * lane / rows, 9 * tiles / rows,
++        });
++    }
++    try check.expect(bad == 0, "ling-prefill-bench: {d} cases where a cut changes a row's bytes", .{bad});
++    check.pass("ling-prefill-bench: keys and rows equal however the chunk is cut", .{});
++}
++
++fn up(gpu: check.Gpu, a: std.mem.Allocator, bufs: *std.ArrayList(cuda.DeviceBuffer), bytes: []const u8) !u64 {
++    const d = try cuda.DeviceBuffer.fromHost(gpu.d, bytes);
++    try bufs.append(a, d);
++    return d.ptr;
++}
++
++fn alloc(gpu: check.Gpu, a: std.mem.Allocator, bufs: *std.ArrayList(cuda.DeviceBuffer), len: usize) !u64 {
++    const d = try cuda.DeviceBuffer.alloc(gpu.d, len);
++    try bufs.append(a, d);
++    return d.ptr;
++}
++
++fn download(gpu: check.Gpu, ptr: u64, out: []u16) !void {
++    const d: cuda.DeviceBuffer = .{ .d = gpu.d, .ptr = ptr, .len = out.len * 2 };
++    try d.download(0, std.mem.sliceAsBytes(out));
++}
+diff --git a/zig/tests/cuda/ling_tp.zig b/zig/tests/cuda/ling_tp.zig
+index aafc9668b6..e8ccbbde27 100644
+--- a/zig/tests/cuda/ling_tp.zig
++++ b/zig/tests/cuda/ling_tp.zig
+@@ -86,7 +86,7 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+     const acts = &sw.tfq6.window;
+     if (dense) |v| acts.dense = std.meta.stringToEnum(@TypeOf(acts.dense), v) orelse return error.BadArgument;
+     if (moe) |v| acts.moe = std.meta.stringToEnum(@TypeOf(acts.moe), v) orelse return error.BadArgument;
+-    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .kv8 = sw.kv8, .tfq6 = sw.tfq6, .graphs = sw.graphs });
++    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .kv8 = sw.kv8, .kvb_lane = sw.kvb_lane, .tfq6 = sw.tfq6, .graphs = sw.graphs });
+     defer e.deinit();
+     var link: ?ling.tp.Link = null;
+     defer if (link) |*l| l.deinit();
+diff --git a/zig/tests/cuda/main.zig b/zig/tests/cuda/main.zig
+index 568c060e45..5bcd69557e 100644
+--- a/zig/tests/cuda/main.zig
++++ b/zig/tests/cuda/main.zig
+@@ -423,6 +423,7 @@ fn run(gpu: check.Gpu, cmd: []const u8, rest: []const [:0]const u8) !void {
+     if (std.mem.eql(u8, cmd, "tfq6-rows-contract")) return @import("contract_tfq6_rows.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "tfq6-rows-bench")) return @import("tfq6_rows_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "ling-vrow-bench")) return @import("ling_vrow_bench.zig").run(gpu);
++    if (std.mem.eql(u8, cmd, "ling-prefill-bench")) return @import("ling_prefill_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "mla-rows-bench")) return @import("mla_rows_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "kernel-contract")) return contract_tests.run(gpu, rest);
+     if (std.mem.eql(u8, cmd, "gb10-grouped-contract")) return @import("contract_gb10_many.zig").runAll(gpu);
+diff --git a/zig/tests/cuda/main_usage.zig b/zig/tests/cuda/main_usage.zig
+index 82708d5182..c34c3485fa 100644
+--- a/zig/tests/cuda/main_usage.zig
++++ b/zig/tests/cuda/main_usage.zig
+@@ -168,6 +168,7 @@ pub const usage =
+     \\  tfq6-rows-contract        TFQ6 A16 dense decode: each row bit-equal to its single-row launch, gates 1-4, the row-split control red
+     \\  tfq6-rows-bench           TFQ6 dense and expert kernels at Ling-3.2's rank shapes, 1-8 rows: microseconds and row equality
+     \\  ling-vrow-bench           Ling-3.2 window rows on one GPU: experts wide and grouped by expert, shared projections
++    \\  ling-prefill-bench        Ling-3.2 MLA prompt chunk on one GPU: kv_b on the lane or tf_ling_kvb, 4K to 256K
+     \\  mla-rows-bench            MLA decode attention forms timed against main's tiles, each row equal to its one row, 2K-256K
+     \\  exl3-tp2 <rank> <host:port> [dir]  EXL3 tensor parallel: rank shards vs the Python engine's, all-gathered (dir none skips them)
+     \\  exl3-tiles [DIR]          EXL3's tile candidate: codebooks and tiles bit-equal, FP64, rows through qlinear and Dense

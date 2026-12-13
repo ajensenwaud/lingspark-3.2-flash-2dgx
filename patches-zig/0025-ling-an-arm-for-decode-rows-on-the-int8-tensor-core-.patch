@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 22:54:36 +1100
+Subject: [PATCH 25/58] ling: an arm for decode rows on the int8 tensor-core
+ kernel
+
+---
+ zig/src/families/ling/graph.zig | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index dc9492b1b3..2861ddee29 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -131,8 +131,10 @@ pub const Tfq6Acts = struct {
+     /// the others are a check's arms. Projections: one read of the weights for the window, or a launch a row.
+     /// Routed experts: `wide` is every row's picks in one launch of the one-row kernels, `rows` a launch a row,
+     /// `batched` main's tiles by expert (rows that pick the same expert read it once).
++    /// `mma` is not one of them: decode rows that take int8 activations run the prompt's tensor-core kernel, whose
++    /// rows are each their own whatever the count, in place of the int8 decode kernel (a lossy arm against bf16).
+     pub const Window = struct {
+-        dense: enum { shared, rows } = .shared,
++        dense: enum { shared, rows, mma } = .shared,
+         moe: enum { wide, rows, batched } = .wide,
+     };
+ 
+@@ -211,7 +213,7 @@ pub const Ops = struct {
+             const take = @min(cap, rows - r);
+             try q.launchFwhtA8(o.s, x + r * ldx * 2, t.su, xi, xs, t.k, t.effK(), ldx, take, false);
+             const y = out + r * n * 2;
+-            if (o.prompt) try q.prefillA8FromQuant(o.s, t, xi, xs, y, n, take, false) else {
++            if (o.prompt or o.m.tfq6.window.dense == .mma) try q.prefillA8FromQuant(o.s, t, xi, xs, y, n, take, false) else {
+                 try q.matvecDecodeA8FromQuant(o.s, t, xi, xs, y, n, take, cuda.tfq6.pickSplitK(t.n, t.k, 1), false);
+             }
+         }

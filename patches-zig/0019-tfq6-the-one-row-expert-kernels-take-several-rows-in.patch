@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:51:06 +1100
+Subject: [PATCH 19/58] tfq6: the one-row expert kernels take several rows in
+ one launch
+
+---
+ zig/src/cuda/tfq6_moe.zig        | 1 +
+ zig/src/cuda/tfq6_moe_launch.zig | 5 +++--
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/zig/src/cuda/tfq6_moe.zig b/zig/src/cuda/tfq6_moe.zig
+index eddb6c3579..ef54c08838 100644
+--- a/zig/src/cuda/tfq6_moe.zig
++++ b/zig/src/cuda/tfq6_moe.zig
+@@ -32,6 +32,7 @@ pub const MoeLayer = struct {
+     total_experts: u32 = 0,
+     has_gate: bool = true,
+     prefers_a8: bool = false,
++    solo: bool = false, // A16: every row on the one-row kernels, one launch (each row's bytes its own one-row call's)
+ };
+ 
+ /// Owning GPU allocation for one TFQ routed MoE layer (full or rank-sliced for EP-in-TP).
+diff --git a/zig/src/cuda/tfq6_moe_launch.zig b/zig/src/cuda/tfq6_moe_launch.zig
+index 40f07a7393..c70946c47b 100644
+--- a/zig/src/cuda/tfq6_moe_launch.zig
++++ b/zig/src/cuda/tfq6_moe_launch.zig
+@@ -73,7 +73,8 @@ pub fn launchMoe(
+     if (act.ptr == 0) return error.Tfq6ScratchNotReserved;
+     const cap_rows = act.elements / (try std.math.mul(usize, top_k, l.inter));
+     if (cap_rows == 0) return error.Tfq6ScratchNotReserved;
+-    const can_batch = (l.prefers_a8 or rows >= 2) and l.experts <= max_batch_experts and k.moe_batch != null and k.moe_batch_slots >= top_k;
++    const many = rows >= 2 and !l.solo;
++    const can_batch = (l.prefers_a8 or many) and l.experts <= max_batch_experts and k.moe_batch != null and k.moe_batch_slots >= top_k;
+     if (l.prefers_a8 and !can_batch) return error.Tfq6ScratchNotReserved;
+     const step_cap: usize = if (can_batch) @min(cap_rows, k.moe_batch_slots / top_k) else cap_rows;
+     // x moves four elements at a time from each chunk's base (y's rows are whole multiples of 128)
+@@ -89,7 +90,7 @@ pub fn launchMoe(
+         const x_off = x + done * x_stride * in_elem;
+         const p_off = picks + done * @as(usize, pick_stride) * 4;
+         const ey_off = ey + done * @as(usize, out_slot_stride) * l.dims * out_elem;
+-        if (can_batch and (l.prefers_a8 or take >= 2)) {
++        if (can_batch and (l.prefers_a8 or (take >= 2 and !l.solo))) {
+             const batch_buf = k.moe_batch.?;
+             const run_a8 = l.prefers_a8;
+             const tile_bm: u32 = if (run_a8) tile_bm_prefill else pickTileBm(take, top_k, l.experts);

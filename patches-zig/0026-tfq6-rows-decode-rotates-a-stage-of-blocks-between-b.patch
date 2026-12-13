@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 03:22:50 +1100
+Subject: [PATCH 26/58] tfq6: rows decode rotates a stage of blocks between
+ barriers
+
+The rows kernel rotated one input block for its rows and waited on two
+barriers for every 128 columns, so each block's weight reads started
+late. It now rotates up to eight blocks a row at once, as the one-row
+kernel does. Each row's sums are unchanged.
+---
+ zig/kernels/cuda/tfq6_rows.cuh | 68 +++++++++++++++++++---------------
+ 1 file changed, 39 insertions(+), 29 deletions(-)
+
+diff --git a/zig/kernels/cuda/tfq6_rows.cuh b/zig/kernels/cuda/tfq6_rows.cuh
+index 656f1a8b07..42be6f08ed 100644
+--- a/zig/kernels/cuda/tfq6_rows.cuh
++++ b/zig/kernels/cuda/tfq6_rows.cuh
+@@ -5,8 +5,11 @@
+ 
+ constexpr uint32_t kTfq6RowsMax = 8u;
+ 
++// Rotated input blocks a stage holds, as (row, block) slots: 8 blocks a row up to 4 rows, 4 blocks past that.
++constexpr uint32_t kTfq6RowsSlots = 32u;
++
+ struct Tfq6RowsSmem {
+-    alignas(16) float xrot[kTfq6RowsMax][128];
++    alignas(16) float xrot[kTfq6RowsSlots][128];
+     alignas(16) float yrot[kTfq6RowsMax][128];
+ };
+ 
+@@ -35,42 +38,49 @@ __device__ void tfq6_decode_a16_rows_impl(
+     float acc_lo[kTfq6RowsMax], acc_hi[kTfq6RowsMax];
+     #pragma unroll
+     for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) { acc_lo[r] = 0.0f; acc_hi[r] = 0.0f; }
+-    for (uint32_t bc = bc0; bc < bc1; ++bc) {
+-        if (warp < nr) {
+-            uint32_t col = bc * 128u + lane * 4u;
+-            float4 vx = tfq6_load4_x(x, static_cast<uint64_t>(row0 + warp) * ldx, col, eff_c, in_f32);
++    // A stage rotates kc blocks of every row at once (one sync), so the weight reads of its blocks run back to back.
++    const uint32_t kc = min(8u, kTfq6RowsSlots / nr);
++    for (uint32_t bc_base = bc0; bc_base < bc1; bc_base += kc) {
++        uint32_t clen = min(kc, bc1 - bc_base);
++        for (uint32_t s = warp; s < nr * clen; s += 8u) {
++            uint32_t r = s / clen, k = s - r * clen;
++            uint32_t col = (bc_base + k) * 128u + lane * 4u;
++            float4 vx = tfq6_load4_x(x, static_cast<uint64_t>(row0 + r) * ldx, col, eff_c, in_f32);
+             vx = tfq6_mul_half4(vx, su, col);
+             tfq6_fwht128_simd4(vx, lane);
+-            *reinterpret_cast<float4*>(sm.xrot[warp] + lane * 4u) = vx;
++            *reinterpret_cast<float4*>(sm.xrot[r * kc + k] + lane * 4u) = vx;
+         }
+         __syncthreads();
+-
+-        const uint32_t* blk_w = words + row_word_base + static_cast<uint64_t>(bc) * bw;
+-        float fsc = __half2float(*reinterpret_cast<const __half*>(&scales[static_cast<uint64_t>(br) * nbc + bc])) * unit;
+-        float blo[kTfq6RowsMax], bhi[kTfq6RowsMax];
+-        #pragma unroll
+-        for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) { blo[r] = 0.0f; bhi[r] = 0.0f; }
+-        #pragma unroll
+-        for (uint32_t tc8 = 0u; tc8 < 8u; ++tc8) {
+-            uint32_t pk_lo, pk_hi;
+-            tfq6_decode_steps_i8<RATE_X2>(blk_w + (8u * tc8 + warp) * tw, lane, pk_lo, pk_hi);
+-            float4 w_lo = tfq6_unpack_i8_f4(pk_lo);
+-            float4 w_hi = tfq6_unpack_i8_f4(pk_hi);
++        for (uint32_t k = 0u; k < clen; ++k) {
++            uint32_t bc = bc_base + k;
++            const uint32_t* blk_w = words + row_word_base + static_cast<uint64_t>(bc) * bw;
++            const __half* sc = reinterpret_cast<const __half*>(&scales[static_cast<uint64_t>(br) * nbc + bc]);
++            float fsc = __half2float(*sc) * unit;
++            float blo[kTfq6RowsMax], bhi[kTfq6RowsMax];
+             #pragma unroll
+-            for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
+-                if (r < nr) {
+-                    float4 vx = *reinterpret_cast<const float4*>(sm.xrot[r] + tc8 * 16u + t * 4u);
+-                    blo[r] = fmaf(w_lo.x, vx.x, fmaf(w_lo.y, vx.y, fmaf(w_lo.z, vx.z, fmaf(w_lo.w, vx.w, blo[r]))));
+-                    bhi[r] = fmaf(w_hi.x, vx.x, fmaf(w_hi.y, vx.y, fmaf(w_hi.z, vx.z, fmaf(w_hi.w, vx.w, bhi[r]))));
++            for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) { blo[r] = 0.0f; bhi[r] = 0.0f; }
++            #pragma unroll
++            for (uint32_t tc8 = 0u; tc8 < 8u; ++tc8) {
++                uint32_t pk_lo, pk_hi;
++                tfq6_decode_steps_i8<RATE_X2>(blk_w + (8u * tc8 + warp) * tw, lane, pk_lo, pk_hi);
++                float4 w_lo = tfq6_unpack_i8_f4(pk_lo);
++                float4 w_hi = tfq6_unpack_i8_f4(pk_hi);
++                #pragma unroll
++                for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
++                    if (r < nr) {
++                        float4 vx = *reinterpret_cast<const float4*>(sm.xrot[r * kc + k] + tc8 * 16u + t * 4u);
++                        blo[r] = fmaf(w_lo.x, vx.x, fmaf(w_lo.y, vx.y, fmaf(w_lo.z, vx.z, fmaf(w_lo.w, vx.w, blo[r]))));
++                        bhi[r] = fmaf(w_hi.x, vx.x, fmaf(w_hi.y, vx.y, fmaf(w_hi.z, vx.z, fmaf(w_hi.w, vx.w, bhi[r]))));
++                    }
+                 }
+             }
++            #pragma unroll
++            for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
++                acc_lo[r] = fmaf(blo[r], fsc, acc_lo[r]);
++                acc_hi[r] = fmaf(bhi[r], fsc, acc_hi[r]);
++            }
+         }
+-        #pragma unroll
+-        for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
+-            acc_lo[r] = fmaf(blo[r], fsc, acc_lo[r]);
+-            acc_hi[r] = fmaf(bhi[r], fsc, acc_hi[r]);
+-        }
+-        __syncthreads();
++        if (bc_base + kc < bc1) __syncthreads();
+     }
+ 
+     #pragma unroll

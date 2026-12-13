@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:51:07 +1100
+Subject: [PATCH 21/58] ling: a window reads TFQ6 weights once and launches its
+ experts once
+
+---
+ zig/src/families/ling/block_ffn.zig |  7 +++++--
+ zig/src/families/ling/graph.zig     | 19 ++++++++++++++++---
+ 2 files changed, 21 insertions(+), 5 deletions(-)
+
+diff --git a/zig/src/families/ling/block_ffn.zig b/zig/src/families/ling/block_ffn.zig
+index e208c07e90..308a858163 100644
+--- a/zig/src/families/ling/block_ffn.zig
++++ b/zig/src/families/ling/block_ffn.zig
+@@ -47,13 +47,16 @@ pub fn moe(o: Ops, b: *const state.Buffers, e: weights.Moe, g: *const graph.Grap
+     try cuda.launch.launch(o.m.combine, .{ .grid = .{ .x = @intCast(rows), .y = @intCast((D + 255) / 256) }, .block = .{ .x = 256 } }, o.s, &a);
+ }
+ 
+-/// TFQ6 experts on every row's top-k slots into bf16 slot rows; decode rows one at a time, as plain decode runs them.
++/// TFQ6 experts on every row's top-k slots into bf16 slot rows. A decode window's rows run on the one-row kernels,
++/// all in one launch (Tfq6Acts.Window), so each row is as plain decode leaves it.
+ /// The kernel clamps g before silu, Ling after: they differ only past the limit, by silu(L) against L (5e-5 of it).
+ /// An A8 pack's experts take int8 activations on the passes Modules.tfq6 names, bf16 on the others.
+ fn tfq(o: Ops, b: *const state.Buffers, a8: cuda.tfq6.MoeLayer, rows: usize, slots: usize, top: usize, lim: f32) !void {
+     var l = a8;
+     l.prefers_a8 = a8.prefers_a8 and o.m.tfq6.experts(o.prompt);
+-    if (o.prompt or rows > 16) return tfqRows(o, l, b.normed, b.pick, b.ey, rows, slots, top, lim);
++    const how = o.m.tfq6.window.moe;
++    l.solo = !o.prompt and rows <= 16 and how == .wide and !l.prefers_a8;
++    if (o.prompt or rows > 16 or how == .batched or l.solo) return tfqRows(o, l, b.normed, b.pick, b.ey, rows, slots, top, lim);
+     const D: usize = l.dims;
+     for (0..rows) |r| try tfqRows(o, l, b.normed + r * D * 2, b.pick + r * slots * 4, b.ey + r * slots * D * 2, 1, slots, top, lim);
+ }
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index 0d3a36b56a..dc9492b1b3 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -123,9 +123,19 @@ const tfq_a8_rows = 1024;
+ pub const Tfq6Acts = struct {
+     prompt: Mix = .a8,
+     decode: Mix = .a16,
++    window: Window = .{},
+ 
+     pub const Mix = enum(u8) { a16, a8, dense, experts };
+ 
++    /// How a decode window's rows share launches. Every choice leaves each row's bytes as its own one-row step's;
++    /// the others are a check's arms. Projections: one read of the weights for the window, or a launch a row.
++    /// Routed experts: `wide` is every row's picks in one launch of the one-row kernels, `rows` a launch a row,
++    /// `batched` main's tiles by expert (rows that pick the same expert read it once).
++    pub const Window = struct {
++        dense: enum { shared, rows } = .shared,
++        moe: enum { wide, rows, batched } = .wide,
++    };
++
+     pub fn dense(a: Tfq6Acts, prompt: bool) bool {
+         const m = if (prompt) a.prompt else a.decode;
+         return m == .a8 or m == .dense;
+@@ -177,11 +187,14 @@ pub const Ops = struct {
+         return o.m.linear().decode(o.s, w, in, out, rows);
+     }
+ 
+-    /// A TFQ6 matrix: decode rows split K as one row does, so a verify window's rows equal plain decode's.
++    /// A TFQ6 matrix: decode rows split K as one row does, so a verify window's rows equal plain decode's, and
++    /// a window reads the weights once for all its rows (tf_tfq6_decode_a16_rows_*).
+     fn tfq(o: Ops, t: cuda.tfq6.DenseWeight, x: u64, ldx: usize, rows: usize, out: u64) !void {
+         if (t.prefersA8() and o.m.tfq6.dense(o.prompt)) return o.tfqA8(t, x, ldx, rows, out);
+-        const split = if (o.prompt or rows > tfq_rows) 1 else cuda.tfq6.pickSplitK(t.n, t.k, 1);
+-        return o.m.tq.matvecDecodeA16(o.s, a16(t), x, ldx, out, t.effN(), rows, split, false, false);
++        const q = o.m.tq;
++        if (o.prompt or rows > tfq_rows) return q.matvecDecodeA16(o.s, a16(t), x, ldx, out, t.effN(), rows, 1, false, false);
++        if (o.m.tfq6.window.dense == .shared) return q.matvecDecodeA16Rows(o.s, a16(t), x, ldx, out, t.effN(), rows, 0, false, false);
++        return q.matvecDecodeA16(o.s, a16(t), x, ldx, out, t.effN(), rows, cuda.tfq6.pickSplitK(t.n, t.k, 1), false, false);
+     }
+ 
+     /// Rows rotated and rounded to int8 (a scale per 128 columns), then the int8 tensor-core kernel for prompt rows

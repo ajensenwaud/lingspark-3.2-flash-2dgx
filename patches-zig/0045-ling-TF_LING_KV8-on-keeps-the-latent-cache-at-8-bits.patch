@@ -1,0 +1,402 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sat, 12 Dec 2026 13:47:23 +1100
+Subject: [PATCH 45/58] ling: TF_LING_KV8=on keeps the latent cache at 8 bits
+
+---
+ docs/environment-names.md                    |  1 +
+ docs/environment.md                          |  1 +
+ zig/src/families/ling/block_mla.zig          | 26 +++++++++++++-------
+ zig/src/families/ling/block_mla_prompt.zig   | 11 +++++++--
+ zig/src/families/ling/engine.zig             | 10 +++++++-
+ zig/src/families/ling/graph.zig              |  1 +
+ zig/src/families/ling/kept.zig               | 11 ++++-----
+ zig/src/families/ling/mtp.zig                |  1 +
+ zig/src/families/ling/native.zig             |  9 +++++--
+ zig/src/families/ling/ops.zig                | 22 +++++++++++++++++
+ zig/src/families/ling/state.zig              | 20 ++++++++++++---
+ zig/src/platform/environment_ling_rules.zig  |  1 +
+ zig/src/platform/environment_valid_cases.zig |  1 +
+ 13 files changed, 91 insertions(+), 24 deletions(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index 3a0eb27757..646e64b5e1 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -799,6 +799,7 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LILICORR_FIXTURE` | release, tool, test | loads |
+ | `TF_LING_ATTN` | release, tool, test | other |
+ | `TF_LING_GRAPHS` | release, tool, test | other |
++| `TF_LING_KV8` | release, tool, test | other |
+ | `TF_LING_KV_SPLIT` | release, tool, test | other |
+ | `TF_LING_MTP_DRAFTS` | release, tool, test | other |
+ | `TF_LING_RANK` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index 37a204c264..2c72086abd 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -155,6 +155,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_LING_RANK`, `TF_LING_WORLD` | Ling on CUDA: rank `0` or `1` of world `1` or `2`; set both or neither (one GPU) |
+ | `TF_LING_YARN`, `TF_LING_KV_SPLIT` | Ling on CUDA: `auto` (default), `on` or `off`. YaRN extends the MLA rope past the native 262,144 positions to 1,048,576; `auto` turns it on when `--context` passes the native window. The split keeps half the latent cache on each of two ranks; `auto` splits at two ranks past the native window |
+ | `TF_LING_ATTN` | Ling on CUDA: how decode attention reads the MLA latent cache. `k16w` (default) works through 16 keys at a time and gives each row chunks as wide as its length allows, so a draft window writes fewer partial results. `k16` keeps 512-key chunks, `rows` reads each chunk once for all of a window's rows, and `tiles` is the shared kernel GLM uses. Each row of a window equals its one-row result in every form |
++| `TF_LING_KV8` | Ling on CUDA: `off` (default) or `on`. `on` stores the MLA latent cache as 8-bit E4M3 rows with an fp32 scale for the latent and one for the roped key, about half the bytes of the bf16 cache. Decode attention reads the 8-bit rows straight into the tensor cores. Works with kept prompt states; the split cache is refused |
+ | `TF_LING_TFQ6_PROMPT`, `TF_LING_TFQ6_DECODE` | Ling on CUDA with an A8 TFQ6 pack: `a8` runs that pass's projections and experts on int8 activations (a 128-wide Hadamard, a scale per 128 columns), `a16` on bf16 ones; the weights are the same. `dense` takes int8 for the projections (shared experts with them) alone, `experts` for the routed experts alone. Prompt default `a8`, decode default `a16`. An A16 pack ignores both |
+ | `TF_LING_TFQ6_WINDOW` | Ling on CUDA with a TFQ6 pack: how a verify window's rows share launches. `wide` (default) reads each projection's weights once for the window and runs every row's routed experts in one launch of the one-row kernels; `rows` launches each row on its own, as one-row decode does; `batched` groups the routed experts' rows by expert. Every choice leaves each row's bytes as its one-row step's |
+ | `TF_LING_GRAPHS` | Ling on CUDA: `1` (default) runs verify windows and MTP draft steps as CUDA graphs, `0` runs them eagerly; replays are byte-equal to eager steps |
+diff --git a/zig/src/families/ling/block_mla.zig b/zig/src/families/ling/block_mla.zig
+index 9f8d62beee..7b781d6e9e 100644
+--- a/zig/src/families/ling/block_mla.zig
++++ b/zig/src/families/ling/block_mla.zig
+@@ -56,9 +56,14 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+         try ops.rope(&o.m.ling, o.s, qr, sg.rows, H, rp, g.freq, g.rope_scale); // scale 1: the plain rope's bits
+         try ops.rope(&o.m.ling, o.s, .{ .x = b.kv + (r * kvs + lw) * 2, .x_row = kvs, .x_head = 0, .out = b.lat + (r * kw + lw) * 2, .o_row = kw, .o_head = 0 }, sg.rows, 1, rp, g.freq, g.rope_scale);
+         // a split cache is written by pages: this rank's chunks to theirs, other ranks' rows to the spare page
+-        const t: latent.Table = if (split != null) .{ .pt = g.table, .ps = latent.chunk * kw * 2 } else .{};
+-        try latent.latentWrite(o.set(), o.s, b.lat + r * kw * 2, kw, st.cacheAt(mi), t, st.pos_dev, sg.rows, kw);
+-        if (split != null) continue; // every segment's rows written (and queries roped) before a split's attention
++        const t: latent.Table = if (split != null) .{ .pt = g.table, .ps = latent.chunk * st.row } else .{};
++        const lat = b.lat + r * kw * 2;
++        if (g.kv8) {
++            try o.m.ling.mla.latWrite8(o.s, lat, kw, st.cacheAt(mi), st.pos_dev, sg.rows); // a whole cache
++        } else try latent.latentWrite(o.set(), o.s, lat, kw, st.cacheAt(mi), t, st.pos_dev, sg.rows, kw);
++        // every segment's rows written (and queries roped) before a split's attention, or before the expanded form
++        // turns 8-bit rows back to bf16 in b.lat
++        if (split != null or (wide and g.kv8)) continue;
+         if (wide) {
+             try expanded.attend(o, b, a, g, mi, sg, scale);
+             continue;
+@@ -73,14 +78,16 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+             }
+             const nch = @max(latent.chunksFor(st.pos + r0 + m), o.nch_fix);
+             const row = r + r0;
+-            try ops.attention(&o.m.ling, o.set(), o.s, b.qa + row * H * kw * 2, st.cacheAt(mi), at, b.partials, b.ol + row * H * lw * 2, b.dummy, m, H, lw, nch, scale);
++            const qa = b.qa + row * H * kw * 2;
++            const out = b.ol + row * H * lw * 2;
++            if (g.kv8) {
++                try ops.attention8(&o.m.ling, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, nch, scale);
++            } else try ops.attention(&o.m.ling, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, lw, nch, scale);
+         }
+     }
+-    if (split) |s| {
+-        if (wide) {
+-            for (segs) |sg| try expanded.attend(o, b, a, g, mi, sg, scale);
+-        } else try splitAttention(o, b, g, mi, segs, rows, scale, s);
+-    }
++    if (wide and (split != null or g.kv8)) {
++        for (segs) |sg| try expanded.attend(o, b, a, g, mi, sg, scale);
++    } else if (split) |s| try splitAttention(o, b, g, mi, segs, rows, scale, s);
+     if (!wide) try ops.expandV(&o.m.ling, o.s, b.ol, ab.wv, b.vn, rows, H, dv, lw);
+     if (a.gate != null) try o.gate(b.vn, b.g, H, rows, H, dv);
+     try o.mm(a.o, b.vn, H * dv, rows, b.y);
+@@ -125,3 +132,4 @@ fn splitAttention(o: Ops, b: *const state.Buffers, g: *const graph.Graph, mi: us
+         }
+     }
+ }
++
+diff --git a/zig/src/families/ling/block_mla_prompt.zig b/zig/src/families/ling/block_mla_prompt.zig
+index 4e7d324ac5..553dc14bac 100644
+--- a/zig/src/families/ling/block_mla_prompt.zig
++++ b/zig/src/families/ling/block_mla_prompt.zig
+@@ -45,7 +45,8 @@ pub fn attend(o: Ops, b: *const state.Buffers, a: weights.Mla, g: *const graph.G
+     const end = st.pos + sg.rows;
+     const split = g.split;
+     if (split) |s| if (s.world != 2 or g.tp == null) return error.BadWorld;
+-    const kb = if (split != null) 2 * latent.chunk else blockKeys(b);
++    // 8-bit rows come back to bf16 in b.lat first, which holds b.rows of them
++    const kb = if (split != null) 2 * latent.chunk else if (g.kv8) b.rows else blockKeys(b);
+     // b.ol is a buffer of its own, apart from b.vn; the expanded form runs no absorbed attention or expand_v on it
+     const co = b.ol; // fp32 carry o [rows][heads][128], then m and l [rows][heads]
+     const cm = co + b.rows * H * 128 * 4;
+@@ -57,7 +58,13 @@ pub fn attend(o: Ops, b: *const state.Buffers, a: weights.Mla, g: *const graph.G
+         const n = @min(kb, end - k0);
+         var rows_at = cache + k0 * kw * 2;
+         if (split != null) { // page k0 / 1,024 of each rank: chunks 2j and 2j + 1, positions k0 .. k0 + 1,024, in b.lat
+-            try g.tp.?.allGather(o.s, cache + (k0 / kb) * latent.chunk * kw * 2, b.lat, latent.chunk * kw * 2);
++            const page = latent.chunk * st.row;
++            const got = if (g.kv8) b.qa else b.lat; // 8-bit pages land in b.qa, free until kv_b's lane below
++            try g.tp.?.allGather(o.s, cache + (k0 / kb) * page, got, page);
++            if (g.kv8) try o.m.ling.mla.latRead8(o.s, b.qa, b.lat, n);
++            rows_at = b.lat;
++        } else if (g.kv8) {
++            try o.m.ling.mla.latRead8(o.s, cache + k0 * st.row, b.lat, n);
+             rows_at = b.lat;
+         }
+         // b.qa holds this block's n keys and values; the kernel zero-fills keys past n and masks rows past sg.rows
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index 3edb29081d..d46f9c27dc 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -34,6 +34,7 @@ pub const Options = struct {
+     prompt_logits: usize = 1, // rows the prompt pass's logits hold: the last row's is all it reads (checks: more)
+     yarn: rope.Mode = .auto, // TF_LING_YARN: auto turns YaRN on when the context passes the native window
+     kv_split: rope.Mode = .auto, // TF_LING_KV_SPLIT: the latent caches split over two ranks (kv_split.of)
++    kv8: bool = false, // TF_LING_KV8: the latent caches as E4M3 rows, half the bytes
+     context: ?usize = null, // the served context auto compares (null: the capacity)
+     tfq6: fw.Tfq6Acts = .{}, // TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: an A8 pack's int8 kernels by pass
+     mtp: bool = false, // load the MTP layer, if the checkpoint has one, and draft with it
+@@ -138,13 +139,20 @@ pub const Engine = struct {
+         e.g.tp = o.group;
+         if (yarn) |y| try e.g.useYarn(y);
+         e.g.split = try kv_split.of(o.kv_split, if (o.group) |x| x.rank else 0, if (o.group) |x| x.world else 1, span);
++        if (o.kv8 and e.g.split != null) return error.Kv8Split; // the 8-bit attention reads a whole cache
++        e.g.kv8 = o.kv8;
+         if (e.g.split) |s| { // the cache write's page table, one entry per 512 positions (the graph's store holds it)
+             const t = try gpa.alloc(i32, (o.capacity + kv_split.chunk - 1) / kv_split.chunk);
+             defer gpa.free(t);
+             s.table(t);
+             e.g.table = try e.g.store.keep(std.mem.sliceAsBytes(t), "ling.kv_split.table");
+         }
+-        if (yarn != null or e.g.split != null) std.log.info("ling: {d} positions, rope {s}, latent cache {s}", .{ span, if (yarn != null) "YaRN" else "plain", if (e.g.split != null) "split over the ranks" else "whole" });
++        if (yarn != null or e.g.split != null or o.kv8) std.log.info("ling: {d} positions, rope {s}, latent cache {s}{s}", .{
++            span,
++            if (yarn != null) "YaRN" else "plain",
++            if (e.g.split != null) "split over the ranks" else "whole",
++            if (o.kv8) ", 8-bit" else "",
++        });
+         e.att = try fw.Att.init(d, &e.w, &.{ o.prompt_rows, window_rows, shared_rows }, o.capacity, e.g.split);
+         errdefer e.att.deinit();
+         if (mtp) {
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index 442763831a..7c6423d447 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -287,6 +287,7 @@ pub const Graph = struct {
+     rope_scale: f32 = 1, // YaRN's attention factor on cos and sin, 1 for the plain rope
+     sm: f64 = 1, // YaRN's softmax scale factor (rope.smFactor), 1 for the plain rope
+     split: ?Split = null, // the latent caches split over the ranks (state.zig), set by the engine
++    kv8: bool = false, // TF_LING_KV8: the latent caches as E4M3 rows (state.cacheRow), set by the engine
+     table: u64 = 0, // a split's i32 [chunks]: each chunk's page in this rank's cache, the spare page for others'
+     zero_bias: u64, // fp32 [experts]: select's bias without moe_router_enable_expert_bias
+     tp: ?*const cuda.tp_group.Group = null, // TP=2: the ranks' group, set by the engine (each block's one reduce)
+diff --git a/zig/src/families/ling/kept.zig b/zig/src/families/ling/kept.zig
+index 12c62701b9..9b6fd5cf7b 100644
+--- a/zig/src/families/ling/kept.zig
++++ b/zig/src/families/ling/kept.zig
+@@ -6,7 +6,6 @@ const fw = @import("forward.zig");
+ const weights = @import("weights.zig");
+ 
+ const Engine = engine.Engine;
+-const cache_row = @import("state.zig").cache_width * 2;
+ 
+ /// A kept state: its KDA part and cache rows in `buf`, and the host fields beside it.
+ pub const Snap = struct { buf: cuda.DeviceBuffer, pos: usize, cur: []u1 };
+@@ -15,15 +14,15 @@ pub const Snap = struct { buf: cuda.DeviceBuffer, pos: usize, cur: []u1 };
+ /// (State.below); with the MTP layer, its rows below `at` and its held row.
+ pub fn bytes(q: *const engine.Seq, at: usize) usize {
+     const st = &q.st;
+-    const mtp = if (q.hd) |h| h.below(at) * cache_row + (q.hold.?.len) else 0;
+-    return st.keptHead() + st.mla_layers * st.below(at) * cache_row + mtp;
++    const mtp = if (q.hd) |h| h.below(at) * h.row + (q.hold.?.len) else 0;
++    return st.keptHead() + st.mla_layers * st.below(at) * st.row + mtp;
+ }
+ 
+ /// The MTP layer's rows below `at` and its held row between the sequence and a kept buffer, after the backbone's.
+ fn mtpCopy(e: *const Engine, q: *const engine.Seq, kept: u64, at: usize, out: bool) !void {
+     const h = q.hd orelse return;
+-    const base = kept + q.st.keptHead() + q.st.mla_layers * q.st.below(at) * cache_row;
+-    const rows = h.below(at) * cache_row;
++    const base = kept + q.st.keptHead() + q.st.mla_layers * q.st.below(at) * q.st.row;
++    const rows = h.below(at) * h.row;
+     const hold = q.hold.?;
+     if (rows > 0) try (if (out) e.copy(base, h.cacheAt(0), rows) else e.copy(h.cacheAt(0), base, rows));
+     try (if (out) e.copy(base + rows, hold.ptr, hold.len) else e.copy(hold.ptr, base + rows, hold.len));
+@@ -41,7 +40,7 @@ fn headCopy(e: *const Engine, st: *const fw.State, kept: u64, cur: []const u1, o
+ 
+ /// MLA rows below `at` between a State's caches and a kept buffer, after its head.
+ fn rowsCopy(e: *const Engine, st: *const fw.State, kept: u64, at: usize, out: bool) !void {
+-    const rows = st.below(at) * cache_row; // a split cache's rows of these positions lead it as well
++    const rows = st.below(at) * st.row; // a split cache's rows of these positions lead it as well
+     if (rows == 0) return;
+     for (0..st.mla_layers) |mi| {
+         const dst = kept + st.keptHead() + mi * rows;
+diff --git a/zig/src/families/ling/mtp.zig b/zig/src/families/ling/mtp.zig
+index 372a70edb8..504cd9acd9 100644
+--- a/zig/src/families/ling/mtp.zig
++++ b/zig/src/families/ling/mtp.zig
+@@ -46,6 +46,7 @@ pub const Head = struct {
+         h.g.rope_scale = main.rope_scale;
+         h.g.sm = main.sm;
+         h.g.split = main.split;
++        h.g.kv8 = main.kv8;
+         h.g.table = main.table;
+         h.bm = try fw.Buffers.init(d, m, w, fw.window_rows, false, capacity, att);
+         errdefer h.bm.deinit();
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 9714b2885c..7712931ed0 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -26,6 +26,7 @@ pub const Options = struct {
+     room: ?Room = null,
+     yarn: rope.Mode = .auto,
+     kv_split: rope.Mode = .auto,
++    kv8: bool = false, // TF_LING_KV8
+     tfq6: Tfq6Acts = .{},
+     mtp_drafts: ?u32 = null, // --mtp-drafts, else TF_LING_MTP_DRAFTS (modes)
+     graphs: bool = true, // TF_LING_GRAPHS
+@@ -88,13 +89,14 @@ pub fn contextCeiling(a: std.mem.Allocator, io: std.Io, dir: []const u8, _: ?f64
+     return 4 * engine.native_window;
+ }
+ 
+-/// TF_LING_YARN and TF_LING_KV_SPLIT: auto (the default), on or off. TF_LING_TFQ6_PROMPT and _DECODE: a8 or a16.
++/// TF_LING_YARN and TF_LING_KV_SPLIT: auto (the default), on or off. TF_LING_KV8: off (the default) or on. TF_LING_TFQ6_PROMPT and _DECODE: a8 or a16.
+ pub fn modes(o: Options) !Options {
+     var m = o;
+     const env = @import("sys").environment;
+     const modes3 = [_]rope.Mode{ .auto, .on, .off }; // the rules' word order
+     m.yarn = modes3[env.value(u8, "TF_LING_YARN", tp.env("TF_LING_YARN"), 0) catch return error.BadYarnMode];
+     m.kv_split = modes3[env.value(u8, "TF_LING_KV_SPLIT", tp.env("TF_LING_KV_SPLIT"), 0) catch return error.BadKvSplit];
++    m.kv8 = 1 == env.value(u8, "TF_LING_KV8", tp.env("TF_LING_KV8"), 0) catch return error.BadKv8;
+     const d: Tfq6Acts = .{};
+     const prompt = tp.env("TF_LING_TFQ6_PROMPT");
+     const decode = tp.env("TF_LING_TFQ6_DECODE");
+@@ -142,6 +144,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         .group = if (own.group) |*g| g else null,
+         .yarn = o.yarn,
+         .kv_split = o.kv_split,
++        .kv8 = o.kv8,
+         .context = o.context,
+         .tfq6 = o.tfq6,
+         .mtp = o.drafts and o.mtp_drafts.? > 0,
+@@ -194,7 +197,7 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     var h = std.crypto.hash.sha2.Sha256.init(.{});
+     h.update(text);
+     const t = o.tfq6; // kept states differ by kernel
+-    h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split) }));
++    h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split), @intFromBool(o.kv8) }));
+     const mtp = o.drafts and (o.mtp_drafts orelse 1) > 0; // the MTP layer loaded
+     h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode), @intFromBool(mtp) });
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+@@ -284,6 +287,8 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.BadYarnMode => "TF_LING_YARN: auto (YaRN past the native window, the default), on or off",
+         error.BadTfq6 => "TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: a8 (int8 activations), a16, dense or experts; " ++
+             "TF_LING_TFQ6_WINDOW: wide, rows or batched",
++        error.BadKv8 => "TF_LING_KV8: off (the default, a bf16 latent cache) or on (8-bit rows, half the bytes)",
++        error.Kv8Split => "TF_LING_KV8=on takes a whole latent cache: set TF_LING_KV_SPLIT=off",
+         error.BadKvSplit => "TF_LING_KV_SPLIT: auto (the latent caches split over two ranks past 262,144 positions), on or off",
+         error.KvSplitWorld => "TF_LING_KV_SPLIT=on splits the latent caches over two ranks: set TF_LING_WORLD=2, or auto or off",
+         error.NoDraftHead => "this Ling checkpoint has no MTP layer, or it is not loaded: drafts come from the context",
+diff --git a/zig/src/families/ling/ops.zig b/zig/src/families/ling/ops.zig
+index 53477167c3..4835eed3a3 100644
+--- a/zig/src/families/ling/ops.zig
++++ b/zig/src/families/ling/ops.zig
+@@ -139,6 +139,28 @@ test "two blocks of the 16-key stages fit a GB10 SM's 100 KiB of smem" {
+     try std.testing.expect(2 * (mla.occSmem() + 1024) <= 100 * 1024);
+ }
+ 
++/// attention over the 8-bit cache (TF_LING_KV8): its codes straight into fp16 tensor-core math, on k16w's chunks.
++pub fn attention8(
++    k: *const Kernels,
++    set: glue.Set,
++    stream: cuda.Stream,
++    qa: u64,
++    cache: u64,
++    pos: u64,
++    p: latent.Partials,
++    out: u64,
++    dummy: u64,
++    rows: usize,
++    heads: usize,
++    nch: usize,
++    scale: f32,
++) !void {
++    _ = set;
++    _ = dummy;
++    try k.mla.chunks8(stream, qa, cache, pos, parts(p), rows, heads, nch, scale, mla.wide_lg);
++    try k.mla.mergeK16w(stream, parts(p), out, rows, heads, pos, mla.wide_lg);
++}
++
+ test "the roped chunk tiles fit the 99 KiB a GB10 block may take, on GLM's row blocks and head tiles" {
+     try std.testing.expect(chunksSmem(16) <= 99 * 1024);
+     try std.testing.expectEqual(@as(f32, 1.0), ropeFreqs(6e6)[0]);
+diff --git a/zig/src/families/ling/state.zig b/zig/src/families/ling/state.zig
+index c125956bd8..df44b6ec85 100644
+--- a/zig/src/families/ling/state.zig
++++ b/zig/src/families/ling/state.zig
+@@ -67,6 +67,11 @@ pub const Att = struct {
+ };
+ /// MLA's cache row: the 512-wide latent, then the 64 roped key columns.
+ pub const cache_width = 512 + graph.ops.rope_width;
++
++/// Bytes of a latent cache row: 576 bf16, or with TF_LING_KV8 576 E4M3 codes, two fp32 scales and 8 spare.
++pub fn cacheRow(kv8: bool) usize {
++    return if (kv8) cuda.mla.row8 else cache_width * 2;
++}
+ /// b.ol's bytes a row and head: bf16 [512], which the expanded prompt form reuses for its fp32 carry.
+ pub const ol_head_bytes = 512 * 2;
+ /// kv_a's output row: the cache width, or the 640 an EXL3 pack pads it to.
+@@ -294,7 +299,7 @@ pub const State = struct {
+     save_v: u64, // bf16, as save_k
+     save_g: u64, // fp32, as save_k
+     save_b: u64, // fp32 [kda layers][window_rows][heads]
+-    cache: u64, // bf16 [mla layers][rows][576]
++    cache: u64, // [mla layers][rows] rows of `row` bytes (cacheRow)
+     cur: []u1, // each KDA layer's committed copy of rec
+     kda_layers: usize,
+     mla_layers: usize,
+@@ -302,6 +307,7 @@ pub const State = struct {
+     stride: usize, // kdaStride
+     rec_layer: usize, // bytes of one layer's state
+     rows: usize, // a layer's cache rows: capacity, or this rank's chunks and the spare page (Split)
++    row: usize, // bytes a cache row
+     split: ?Split,
+ 
+     pub fn init(gpa: std.mem.Allocator, d: *const cuda.Driver, g: *const graph.Graph, capacity: usize) !State {
+@@ -313,13 +319,13 @@ pub const State = struct {
+         const ps = kdaStride(g.w);
+         const W = window_rows;
+         const rows = if (g.split) |s| s.rows(capacity) else capacity;
+-        const sizes = [_]usize{ 4, nk * 3 * 3 * n * 2, 2 * nk * n * kda.dv * 4, nk * W * ps * 2, nk * W * n * 4, nk * W * n * 2, nk * W * n * 4, nk * W * H * 4, nm * rows * cache_width * 2 };
++        const sizes = [_]usize{ 4, nk * 3 * 3 * n * 2, 2 * nk * n * kda.dv * 4, nk * W * ps * 2, nk * W * n * 4, nk * W * n * 2, nk * W * n * 4, nk * W * H * 4, nm * rows * cacheRow(g.kv8) };
+         var p: [sizes.len]u64 = undefined;
+         var a = try Arena.init(d, &sizes, &p);
+         errdefer a.buf.free();
+         const cur = try gpa.alloc(u1, nk);
+         @memset(cur, 0);
+-        return .{ .arena = a, .gpa = gpa, .capacity = capacity, .pos_dev = p[0], .conv = p[1], .rec = p[2], .proj = p[3], .save_k = p[4], .save_v = p[5], .save_g = p[6], .save_b = p[7], .cache = p[8], .cur = cur, .kda_layers = nk, .mla_layers = nm, .heads = H, .stride = ps, .rec_layer = n * kda.dv * 4, .rows = rows, .split = g.split };
++        return .{ .arena = a, .gpa = gpa, .capacity = capacity, .pos_dev = p[0], .conv = p[1], .rec = p[2], .proj = p[3], .save_k = p[4], .save_v = p[5], .save_g = p[6], .save_b = p[7], .cache = p[8], .cur = cur, .kda_layers = nk, .mla_layers = nm, .heads = H, .stride = ps, .rec_layer = n * kda.dv * 4, .rows = rows, .row = cacheRow(g.kv8), .split = g.split };
+     }
+ 
+     pub fn deinit(st: *State) void {
+@@ -359,7 +365,7 @@ pub const State = struct {
+     }
+ 
+     pub fn cacheAt(st: *const State, mi: usize) u64 {
+-        return st.cache + mi * st.rows * cache_width * 2;
++        return st.cache + mi * st.rows * st.row;
+     }
+ 
+     /// The rows of each layer's cache that hold positions below `at` (they lead it): at, or this rank's share.
+@@ -379,3 +385,9 @@ pub const State = struct {
+         return .{ .p = st.proj + li * window_rows * st.stride * 2, .k = st.save_k + kv * 4, .v = st.save_v + kv * 2, .g = st.save_g + kv * 4, .b = st.save_b + li * window_rows * st.heads * 4 };
+     }
+ };
++
++test "an 8-bit latent row takes about half a bf16 one: 592 bytes against 1,152" {
++    try std.testing.expectEqual(@as(usize, 1152), cacheRow(false));
++    try std.testing.expectEqual(@as(usize, 592), cacheRow(true));
++    try std.testing.expectEqual(@as(usize, 0), cacheRow(true) % 16); // the attention copies rows 16 bytes at a time
++}
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index ef3c040558..1bee238e23 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -8,6 +8,7 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_YARN", .scope = .cuda, .kind = .word, .words = &.{ "auto", "on", "off" }, .forms = "auto (default: YaRN past the native window), on or off" },
+     .{ .name = "TF_LING_ATTN", .scope = .cuda, .kind = .word, .words = &.{ "k16w", "k16", "rows", "tiles" }, .forms = "k16w (default: 16-key stages on wide chunks), k16, rows or tiles (main's)" },
+     .{ .name = "TF_LING_KV_SPLIT", .scope = .cuda, .kind = .word, .words = &.{ "auto", "on", "off" }, .forms = "auto (default: split past the native window at two ranks), on or off" },
++    .{ .name = "TF_LING_KV8", .scope = .cuda, .kind = .word, .words = &.{ "off", "on" }, .forms = "off (default: a bf16 latent cache) or on (8-bit rows)" },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a8 (default), a16, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .scope = .cuda, .kind = .word, .words = &.{ "wide", "rows", "batched" }, .forms = "wide (default), rows or batched" },
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 3804311fbb..4c93b6ba99 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -272,6 +272,7 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_YARN", .raw = "off", .n = 2 },
+     .{ .name = "TF_LING_KV_SPLIT", .raw = "on", .n = 1 },
+     .{ .name = "TF_LING_ATTN", .raw = "tiles", .n = 3 },
++    .{ .name = "TF_LING_KV8", .raw = "on", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .raw = "a16", .n = 0 },
+     .{ .name = "TF_LING_TFQ6_DECODE", .raw = "a8", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "rows", .n = 1 },

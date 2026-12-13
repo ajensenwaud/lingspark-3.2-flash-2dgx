@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 05:42:03 +1100
+Subject: [PATCH 31/58] tfq6: the decode's word loads apart from the decode,
+ same bits
+
+---
+ zig/kernels/cuda/tfq6_common.cuh | 26 +++++++++++++++++++++-----
+ 1 file changed, 21 insertions(+), 5 deletions(-)
+
+diff --git a/zig/kernels/cuda/tfq6_common.cuh b/zig/kernels/cuda/tfq6_common.cuh
+index 246ee46b7c..fd2c7ab4cc 100644
+--- a/zig/kernels/cuda/tfq6_common.cuh
++++ b/zig/kernels/cuda/tfq6_common.cuh
+@@ -99,16 +99,32 @@ __device__ __forceinline__ Tfq6LaneDesc tfq6_make_lane_desc(uint32_t r2, uint32_
+ }
+ 
+ // Warp-cooperative 1..2-LDG pure-ALU zero-LUT IH-4 SWAR decode (s_lo=lane, s_hi=lane+32, 0 scatter LDGs).
++// The words of tfq6_decode_steps_i8, loaded apart so a caller can issue several steps' loads first.
+ template <uint32_t RATE_X2>
+-__device__ __forceinline__ void tfq6_decode_steps_i8(
+-    const uint32_t* __restrict__ tw, uint32_t lane, uint32_t& pk_lo, uint32_t& pk_hi
+-) {
++__device__ __forceinline__ void tfq6_load_steps(const uint32_t* __restrict__ tw, uint32_t lane, uint32_t& w0, uint32_t& w1) {
+     using R = Tfq6RateTraits<RATE_X2>;
+-    uint32_t w0 = (R::w_tot >= 32u || lane < R::w_tot) ? __ldg(tw + lane) : 0u;
+-    uint32_t w1 = 0u;
++    w0 = (R::w_tot >= 32u || lane < R::w_tot) ? __ldg(tw + lane) : 0u;
++    w1 = 0u;
+     if constexpr (R::w_tot > 32u) {
+         if (lane < (R::w_tot - 32u)) w1 = __ldg(tw + 32u + lane);
+     }
++}
++
++template <uint32_t RATE_X2>
++__device__ __forceinline__ void tfq6_decode_words_i8(uint32_t w0, uint32_t w1, uint32_t lane, uint32_t& pk_lo, uint32_t& pk_hi);
++
++template <uint32_t RATE_X2>
++__device__ __forceinline__ void tfq6_decode_steps_i8(
++    const uint32_t* __restrict__ tw, uint32_t lane, uint32_t& pk_lo, uint32_t& pk_hi
++) {
++    uint32_t w0, w1;
++    tfq6_load_steps<RATE_X2>(tw, lane, w0, w1);
++    tfq6_decode_words_i8<RATE_X2>(w0, w1, lane, pk_lo, pk_hi);
++}
++
++template <uint32_t RATE_X2>
++__device__ __forceinline__ void tfq6_decode_words_i8(uint32_t w0, uint32_t w1, uint32_t lane, uint32_t& pk_lo, uint32_t& pk_hi) {
++    using R = Tfq6RateTraits<RATE_X2>;
+ 
+     uint32_t b_lo = 14u + (lane + 1u) * R::kS_c;
+     uint32_t widx_lo = b_lo >> 5;

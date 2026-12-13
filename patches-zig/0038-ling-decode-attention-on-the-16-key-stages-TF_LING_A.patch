@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 07:39:25 +1100
+Subject: [PATCH 38/58] ling: decode attention on the 16-key stages,
+ TF_LING_ATTN=tiles for main's
+
+---
+ zig/src/families/ling/ops.zig | 44 +++++++++++++++++++++--------------
+ 1 file changed, 27 insertions(+), 17 deletions(-)
+
+diff --git a/zig/src/families/ling/ops.zig b/zig/src/families/ling/ops.zig
+index 1a17547b5e..1565b3bcbb 100644
+--- a/zig/src/families/ling/ops.zig
++++ b/zig/src/families/ling/ops.zig
+@@ -20,7 +20,7 @@ pub const Kernels = struct {
+     moe: cuda.moe_glue.MoeGlue,
+     act: cuda.Module,
+     swiglu: [2]cuda.Function, // 512 and 64 blocks, min(silu(g), L) * clip(u, -L, L)
+-    tiles: bool = false, // TF_LING_ATTN=tiles: attention by main's 16-head tiles, a block a row (the rows form's arm)
++    attn: Attn = .k16, // TF_LING_ATTN: how decode attention reads the latent cache
+ 
+     pub fn load(d: *const cuda.Driver) !Kernels {
+         var k: Kernels = undefined;
+@@ -31,7 +31,7 @@ pub const Kernels = struct {
+         k.act = try cuda.Module.load(d, cuda.kernels.ling_act);
+         errdefer k.act.unload();
+         k.swiglu = .{ try k.act.function("tf_ling_swiglu_512"), try k.act.function("tf_ling_swiglu_64") };
+-        k.tiles = try tilesOf(std.c.getenv(attn_env));
++        k.attn = try attnOf(std.c.getenv(attn_env));
+         return k;
+     }
+ 
+@@ -42,13 +42,15 @@ pub const Kernels = struct {
+     }
+ };
+ 
+-/// Picks how decode attention reads the latent cache: `rows` (default) or `tiles`; both give the same bits.
++/// How decode attention reads the latent cache: `k16` (default, 16-key stages, two blocks an SM), `rows` (a chunk
++/// read once for a window's rows) or `tiles` (main's). In each, a row equals its one-row launch; `rows` and `tiles`
++/// give the same bits, `k16` close to them but other bits.
++pub const Attn = enum { k16, rows, tiles };
+ pub const attn_env = "TF_LING_ATTN";
+ 
+-fn tilesOf(v: ?[*:0]const u8) !bool {
+-    const s = std.mem.span(v orelse return false);
+-    if (std.mem.eql(u8, s, "rows")) return false;
+-    return if (std.mem.eql(u8, s, "tiles")) true else error.BadAttn;
++fn attnOf(v: ?[*:0]const u8) !Attn {
++    const s = std.mem.span(v orelse return .k16);
++    return std.meta.stringToEnum(Attn, s) orelse error.BadAttn;
+ }
+ 
+ fn parts(p: latent.Partials) mla.Partials {
+@@ -91,8 +93,7 @@ pub fn rope(k: *const Kernels, stream: cuda.Stream, v: RopeRows, rows: usize, he
+     try k.mla.rope(stream, v, rows, heads, pos, inv_freq, scale);
+ }
+ 
+-/// latent.attention with roped keys: the chunks a block of up to four 16-head tiles (each chunk read once for a row's
+-/// heads and a window's rows), then the merge eight chunks ahead; `tiles`: a block a tile, GLM's merge. Same bits.
++/// latent.attention with roped keys in the form `k.attn` picks, then the merge eight chunks ahead (GLM's for `tiles`).
+ pub fn attention(
+     k: *const Kernels,
+     set: glue.Set,
+@@ -110,17 +111,26 @@ pub fn attention(
+     scale: f32,
+ ) !void {
+     if (lw != mla.latent_width) return error.LatentShape;
+-    if (!k.tiles) {
+-        try k.mla.chunksRows(stream, qa, cache, pos, parts(p), rows, heads, nch, scale);
+-        return k.mla.mergeRows(stream, parts(p), out, rows, heads, nch);
++    switch (k.attn) {
++        .tiles => {
++            try k.mla.chunks(stream, qa, cache, pos, parts(p), rows, heads, nch, scale);
++            return latent.merge(set, stream, p, out, dummy, rows, heads, lw, nch, false);
++        },
++        .rows => try k.mla.chunksRows(stream, qa, cache, pos, parts(p), rows, heads, nch, scale),
++        .k16 => try k.mla.chunksK16(stream, qa, cache, pos, parts(p), rows, heads, nch, scale),
+     }
+-    try k.mla.chunks(stream, qa, cache, pos, parts(p), rows, heads, nch, scale);
+-    try latent.merge(set, stream, p, out, dummy, rows, heads, lw, nch, false);
++    try k.mla.mergeRows(stream, parts(p), out, rows, heads, nch);
+ }
+ 
+-test "TF_LING_ATTN: rows unless tiles, anything else refused" {
+-    try std.testing.expect(!try tilesOf(null) and !try tilesOf("rows") and try tilesOf("tiles"));
+-    try std.testing.expectError(error.BadAttn, tilesOf("wide"));
++test "TF_LING_ATTN: k16 unless named, anything else refused" {
++    try std.testing.expectEqual(Attn.k16, try attnOf(null));
++    try std.testing.expectEqual(Attn.tiles, try attnOf("tiles"));
++    try std.testing.expectEqual(Attn.rows, try attnOf("rows"));
++    try std.testing.expectError(error.BadAttn, attnOf("wide"));
++}
++
++test "two blocks of the 16-key stages fit a GB10 SM's 100 KiB of smem" {
++    try std.testing.expect(2 * (mla.occSmem() + 1024) <= 100 * 1024);
+ }
+ 
+ test "the roped chunk tiles fit the 99 KiB a GB10 block may take, on GLM's row blocks and head tiles" {

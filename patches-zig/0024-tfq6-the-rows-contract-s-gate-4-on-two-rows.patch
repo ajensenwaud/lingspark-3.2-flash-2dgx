@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 22:40:03 +1100
+Subject: [PATCH 24/58] tfq6: the rows contract's gate 4 on two rows
+
+---
+ zig/tests/cuda/contract_tfq6_rows.zig | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/zig/tests/cuda/contract_tfq6_rows.zig b/zig/tests/cuda/contract_tfq6_rows.zig
+index e8c442f750..89e6b8792a 100644
+--- a/zig/tests/cuda/contract_tfq6_rows.zig
++++ b/zig/tests/cuda/contract_tfq6_rows.zig
+@@ -29,8 +29,9 @@ fn sh(rows: usize, n: usize, k: usize) c.Shape {
+ 
+ /// Ling-3.2-flash's projections a TP=2 rank (KDA 4096 x 4096, the MLP's 5120, the shared expert's 640, kv_a's 576
+ /// rows padded to 640), an unsplit matrix (128 row blocks, as the head), 11 rows in two groups, a padded input.
++/// Gate 4 takes the first shape of the widest k: two rows, so the rows kernel runs it.
+ const served = [_]c.Shape{
+-    sh(1, 4096, 4096), sh(2, 4096, 4096), sh(3, 5120, 4096), sh(4, 640, 4096), sh(5, 576, 4096),
++    sh(2, 4096, 4096), sh(1, 4096, 4096), sh(3, 5120, 4096), sh(4, 640, 4096), sh(5, 576, 4096),
+     sh(8, 4096, 640),  sh(3, 16384, 512), sh(11, 640, 2048), sh(7, 1024, 1000),
+ };
+ 

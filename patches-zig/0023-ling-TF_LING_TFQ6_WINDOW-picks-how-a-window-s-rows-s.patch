@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:53:54 +1100
+Subject: [PATCH 23/58] ling: TF_LING_TFQ6_WINDOW picks how a window's rows
+ share launches
+
+---
+ docs/environment-names.md                    |  1 +
+ docs/environment.md                          |  1 +
+ zig/src/families/ling/native.zig             |  5 ++++-
+ zig/src/platform/environment_ling_rules.zig  |  1 +
+ zig/src/platform/environment_valid_cases.zig |  1 +
+ zig/tests/cuda/ling_tp.zig                   | 11 +++++++----
+ 6 files changed, 15 insertions(+), 5 deletions(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index bcb7561c90..261a2a5eb9 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -803,6 +803,7 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LING_RANK` | release, tool, test | other |
+ | `TF_LING_TFQ6_DECODE` | release, tool, test | other |
+ | `TF_LING_TFQ6_PROMPT` | release, tool, test | other |
++| `TF_LING_TFQ6_WINDOW` | release, tool, test | other |
+ | `TF_LING_WORLD` | release, tool, test | other |
+ | `TF_LING_YARN` | release, tool, test | other |
+ | `TF_LOAD_DIRECT` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index 7686d5800e..4d2bfa7dfd 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -155,6 +155,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_LING_RANK`, `TF_LING_WORLD` | Ling on CUDA: rank `0` or `1` of world `1` or `2`; set both or neither (one GPU) |
+ | `TF_LING_YARN`, `TF_LING_KV_SPLIT` | Ling on CUDA: `auto` (default), `on` or `off`. YaRN extends the MLA rope past the native 262,144 positions to 1,048,576; `auto` turns it on when `--context` passes the native window. The split keeps half the latent cache on each of two ranks; `auto` splits at two ranks past the native window |
+ | `TF_LING_TFQ6_PROMPT`, `TF_LING_TFQ6_DECODE` | Ling on CUDA with an A8 TFQ6 pack: `a8` runs that pass's projections and experts on int8 activations (a 128-wide Hadamard, a scale per 128 columns), `a16` on bf16 ones; the weights are the same. `dense` takes int8 for the projections (shared experts with them) alone, `experts` for the routed experts alone. Prompt default `a8`, decode default `a16`. An A16 pack ignores both |
++| `TF_LING_TFQ6_WINDOW` | Ling on CUDA with a TFQ6 pack: how a verify window's rows share launches. `wide` (default) reads each projection's weights once for the window and runs every row's routed experts in one launch of the one-row kernels; `rows` launches each row on its own, as one-row decode does; `batched` groups the routed experts' rows by expert. Every choice leaves each row's bytes as its one-row step's |
+ | `TF_LING_GRAPHS` | Ling on CUDA: `1` (default) runs verify windows and MTP draft steps as CUDA graphs, `0` runs them eagerly; replays are byte-equal to eager steps |
+ | `TF_LING_MTP_DRAFTS` | Ling on CUDA with an MTP layer (Ling-3.1 and 3.2 ship one): tokens the layer drafts a round, chained, 1 to 6, default 2 (0 leaves the layer unloaded: copies alone); the round loop may draft fewer when acceptance is low. Drafted replies equal plain ones |
+ | `TF_CUDA_HOST_WFE` | Exactly `0` or `1`, checked when the CUDA backend starts; default off. `1` on an aarch64 Linux host with FEAT_WFxT parks the RoCE proxy's idle polls and GLM's token readback waits (greedy pick, sampled draw, step broadcast) in WFET on the waited word's exclusive monitor, with a 1 ms counter deadline (after a long idle stretch the proxy naps as it does unset); any unexpected driver result hands the wait back to the existing synchronize. Tokens are unchanged |
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 3caa681e9f..9714b2885c 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -101,6 +101,8 @@ pub fn modes(o: Options) !Options {
+     const p = env.value(u8, "TF_LING_TFQ6_PROMPT", prompt, @backingInt(d.prompt)) catch return error.BadTfq6;
+     const q = env.value(u8, "TF_LING_TFQ6_DECODE", decode, @backingInt(d.decode)) catch return error.BadTfq6;
+     m.tfq6 = .{ .prompt = @fromBackingInt(@intCast(p)), .decode = @fromBackingInt(@intCast(q)) };
++    const win = env.value(u8, "TF_LING_TFQ6_WINDOW", tp.env("TF_LING_TFQ6_WINDOW"), 0) catch return error.BadTfq6;
++    m.tfq6.window = ([_]Tfq6Acts.Window{ .{}, .{ .dense = .rows, .moe = .rows }, .{ .moe = .batched } })[win];
+     const n = env.value(u32, "TF_LING_MTP_DRAFTS", tp.env("TF_LING_MTP_DRAFTS"), mtp_default) catch
+         return error.BadMtpDrafts;
+     m.mtp_drafts = o.mtp_drafts orelse n; // --mtp-drafts first
+@@ -280,7 +282,8 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.LingContext => "Ling on CUDA serves its native 262,144 positions, or 4x that under YaRN (the config's rope_parameters sets the reach)",
+         error.YarnOff => "TF_LING_YARN=off keeps the plain rope, trained to the native window: lower --context or set it to auto or on",
+         error.BadYarnMode => "TF_LING_YARN: auto (YaRN past the native window, the default), on or off",
+-        error.BadTfq6 => "TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: a8 (int8 activations), a16, dense or experts",
++        error.BadTfq6 => "TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: a8 (int8 activations), a16, dense or experts; " ++
++            "TF_LING_TFQ6_WINDOW: wide, rows or batched",
+         error.BadKvSplit => "TF_LING_KV_SPLIT: auto (the latent caches split over two ranks past 262,144 positions), on or off",
+         error.KvSplitWorld => "TF_LING_KV_SPLIT=on splits the latent caches over two ranks: set TF_LING_WORLD=2, or auto or off",
+         error.NoDraftHead => "this Ling checkpoint has no MTP layer, or it is not loaded: drafts come from the context",
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index 8f097f8099..f41093b447 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -9,6 +9,7 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_KV_SPLIT", .scope = .cuda, .kind = .word, .words = &.{ "auto", "on", "off" }, .forms = "auto (default: split past the native window at two ranks), on or off" },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a8 (default), a16, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
++    .{ .name = "TF_LING_TFQ6_WINDOW", .scope = .cuda, .kind = .word, .words = &.{ "wide", "rows", "batched" }, .forms = "wide (default), rows or batched" },
+     .{ .name = "TF_LING_GRAPHS", .scope = .cuda, .kind = .u32, .max = 1, .forms = "1 (default: graphs) or 0" },
+     .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (2)" },
+ };
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 6d84785f15..84b93cb216 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -273,6 +273,7 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_KV_SPLIT", .raw = "on", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .raw = "a16", .n = 0 },
+     .{ .name = "TF_LING_TFQ6_DECODE", .raw = "a8", .n = 1 },
++    .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "rows", .n = 1 },
+     .{ .name = "TF_LING_MTP_DRAFTS", .raw = "4", .n = 4 },
+     .{ .name = "TF_LING_GRAPHS", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },
+diff --git a/zig/tests/cuda/ling_tp.zig b/zig/tests/cuda/ling_tp.zig
+index 2ce47fff81..b5d86029e0 100644
+--- a/zig/tests/cuda/ling_tp.zig
++++ b/zig/tests/cuda/ling_tp.zig
+@@ -33,7 +33,8 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+     var resume_at: ?u32 = null;
+     var ids_file: ?[]const u8 = null; // --ids FILE: int32 ids, half prompt, rest forced rows
+     var wins: []const u8 = "1"; // --window W[,W]: each greedy step verifies W rows (the token, then W - 1 drafts), keeps 1
+-    var window: ling.forward.Tfq6Acts.Window = .{};
++    var dense: ?[]const u8 = null; // --dense, --moe: over TF_LING_TFQ6_WINDOW's choice
++    var moe: ?[]const u8 = null;
+     var k: usize = 2;
+     while (k < rest.len) : (k += 1) {
+         if (std.mem.eql(u8, rest[k], "--layers") and k + 1 < rest.len) {
+@@ -65,10 +66,10 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+             wins = rest[k];
+         } else if (std.mem.eql(u8, rest[k], "--dense") and k + 1 < rest.len) {
+             k += 1;
+-            window.dense = std.meta.stringToEnum(@TypeOf(window.dense), rest[k]) orelse return error.BadArgument;
++            dense = rest[k];
+         } else if (std.mem.eql(u8, rest[k], "--moe") and k + 1 < rest.len) {
+             k += 1;
+-            window.moe = std.meta.stringToEnum(@TypeOf(window.moe), rest[k]) orelse return error.BadArgument;
++            moe = rest[k];
+         } else return error.BadArgument;
+     }
+     const p = try ling.tp.place(ling.tp.env);
+@@ -79,7 +80,9 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+     }
+     defer if (group) |*g| g.close();
+     var sw = try ling.native.modes(.{ .context = cap, .drafts = false }); // TF_LING_YARN and TF_LING_KV_SPLIT
+-    sw.tfq6.window = window;
++    const acts = &sw.tfq6.window;
++    if (dense) |v| acts.dense = std.meta.stringToEnum(@TypeOf(acts.dense), v) orelse return error.BadArgument;
++    if (moe) |v| acts.moe = std.meta.stringToEnum(@TypeOf(acts.moe), v) orelse return error.BadArgument;
+     const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .tfq6 = sw.tfq6, .graphs = sw.graphs });
+     defer e.deinit();
+     var link: ?ling.tp.Link = null;

@@ -1,0 +1,241 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 14:26:24 +1100
+Subject: [PATCH 34/58] tests: mla-rows-bench, each row of the rows form
+ against its one-row launch
+
+Partials and bf16 rows byte-compared with main's tiles one row at a time, at 1-4 rows and 2K (non-finite), 32K,
+128K and 256K keys; then both forms timed on the same window.
+---
+ zig/tests/cuda/main.zig           |   1 +
+ zig/tests/cuda/main_usage.zig     |   1 +
+ zig/tests/cuda/mla_rows_bench.zig | 196 ++++++++++++++++++++++++++++++
+ 3 files changed, 198 insertions(+)
+ create mode 100644 zig/tests/cuda/mla_rows_bench.zig
+
+diff --git a/zig/tests/cuda/main.zig b/zig/tests/cuda/main.zig
+index ba3c76b9c0..b746a53681 100644
+--- a/zig/tests/cuda/main.zig
++++ b/zig/tests/cuda/main.zig
+@@ -422,6 +422,7 @@ fn run(gpu: check.Gpu, cmd: []const u8, rest: []const [:0]const u8) !void {
+     if (std.mem.eql(u8, cmd, "tfq5-rows-contract")) return @import("contract_tfq5.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "tfq6-rows-contract")) return @import("contract_tfq6_rows.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "tfq6-rows-bench")) return @import("tfq6_rows_bench.zig").run(gpu);
++    if (std.mem.eql(u8, cmd, "mla-rows-bench")) return @import("mla_rows_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "kernel-contract")) return contract_tests.run(gpu, rest);
+     if (std.mem.eql(u8, cmd, "gb10-grouped-contract")) return @import("contract_gb10_many.zig").runAll(gpu);
+     if (std.mem.eql(u8, cmd, "qmm-prefill-many-contract")) return qmm_prefill_many_contract.run(gpu);
+diff --git a/zig/tests/cuda/main_usage.zig b/zig/tests/cuda/main_usage.zig
+index 7ed00109cb..3c1121de3c 100644
+--- a/zig/tests/cuda/main_usage.zig
++++ b/zig/tests/cuda/main_usage.zig
+@@ -167,6 +167,7 @@ pub const usage =
+     \\  tfq5-rows-contract        TFQ5 dense decode: each row bit-equal to its single-row launch, gates 1-4, the row-split control red
+     \\  tfq6-rows-contract        TFQ6 A16 dense decode: each row bit-equal to its single-row launch, gates 1-4, the row-split control red
+     \\  tfq6-rows-bench           TFQ6 dense and expert kernels at Ling-3.2's rank shapes, 1-8 rows: microseconds and row equality
++    \\  mla-rows-bench            MLA decode attention, a chunk read once a block of rows: each row equal to one row, 2K-256K
+     \\  exl3-tp2 <rank> <host:port> [dir]  EXL3 tensor parallel: rank shards vs the Python engine's, all-gathered (dir none skips them)
+     \\  exl3-tiles [DIR]          EXL3's tile candidate: codebooks and tiles bit-equal, FP64, rows through qlinear and Dense
+     \\  qwen35-tp-cut PACK [STEP]  the 27B's EXL3 weights cut for two ranks at the whole plan: each rank's columns, one run's bytes
+diff --git a/zig/tests/cuda/mla_rows_bench.zig b/zig/tests/cuda/mla_rows_bench.zig
+new file mode 100644
+index 0000000000..6b1e62d9e2
+--- /dev/null
++++ b/zig/tests/cuda/mla_rows_bench.zig
+@@ -0,0 +1,196 @@
++//! `mla-rows-bench`: Ling-3.2-flash's decode attention at a rank's 32 heads, 1-4 rows, at 2K (non-finite inputs),
++//! 32K, 128K and 256K keys. Each row of the rows form (tf_mla_chunks_rows_m2/m4, tf_mla_merge_rows) must equal its
++//! own one-row launch of main's tiles (tf_mla_chunks_r16, tf_glm_merge): the partials and the bf16 rows, byte for
++//! byte. Then both forms timed on the same window: today's tiles a block a row, against the rows form.
++const std = @import("std");
++const cuda = @import("cuda");
++const check = @import("check.zig");
++
++const mla = cuda.mla;
++const H = 32; // Ling-3.2-flash's 64 MLA heads over two ranks
++const kw = 576;
++const lw = 512;
++const most_rows = 4;
++const depths = [_]usize{ 2048, 32768, 131072, 262144 };
++const scale: f32 = 0.07216878364870322;
++const eql = std.mem.eql;
++
++const Bufs = struct { q: u64, cache: u64, pos: u64, po: u64, pm: u64, pl: u64, out: u64 };
++
++pub fn run(gpu: check.Gpu) !void {
++    var arena = std.heap.ArenaAllocator.init(gpu.gpa);
++    defer arena.deinit();
++    const a = arena.allocator();
++    var s = try cuda.Stream.init(gpu.d, false);
++    defer s.deinit();
++    var k = try mla.Mla.load(gpu.d);
++    defer k.unload();
++    var glue = try cuda.Module.load(gpu.d, cuda.kernels.glm_glue);
++    defer glue.unload();
++    const merge = try glue.function("tf_glm_merge");
++    const keys = depths[depths.len - 1] + most_rows;
++    const nmax = (keys + 511) / 512;
++    var prng = std.Random.DefaultPrng.init(0x6d6c61);
++    const rng = prng.random();
++    const q = try a.alloc(u16, most_rows * H * kw);
++    for (q) |*v| v.* = bf(rng.float(f32) * 2 - 1);
++    const cache = try a.alloc(u16, keys * kw);
++    for (cache) |*v| v.* = bf(rng.float(f32) * 2 - 1);
++    var held: std.ArrayList(cuda.DeviceBuffer) = .empty;
++    defer for (held.items) |*b| b.free();
++    const np = nmax * most_rows * H;
++    var b: Bufs = undefined;
++    inline for (.{ "q", "cache" }, .{ q, cache }) |f, src| {
++        const x = try cuda.DeviceBuffer.fromHost(gpu.d, std.mem.sliceAsBytes(src));
++        try held.append(a, x);
++        @field(b, f) = x.ptr;
++    }
++    const sizes = .{ 4 * most_rows, np * lw * 4, np * 4, np * 4, most_rows * H * lw * 2 };
++    inline for (.{ "pos", "po", "pm", "pl", "out" }, sizes) |f, n| {
++        const x = try cuda.DeviceBuffer.alloc(gpu.d, n);
++        try held.append(a, x);
++        @field(b, f) = x.ptr;
++    }
++    const posb = held.items[2];
++    var bad: usize = 0;
++    for (depths) |d| {
++        if (d == depths[0]) { // non-finite: a NaN query column, an infinite key and an infinite roped key column
++            const nan = bf(std.math.nan(f32));
++            const inf = bf(std.math.inf(f32));
++            const ninf = bf(-std.math.inf(f32));
++            try held.items[0].upload(3 * 2, std.mem.asBytes(&nan));
++            try held.items[1].upload(9 * 2, std.mem.asBytes(&inf));
++            try held.items[1].upload((2 * kw + 530) * 2, std.mem.asBytes(&ninf));
++        } else if (d == depths[1]) {
++            try held.items[0].upload(0, std.mem.sliceAsBytes(q[0..kw]));
++            try held.items[1].upload(0, std.mem.sliceAsBytes(cache[0 .. 3 * kw]));
++        }
++        const nch = (d + most_rows + 511) / 512; // a graphed window's fixed count: the last rows' chunks for all
++        // one row at a time on main's tiles: row r at position d + r
++        const one_po = try a.alloc(u8, most_rows * nch * H * lw * 4);
++        const one_ml = try a.alloc(u8, most_rows * nch * H * 8);
++        const one_out = try a.alloc(u8, most_rows * H * lw * 2);
++        for (0..most_rows) |r| {
++            const p: [most_rows]i32 = .{ @intCast(d + r), 0, 0, 0 };
++            try posb.upload(0, std.mem.sliceAsBytes(&p));
++            try tiles(&k, merge, s, b, b.q + r * H * kw * 2, 1, nch, b.out + r * H * lw * 2);
++            try s.synchronize();
++            try download(gpu, b.po, one_po[r * nch * H * lw * 4 ..][0 .. nch * H * lw * 4]);
++            try download(gpu, b.pm, one_ml[r * nch * H * 8 ..][0 .. nch * H * 4]);
++            try download(gpu, b.pl, one_ml[r * nch * H * 8 + nch * H * 4 ..][0 .. nch * H * 4]);
++        }
++        try download(gpu, b.out, one_out);
++        const p0: [most_rows]i32 = .{ @intCast(d), 0, 0, 0 };
++        try posb.upload(0, std.mem.sliceAsBytes(&p0));
++        const got_po = try a.alloc(u8, nch * most_rows * H * lw * 4);
++        const got_m = try a.alloc(u8, nch * most_rows * H * 4);
++        const got_l = try a.alloc(u8, nch * most_rows * H * 4);
++        const got_out = try a.alloc(u8, most_rows * H * lw * 2);
++        const glm_out = try a.alloc(u8, most_rows * H * lw * 2);
++        for (1..most_rows + 1) |rows| {
++            try k.chunksRows(s, b.q, b.cache, b.pos, parts(b), rows, H, nch, scale);
++            try k.mergeRows(s, parts(b), b.out, rows, H, nch);
++            try s.synchronize();
++            try download(gpu, b.po, got_po[0 .. nch * rows * H * lw * 4]);
++            try download(gpu, b.pm, got_m[0 .. nch * rows * H * 4]);
++            try download(gpu, b.pl, got_l[0 .. nch * rows * H * 4]);
++            try download(gpu, b.out, got_out[0 .. rows * H * lw * 2]);
++            try launchMerge(merge, s, b, rows, nch); // GLM's merge over the rows form's partials
++            try s.synchronize();
++            try download(gpu, b.out, glm_out[0 .. rows * H * lw * 2]);
++            var same_p = true;
++            for (0..rows) |r| for (0..nch) |c| {
++                const o = (c * rows + r) * H;
++                const w = r * nch * H + c * H;
++                const ho = H * lw * 4;
++                const hm = H * 4;
++                same_p = same_p and eql(u8, got_po[o * lw * 4 ..][0..ho], one_po[w * lw * 4 ..][0..ho]);
++                same_p = same_p and eql(u8, got_m[o * 4 ..][0..hm], one_ml[(r * nch * 2 + c) * hm ..][0..hm]);
++                same_p = same_p and eql(u8, got_l[o * 4 ..][0..hm], one_ml[(r * 2 * nch + nch + c) * hm ..][0..hm]);
++            };
++            const same_o = std.mem.eql(u8, got_out[0 .. rows * H * lw * 2], one_out[0 .. rows * H * lw * 2]);
++            const same_m = std.mem.eql(u8, glm_out[0 .. rows * H * lw * 2], got_out[0 .. rows * H * lw * 2]);
++            bad += @intFromBool(!same_p or !same_o or !same_m);
++            const us = try times(gpu, &k, merge, s, b, rows, nch);
++            const gb = @as(f64, @floatFromInt(d * kw * 2)) / 1e3;
++            const old = us[0] + us[1];
++            const new = us[2] + us[3];
++            std.debug.print("BENCH mla-rows {d} keys rows {d}: tiles {d:.1} us (chunks {d:.1}, merge {d:.1}), " ++
++                "rows form {d:.1} us (chunks {d:.1}, merge {d:.1}), {d:.0} vs {d:.0} GB/s; " ++
++                "partials == one row: {any}, out == one row: {any}, merge == GLM's: {any}\n", .{
++                d, rows, old, us[0], us[1], new, us[2], us[3], gb / old, gb / new, same_p, same_o, same_m,
++            });
++        }
++    }
++    try check.expect(bad == 0, "mla-rows-bench: {d} cells where the rows form differs from main's one row", .{bad});
++    check.pass("mla-rows-bench: every row's partials and output equal its one-row launch, 1-4 rows, 2K-256K keys", .{});
++}
++
++fn bf(x: f32) u16 {
++    return @truncate(@as(u32, @bitCast(x)) >> 16);
++}
++
++fn parts(b: Bufs) mla.Partials {
++    return .{ .po = b.po, .pm = b.pm, .pl = b.pl };
++}
++
++fn download(gpu: check.Gpu, src: u64, out: []u8) !void {
++    try cuda.memory.download(gpu.d, src, out);
++}
++
++fn launchMerge(merge: cuda.Function, s: cuda.Stream, b: Bufs, rows: usize, nch: usize) !void {
++    var m: cuda.Args = .{};
++    const r: i64 = @intCast(rows);
++    const n: c_int = @intCast(nch);
++    inline for (.{ b.po, b.pm, b.pl, b.out, b.pos, r, @as(i64, H), n, @as(c_int, 0) }) |v| m.add(v);
++    const grid: cuda.launch.Dim3 = .{ .x = @intCast(rows), .y = H };
++    try cuda.launch.launch(merge, .{ .grid = grid, .block = .{ .x = 128 } }, s, &m);
++}
++
++/// Main's form: tf_mla_chunks_r16 a block a row and 16 heads, then tf_glm_merge.
++fn tiles(
++    k: *const mla.Mla,
++    merge: cuda.Function,
++    s: cuda.Stream,
++    b: Bufs,
++    q: u64,
++    rows: usize,
++    nch: usize,
++    out: u64,
++) !void {
++    try k.chunks(s, q, b.cache, b.pos, parts(b), rows, H, nch, scale);
++    var o = b;
++    o.out = out;
++    try launchMerge(merge, s, o, rows, nch);
++}
++
++/// Microseconds a call: tiles' chunks, GLM's merge, the rows form's chunks, its merge.
++fn times(
++    gpu: check.Gpu,
++    k: *const mla.Mla,
++    merge: cuda.Function,
++    s: cuda.Stream,
++    b: Bufs,
++    rows: usize,
++    nch: usize,
++) ![4]f64 {
++    var us: [4]f64 = undefined;
++    const iters: usize = if (nch > 64) 10 else 50;
++    for (0..4) |arm| {
++        for (0..iters + 2) |i| {
++            if (i == 2) {
++                try s.synchronize();
++                us[arm] = @floatFromInt(check.now(gpu.io));
++            }
++            switch (arm) {
++                0 => try k.chunks(s, b.q, b.cache, b.pos, parts(b), rows, H, nch, scale),
++                1 => try launchMerge(merge, s, b, rows, nch),
++                2 => try k.chunksRows(s, b.q, b.cache, b.pos, parts(b), rows, H, nch, scale),
++                else => try k.mergeRows(s, parts(b), b.out, rows, H, nch),
++            }
++        }
++        try s.synchronize();
++        us[arm] = (@as(f64, @floatFromInt(check.now(gpu.io))) - us[arm]) / 1e3 / @as(f64, @floatFromInt(iters));
++    }
++    return us;
++}

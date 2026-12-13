@@ -1,0 +1,170 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 14:54:57 +1100
+Subject: [PATCH 11/58] ling: find and load the MTP layer Ling-3.2 leaves out
+ of its config
+
+Ling-3.2-flash declares no num_nextn_predict_layers but ships layer 72.
+Open counts it when that layer's enorm is there. The loader reads its
+norms and eh_proj, whole on each rank, beside its MLA and MoE layer.
+
+A TFQ6 pack keeps that layer's g_proj as the source stored it, FP8 with
+128-wide block scales. The plain-weight reader widens it to bf16.
+---
+ zig/src/families/ling/weights.zig      | 28 +++++++++++++++++--
+ zig/src/families/ling/weights_cut.zig  |  5 ++--
+ zig/src/families/ling/weights_proj.zig | 38 +++++++++++++++++++++++++-
+ 3 files changed, 65 insertions(+), 6 deletions(-)
+
+diff --git a/zig/src/families/ling/weights.zig b/zig/src/families/ling/weights.zig
+index 2009b09d2c..79e1bfb12a 100644
+--- a/zig/src/families/ling/weights.zig
++++ b/zig/src/families/ling/weights.zig
+@@ -63,6 +63,9 @@ pub const Ffn = union(enum) { dense: Mlp, moe: Moe };
+ 
+ pub const Layer = struct { index: u32, attn_norm: u64, mlp_norm: u64, mixer: Mixer, ffn: Ffn };
+ 
++/// The MTP layer's own tensors beside its MLA + MoE layer: the two input norms, eh_proj [hidden, 2 hidden], its norm.
++pub const Mtp = struct { enorm: u64, hnorm: u64, eh: Proj, norm: u64 };
++
+ pub const Options = struct {
+     globals: bool = true, // embedding, final norm and head
+     experts: ?usize = null, // the first n routed experts of each MoE layer only (tests on a partial checkpoint)
+@@ -81,6 +84,7 @@ pub const Weights = struct {
+     norm: u64 = 0,
+     head: ?Proj = null, // null when tied: the embedding's rows
+     layers: []Layer = &.{},
++    mtp: ?Mtp = null, // loaded with the MTP layer (the last of `layers`)
+ 
+     pub fn deinit(w: *Weights) void {
+         w.drop(true);
+@@ -286,6 +290,13 @@ const Loader = struct {
+             .ffn = if (c.isMoe(i)) .{ .moe = try L.moe(i) } else .{ .dense = try L.mlp(try std.fmt.bufPrint(&b, "model.layers.{d}.mlp.", .{i}), .dense_gate) },
+         };
+     }
++
++    /// The MTP layer's own tensors: eh_proj whole on every rank (its output is the full residual row).
++    fn mtp(L: *Loader, i: u32) !Mtp {
++        const e = try L.small(i, .mtp_enorm, .bf16);
++        const h = try L.small(i, .mtp_hnorm, .bf16);
++        return .{ .enorm = e, .hnorm = h, .eh = try L.lin(i, .mtp_eh), .norm = try L.small(i, .mtp_final_norm, .bf16) };
++    }
+ };
+ 
+ /// Layer i's expert bias as fp32, refused by name when a routing group holds +inf and -inf (it scores NaN).
+@@ -304,7 +315,8 @@ pub fn routerBias(r: *proj.Reader, i: u32) !u64 {
+     return r.small(m, r.c.experts, .f32);
+ }
+ 
+-/// Backbone layers `layers` from `ck`, each tensor in its stored format; `stream` blocking. FP8 and NVFP4 are refused.
++/// Layers `layers` from `ck` (backbone, then the MTP layer if c.mtp > 0), each tensor in its stored format; `stream`
++/// blocking. FP8 and NVFP4 are refused.
+ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, stream: cuda.Stream, pack: *const cuda.modelopt.Packer, ck: *core.Checkpoint, c: Config, layers: []const u32, opts: Options) !Weights {
+     if (!c.tfq6 and (c.quant == .fp8_block128 or c.quant == .nvfp4)) {
+         std.log.err("a {t} checkpoint: Ling on CUDA loads EXL3 packs (and bf16 for checks); FP8 and NVFP4 are not loaded yet", .{c.quant});
+@@ -328,8 +340,9 @@ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, stream: cuda.Stream,
+     const out = try gpa.alloc(Layer, layers.len);
+     errdefer gpa.free(out);
+     for (layers, out) |i, *l| {
+-        if (i >= c.layers) return error.BadLayer;
++        if (i >= c.layers + c.mtp) return error.BadLayer;
+         l.* = try L.layer(i);
++        if (i >= c.layers) w.mtp = try L.mtp(i);
+         ck.release(); // a layer's pages out of the cache before the next: the GPU shares this memory
+         if (pk) |*p| p.release();
+     }
+@@ -367,5 +380,14 @@ pub fn open(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, why: *config.Wh
+     var c = try config.parseWith(gpa, json, hf, why);
+     c.tfq6 = tfq.detect(io, dir);
+     try kdaGeometry(&c, why);
+-    return .{ .ck = try core.Checkpoint.openModel(gpa, io, dir), .c = c };
++    var ck = try core.Checkpoint.openModel(gpa, io, dir);
++    if (c.mtp == 0) c.mtp = mtpLayers(&ck, c.layers);
++    return .{ .ck = ck, .c = c };
++}
++
++/// MTP layers the config leaves out (Ling-3.2-flash declares none, yet ships one): 1 when layer `layers` has enorm.
++pub fn mtpLayers(ck: *core.Checkpoint, layers: u32) u32 {
++    var b: [64]u8 = undefined;
++    const name = std.fmt.bufPrint(&b, "model.layers.{d}.enorm.weight", .{layers}) catch return 0;
++    return @intFromBool(ck.has(name));
+ }
+diff --git a/zig/src/families/ling/weights_cut.zig b/zig/src/families/ling/weights_cut.zig
+index eb8d1fc09e..cf60e387e3 100644
+--- a/zig/src/families/ling/weights_cut.zig
++++ b/zig/src/families/ling/weights_cut.zig
+@@ -131,8 +131,9 @@ fn exl3(r: *Reader, module: []const u8, n: usize, k: usize, cut: Cut) !cuda.exl3
+ 
+ /// A bf16 (or an EXL3 pack's fp16) linear cut by output rows, or by input columns, rounded to bf16 for the lanes.
+ fn plain(r: *Reader, module: []const u8, n: usize, k: usize, cut: Cut) !Proj {
+-    var b: [256]u8 = undefined;
+-    const t = try r.ck.get(try std.fmt.bufPrint(&b, "{s}.weight", .{module}));
++    var wide: std.ArrayList(u8) = .empty;
++    defer wide.deinit(r.gpa);
++    const t = try r.plainWeight(module, n, k, &wide);
+     if (!(t.is(.bf16, &.{ n, k }) or t.is(.f16, &.{ n, k }))) return error.UnexpectedTensor;
+     var host: std.ArrayList(u8) = .empty;
+     defer host.deinit(r.gpa);
+diff --git a/zig/src/families/ling/weights_proj.zig b/zig/src/families/ling/weights_proj.zig
+index 89d5d42f28..7918cd7cba 100644
+--- a/zig/src/families/ling/weights_proj.zig
++++ b/zig/src/families/ling/weights_proj.zig
+@@ -123,6 +123,22 @@ pub fn toBf16(v: f32) u16 {
+     return @intCast((b + 0x7fff + ((b >> 16) & 1)) >> 16);
+ }
+ 
++/// An e4m3fn code's value: bias 7, subnormals below exponent 1; 0x7f and 0xff are NaN.
++pub fn e4m3(code: u8) f32 {
++    const e: i32 = (code >> 3) & 15;
++    const m: f32 = @floatFromInt(code & 7);
++    const normal = (1 + m / 8) * std.math.pow(f32, 2, @floatFromInt(e - 7));
++    const v = if (code & 0x7f == 0x7f) std.math.nan(f32) else if (e == 0) m / 8 * 0x1p-6 else normal;
++    return if (code & 0x80 != 0) -v else v;
++}
++
++test "e4m3 codes: one, the largest normal (448), the smallest subnormal, negatives" {
++    try std.testing.expectEqual(@as(f32, 1), e4m3(0x38));
++    try std.testing.expectEqual(@as(f32, 448), e4m3(0x7e));
++    try std.testing.expectEqual(@as(f32, 0x1p-9), e4m3(0x01));
++    try std.testing.expectEqual(@as(f32, -1.5), e4m3(0xbc));
++}
++
+ /// Element i of a bf16 or fp32 tensor.
+ pub fn value(t: Tensor, i: usize) !f32 {
+     return switch (t.dtype) {
+@@ -241,7 +257,9 @@ pub const Reader = struct {
+     }
+ 
+     fn bf16(r: *Reader, module: []const u8, n: usize, k: usize) !Proj {
+-        const t = try r.ck.get(try r.name(module, "weight"));
++        var wide: std.ArrayList(u8) = .empty;
++        defer wide.deinit(r.gpa);
++        const t = try r.plainWeight(module, n, k, &wide);
+         // an EXL3 pack stores what it left unquantized as fp16: rounded to bf16 here, the lanes' plain format
+         if (r.c.quant == .exl3 and t.is(.f16, &.{ n, k })) {
+             var host: std.ArrayList(u8) = .empty;
+@@ -256,6 +274,24 @@ pub const Reader = struct {
+         return r.bf16Of(module, t, n, k);
+     }
+ 
++    /// `module`'s plain weight; an FP8 block-128 one (the MTP layer's g_proj, which TFQ6 packs keep as the source
++    /// stored it) widened to bf16 into `host` by its weight_scale_inv.
++    pub fn plainWeight(r: *Reader, module: []const u8, n: usize, k: usize, host: *std.ArrayList(u8)) !Tensor {
++        var t = try r.ck.get(try r.name(module, "weight"));
++        if (!t.is(.f8_e4m3, &.{ n, k })) return t;
++        const s = try r.ck.get(try r.name(module, "weight_scale_inv"));
++        const kb = (k + 127) / 128;
++        if (s.dtype != .f32 or s.numel() != (n + 127) / 128 * kb) return wrong(module, .fp8_block128, s, n, k);
++        try host.ensureTotalCapacity(r.gpa, n * k * 2);
++        for (0..n) |i| for (0..k) |j| {
++            const v = e4m3(t.bytes[i * k + j]) * try value(s, i / 128 * kb + j / 128);
++            host.appendSliceAssumeCapacity(std.mem.asBytes(&toBf16(v)));
++        };
++        t.dtype = .bf16;
++        t.bytes = host.items;
++        return t;
++    }
++
+     pub fn bf16Of(r: *Reader, module: []const u8, t: Tensor, n: usize, k: usize) !Proj {
+         var src = try r.staged(t.bytes);
+         defer if (r.settled()) src.free(); // else leaked: a packer may still read it

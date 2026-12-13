@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sat, 12 Dec 2026 13:47:23 +1100
+Subject: [PATCH 44/58] ling-tp: --prompt with --ids sets the prompt length,
+ TF_LING_KV8 reaches it
+
+---
+ zig/tests/cuda/ling_tp.zig | 15 ++++++++++-----
+ 1 file changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/zig/tests/cuda/ling_tp.zig b/zig/tests/cuda/ling_tp.zig
+index b5d86029e0..4a00d8d7ba 100644
+--- a/zig/tests/cuda/ling_tp.zig
++++ b/zig/tests/cuda/ling_tp.zig
+@@ -1,7 +1,8 @@
+ //! `ling-tp DIR OUT [--layers a,b] [--steps N] [--seed S] [--ids FILE[,FILE...]] [--window W[,W...]]`: a prompt, then
+ //! N greedy rows at TP=1 or TP=2.
+ 
+-// --ids FILE: int32 ids (oracle/ling_ref_stream.py's <text>.ids); the first half is the prompt, later ids forced rows.
++// --ids FILE: int32 ids (oracle/ling_ref_stream.py's <text>.ids); the first half is the prompt, later ids forced rows
++// (--prompt P: the first P ids, then --steps of the rest).
+ // --window W: every step verifies W rows and keeps one. With --ids the drafts are the text's next ids, so a window's
+ // row j must equal the first row j steps on: counted, with each width's verify time. Several widths: OUT.wW files.
+ // --dense rows, --moe rows|batched: a decode window's projections or experts the other ways (Tfq6Acts.Window).
+@@ -32,6 +33,7 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+     var P: usize = 40;
+     var resume_at: ?u32 = null;
+     var ids_file: ?[]const u8 = null; // --ids FILE: int32 ids, half prompt, rest forced rows
++    var cut = false; // --prompt with --ids: that many prompt ids, --steps forced rows
+     var wins: []const u8 = "1"; // --window W[,W]: each greedy step verifies W rows (the token, then W - 1 drafts), keeps 1
+     var dense: ?[]const u8 = null; // --dense, --moe: over TF_LING_TFQ6_WINDOW's choice
+     var moe: ?[]const u8 = null;
+@@ -52,6 +54,7 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+         } else if (std.mem.eql(u8, rest[k], "--prompt") and k + 1 < rest.len) {
+             k += 1;
+             P = try std.fmt.parseInt(usize, rest[k], 10);
++            cut = true;
+         } else if (std.mem.eql(u8, rest[k], "--capacity") and k + 1 < rest.len) {
+             k += 1;
+             cap = try std.fmt.parseInt(usize, rest[k], 10);
+@@ -79,11 +82,11 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+         group = try ling.tp.group(gpu.io, p);
+     }
+     defer if (group) |*g| g.close();
+-    var sw = try ling.native.modes(.{ .context = cap, .drafts = false }); // TF_LING_YARN and TF_LING_KV_SPLIT
++    var sw = try ling.native.modes(.{ .context = cap, .drafts = false }); // TF_LING_YARN, TF_LING_KV_SPLIT, TF_LING_KV8
+     const acts = &sw.tfq6.window;
+     if (dense) |v| acts.dense = std.meta.stringToEnum(@TypeOf(acts.dense), v) orelse return error.BadArgument;
+     if (moe) |v| acts.moe = std.meta.stringToEnum(@TypeOf(acts.moe), v) orelse return error.BadArgument;
+-    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .tfq6 = sw.tfq6, .graphs = sw.graphs });
++    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .kv8 = sw.kv8, .tfq6 = sw.tfq6, .graphs = sw.graphs });
+     defer e.deinit();
+     var link: ?ling.tp.Link = null;
+     defer if (link) |*l| l.deinit();
+@@ -114,8 +117,10 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+             const raw = try std.Io.Dir.cwd().readFileAlloc(gpu.io, f, a, .limited(1 << 24));
+             all_ids = try a.alloc(u32, raw.len / 4);
+             @memcpy(std.mem.sliceAsBytes(all_ids), raw[0 .. all_ids.len * 4]);
+-            P = all_ids.len / 2;
+-            steps = all_ids.len - P - 1;
++            if (all_ids.len < 2) return error.ShortIds;
++            if (!cut) P = all_ids.len / 2; // --prompt P: the first P ids, then at most --steps forced rows
++            P = @min(P, all_ids.len - 1);
++            steps = if (cut) @min(steps, all_ids.len - P - 1) else all_ids.len - P - 1;
+             forced = all_ids[P..];
+         }
+         const ids = try a.alloc(u32, P);

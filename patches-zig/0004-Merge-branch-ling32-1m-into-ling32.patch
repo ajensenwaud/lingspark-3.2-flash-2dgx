@@ -1,0 +1,1149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Thu, 10 Dec 2026 09:05:44 +1100
+Subject: [PATCH 04/58] Merge branch 'ling32-1m' into ling32
+
+- ling: YaRN to 1M, read from rope_parameters or rope_scaling
+- ling: split the latent cache over two ranks past 262,144
+- docs: Ling's YaRN to 1M and the split latent cache
+---
+ docs/recipes/ling-3.1-flash-cuda.md        |  47 +++-
+ zig/src/families/ling/block_mla.zig        |  60 ++++-
+ zig/src/families/ling/block_mla_prompt.zig |  17 +-
+ zig/src/families/ling/config.zig           |  11 +-
+ zig/src/families/ling/config_test.zig      |  19 +-
+ zig/src/families/ling/cuda.zig             |   3 +
+ zig/src/families/ling/engine.zig           |  24 +-
+ zig/src/families/ling/graph.zig            |  19 ++
+ zig/src/families/ling/host_test.zig        |   2 +
+ zig/src/families/ling/kept.zig             |   6 +-
+ zig/src/families/ling/kv_split.zig         |  76 ++++++
+ zig/src/families/ling/native.zig           |  41 +++-
+ zig/src/families/ling/rope.zig             | 269 +++++++++++++++++++++
+ zig/src/families/ling/state.zig            |  54 ++++-
+ zig/tests/cuda/ling_ref_mla.zig            |  26 +-
+ zig/tests/cuda/ling_tp.zig                 |   3 +-
+ 16 files changed, 620 insertions(+), 57 deletions(-)
+ create mode 100644 zig/src/families/ling/kv_split.zig
+ create mode 100644 zig/src/families/ling/rope.zig
+
+diff --git a/docs/recipes/ling-3.1-flash-cuda.md b/docs/recipes/ling-3.1-flash-cuda.md
+index 2e637a8e47..1b0967c13e 100644
+--- a/docs/recipes/ling-3.1-flash-cuda.md
++++ b/docs/recipes/ling-3.1-flash-cuda.md
+@@ -9,8 +9,8 @@ The family started from @jschmied's TP=1 port (#874) and keeps his loader, refer
+ 
+ - EXL3 packs (exllamav3's trellises, on main's shared EXL3 kernels). bf16 checkpoints load too, for the synthetic
+   checks; FP8 and NVFP4 checkpoints are refused by name.
+-- `--context` up to 262,144 (`max_position_embeddings`, rope theta 6,000,000, the plain rope). A longer context is
+-  refused by name, and so is a config with `rope_scaling`.
++- `--context` up to 262,144 on the plain rope (`max_position_embeddings`, rope theta 6,000,000), and up to 1,048,576
++  with YaRN (below). Rope types other than the plain one and `yarn` are refused by name.
+ - Drafts from the prompt's own text (copies). The checkpoint's MTP layer is not loaded.
+ - Prompt states for the server's prompt cache, in memory: the conv windows, each KDA layer's committed state and the
+   MLA rows below the state's position.
+@@ -33,8 +33,18 @@ hf download ajensenwaud/Ling-3.1-flash-1019-exl3-2.71bpw --revision ddb290bc9999
+ 
+ `TF_LING_RANK` of `TF_LING_WORLD` (1 or 2) places each rank and `NCCL_COMM_ID` names rank 0's address and port; each
+ rank keeps a TCP line to rank 0 on the next port, and a rank that fails stops the other. Each rank loads half the KDA
+-and MLA heads, half of every MLP and expert width (EXL3's 128-wide blocks) and half the vocabulary of the head; the
+-latent cache is whole on both ranks. Give both ranks the same arguments:
++and MLA heads, half of every MLP and expert width (EXL3's 128-wide blocks) and half the vocabulary of the head. Past
++the native window the latent cache splits by 512-key chunks over the ranks, so at 1M a rank holds half of it: each
++rank runs every head over its own chunks, merges them, swaps the other rank's heads and merges the two. Decode rows
++then differ from the whole cache only in the order the chunks' sums are added; prompt rows are equal byte for byte.
++
++| `TF_LING_KV_SPLIT` | latent cache at two ranks |
++| --- | --- |
++| `auto` (default) | split when `--context` is past 262,144 |
++| `on` | split at any context (two ranks only) |
++| `off` | whole on both ranks |
++
++Give both ranks the same arguments:
+ 
+ ```bash
+ # on rank 1
+@@ -47,6 +57,35 @@ TF_LING_RANK=0 TF_LING_WORLD=2 NCCL_COMM_ID=192.0.2.1:29651 NCCL_SOCKET_IFNAME=e
+ 
+ Other formats and worlds other than 1 and 2 are refused at TP.
+ 
++## Context past 262,144: YaRN
++
++The card's 1M comes from a config override. Ling-3.2's recipes pass it in transformers 5's form, inside `text_config`;
++older recipes use `rope_scaling`. Both are read:
++
++```json
++"max_position_embeddings": 1048576,
++"rope_parameters": {"rope_type": "yarn", "factor": 4.0, "original_max_position_embeddings": 262144,
++                    "rope_theta": 6000000, "partial_rotary_factor": 0.5, "mrope_section": [8, 12, 12],
++                    "mscale": 1.0, "mscale_all_dim": 0.0}
++```
++
++The MLA layers' 64 rope columns take `_compute_yarn_parameters`' frequencies (beta_fast 32, beta_slow 1, the ramp
++bounds truncated) and its attention factor on cos and sin: with `mscale` 1 and `mscale_all_dim` 0 that is
++0.1 ln 4 + 1. The softmax scale changes only when `mscale_all_dim` is nonzero, as the modeling applies it.
++`partial_rotary_factor` 0.5 is read as SGLang and vLLM read it, head_dim 128 x 0.5 = the 64 roped columns (the
++modeling's own rotary sets the factor to 1 on those columns; transformers 5 would read the override's 0.5 on 64).
++`mrope_section` splits the 32 rope pairs between time, height and width positions; YaRN changes each pair's frequency
++and leaves that split alone, so for text, where the three positions are equal, the 3D rope is the plain (or YaRN)
++rope. Images and video need the 3D positions, which this build does not take yet.
++
++| `TF_LING_YARN` | rope |
++| --- | --- |
++| `auto` (default) | YaRN when `--context` is past the native window, the plain rope otherwise |
++| `on` | YaRN at any context (without a yarn entry in the config, the card's override is assumed) |
++| `off` | the plain rope; a `--context` past the native window is refused |
++
++With YaRN off the rope is the plain one, bit for bit.
++
+ ## Checks
+ 
+ `tf-cuda-test ling-contract` runs the family's own kernels through kernel-contract gates 1-4. `ling-route`, `ling-mla`
+diff --git a/zig/src/families/ling/block_mla.zig b/zig/src/families/ling/block_mla.zig
+index af192dcdb5..9f8d62beee 100644
+--- a/zig/src/families/ling/block_mla.zig
++++ b/zig/src/families/ling/block_mla.zig
+@@ -1,5 +1,6 @@
+ //! Ling's MLA mixer on CUDA, absorbed: projections in their loaded formats, roped latent cache, head gate, `dense`.
+ const std = @import("std");
++const cuda = @import("cuda");
+ const graph = @import("graph.zig");
+ const weights = @import("weights.zig");
+ const state = @import("state.zig");
+@@ -38,9 +39,10 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+     try o.mm(a.kv_a, b.normed, D, rows, b.kv);
+     try glue.rmsnorm(o.set(), o.s, b.kv, kvs, a.kv_a_norm, b.lat, kw, null, c.eps, rows, lw);
+     if (a.gate) |gp| try o.mm(gp, b.normed, D, rows, b.g);
+-    const wide = expanded.takes(o, b); // prompt rows in the expanded form: no absorb, no expand_v
++    const split = g.split;
++    const wide = expanded.takes(o, b, split != null); // prompt rows in the expanded form: no absorb, no expand_v
+     if (!wide) try ops.absorbQ(&o.m.ling, o.s, b.q, qk, ab.wk, b.qa, kw, rows, H, nope, lw);
+-    const scale = c.smScale();
++    const scale = g.smScale();
+     for (segs) |sg| try room(b, sg.st, sg.rows); // every segment before the first cache write
+     for (segs) |sg| {
+         const st = sg.st;
+@@ -51,9 +53,12 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+             rp = b.at + 4;
+         }
+         const qr: ops.RopeRows = if (wide) .{ .x = b.q + (r * H * qk + nope) * 2, .x_row = H * qk, .x_head = qk, .out = b.q + (r * H * qk + nope) * 2, .o_row = H * qk, .o_head = qk } else .{ .x = b.q + (r * H * qk + nope) * 2, .x_row = H * qk, .x_head = qk, .out = b.qa + (r * H * kw + lw) * 2, .o_row = H * kw, .o_head = kw };
+-        try ops.rope(&o.m.ling, o.s, qr, sg.rows, H, rp, g.freq, 1); // the plain rope: cos and sin as they are
+-        try ops.rope(&o.m.ling, o.s, .{ .x = b.kv + (r * kvs + lw) * 2, .x_row = kvs, .x_head = 0, .out = b.lat + (r * kw + lw) * 2, .o_row = kw, .o_head = 0 }, sg.rows, 1, rp, g.freq, 1);
+-        try latent.latentWrite(o.set(), o.s, b.lat + r * kw * 2, kw, st.cacheAt(mi), .{}, st.pos_dev, sg.rows, kw);
++        try ops.rope(&o.m.ling, o.s, qr, sg.rows, H, rp, g.freq, g.rope_scale); // scale 1: the plain rope's bits
++        try ops.rope(&o.m.ling, o.s, .{ .x = b.kv + (r * kvs + lw) * 2, .x_row = kvs, .x_head = 0, .out = b.lat + (r * kw + lw) * 2, .o_row = kw, .o_head = 0 }, sg.rows, 1, rp, g.freq, g.rope_scale);
++        // a split cache is written by pages: this rank's chunks to theirs, other ranks' rows to the spare page
++        const t: latent.Table = if (split != null) .{ .pt = g.table, .ps = latent.chunk * kw * 2 } else .{};
++        try latent.latentWrite(o.set(), o.s, b.lat + r * kw * 2, kw, st.cacheAt(mi), t, st.pos_dev, sg.rows, kw);
++        if (split != null) continue; // every segment's rows written (and queries roped) before a split's attention
+         if (wide) {
+             try expanded.attend(o, b, a, g, mi, sg, scale);
+             continue;
+@@ -71,7 +76,52 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+             try ops.attention(&o.m.ling, o.set(), o.s, b.qa + row * H * kw * 2, st.cacheAt(mi), at, b.partials, b.ol + row * H * lw * 2, b.dummy, m, H, lw, nch, scale);
+         }
+     }
++    if (split) |s| {
++        if (wide) {
++            for (segs) |sg| try expanded.attend(o, b, a, g, mi, sg, scale);
++        } else try splitAttention(o, b, g, mi, segs, rows, scale, s);
++    }
+     if (!wide) try ops.expandV(&o.m.ling, o.s, b.ol, ab.wv, b.vn, rows, H, dv, lw);
+     if (a.gate != null) try o.gate(b.vn, b.g, H, rows, H, dv);
+     try o.mm(a.o, b.vn, H * dv, rows, b.y);
+ }
++
++/// Split-cache attention: every head over this rank's chunks, merged, swapped, then merged across the two ranks.
++fn splitAttention(o: Ops, b: *const state.Buffers, g: *const graph.Graph, mi: usize, segs: []const block_kda.Seg, rows: usize, scale: f32, s: state.Split) !void {
++    const tp = g.tp orelse return error.BadWorld;
++    const att = b.att orelse return error.AttScratch;
++    if (s.world != 2 or tp.world != 2 or att.split == null) return error.BadWorld;
++    const H: usize = g.w.config.mla_heads;
++    const q_rows = rows * H * kw * 2; // one rank's absorbed queries for the forward's rows
++    try tp.allGather(o.s, b.qa, att.qa_all, q_rows);
++    const peer = 1 - s.rank;
++    const k = &o.m.ling.mla;
++    const part: cuda.mla.Partials = .{ .po = b.partials.po, .pm = b.partials.pm, .pl = b.partials.pl };
++    for (segs) |sg| {
++        const st = sg.st;
++        var r0: usize = 0;
++        while (r0 < sg.rows) : (r0 += b.ar) {
++            const m = @min(b.ar, sg.rows - r0);
++            var at = st.pos_dev;
++            if (r0 > 0) {
++                try o.addI32(st.pos_dev, r0, b.at);
++                at = b.at;
++            }
++            const nloc = s.owned(@max(latent.chunksFor(st.pos + r0 + m), o.nch_fix));
++            const row = sg.row0 + r0;
++            const po = m * H * lw * 4; // a rank's merged o for these rows; then its m and l, m * H * 4 each
++            const ml = m * H * 4;
++            const sent: cuda.mla.Partials = .{ .po = att.sent.po, .pm = att.sent.pm, .pl = att.sent.pl };
++            try k.chunksSplit(o.s, att.qa_all + peer * q_rows + row * H * kw * 2, st.cacheAt(mi), at, part, m, H, nloc, scale, s.world, s.rank);
++            try k.mergePart(o.s, part, sent, m, H, nloc);
++            try tp.allGather(o.s, att.sent.po, att.got.po, po);
++            try tp.allGather(o.s, att.sent.pm, att.got.pm, ml);
++            try tp.allGather(o.s, att.sent.pl, att.got.pl, ml);
++            try k.chunksSplit(o.s, att.qa_all + s.rank * q_rows + row * H * kw * 2, st.cacheAt(mi), at, part, m, H, nloc, scale, s.world, s.rank);
++            const own: cuda.mla.Partials = .{ .po = att.got.po + s.rank * po, .pm = att.got.pm + s.rank * ml, .pl = att.got.pl + s.rank * ml };
++            try k.mergePart(o.s, part, own, m, H, nloc); // over the copy of `sent` the gather left here
++            const got: latent.Partials = .{ .po = att.got.po, .pm = att.got.pm, .pl = att.got.pl };
++            try latent.merge(o.set(), o.s, got, b.ol + row * H * lw * 2, b.dummy, m, H, lw, s.world, false);
++        }
++    }
++}
+diff --git a/zig/src/families/ling/block_mla_prompt.zig b/zig/src/families/ling/block_mla_prompt.zig
+index 783d3926cf..4e7d324ac5 100644
+--- a/zig/src/families/ling/block_mla_prompt.zig
++++ b/zig/src/families/ling/block_mla_prompt.zig
+@@ -9,6 +9,7 @@ const state = @import("state.zig");
+ const block_kda = @import("block_kda.zig");
+ 
+ const Ops = graph.Ops;
++const latent = graph.latent;
+ const kw = state.cache_width;
+ 
+ /// tf_ling_pattn's dynamic shared bytes: two stages of 64 keys, 192 + 128 bf16 dims each.
+@@ -27,9 +28,9 @@ pub fn carryOverlaps(ol: u64, vn: u64, rows: usize, heads: usize) bool {
+     return ol < vn + rows * heads * 128 * 2 and vn < ol + rows * heads * carry_bytes;
+ }
+ 
+-/// Whether MLA rows take the expanded form: prompt rows.
+-pub fn takes(o: Ops, b: *const state.Buffers) bool {
+-    return o.prompt and b.prompt;
++/// Whether MLA rows take the expanded form: prompt rows (a split cache's need a 1,024-row scratch: two pages).
++pub fn takes(o: Ops, b: *const state.Buffers, split: bool) bool {
++    return o.prompt and b.prompt and (!split or b.rows >= 2 * latent.chunk);
+ }
+ 
+ /// Keys one expansion holds: the scratch's absorbed-query area (rows x heads x 576 bf16) as [2 rows][heads][256] bf16.
+@@ -42,7 +43,9 @@ pub fn attend(o: Ops, b: *const state.Buffers, a: weights.Mla, g: *const graph.G
+     const H: usize = g.w.config.mla_heads;
+     const st = sg.st;
+     const end = st.pos + sg.rows;
+-    const kb = blockKeys(b);
++    const split = g.split;
++    if (split) |s| if (s.world != 2 or g.tp == null) return error.BadWorld;
++    const kb = if (split != null) 2 * latent.chunk else blockKeys(b);
+     // b.ol is a buffer of its own, apart from b.vn; the expanded form runs no absorbed attention or expand_v on it
+     const co = b.ol; // fp32 carry o [rows][heads][128], then m and l [rows][heads]
+     const cm = co + b.rows * H * 128 * 4;
+@@ -52,7 +55,11 @@ pub fn attend(o: Ops, b: *const state.Buffers, a: weights.Mla, g: *const graph.G
+     var k0: usize = 0;
+     while (k0 < end) : (k0 += kb) {
+         const n = @min(kb, end - k0);
+-        const rows_at = cache + k0 * kw * 2;
++        var rows_at = cache + k0 * kw * 2;
++        if (split != null) { // page k0 / 1,024 of each rank: chunks 2j and 2j + 1, positions k0 .. k0 + 1,024, in b.lat
++            try g.tp.?.allGather(o.s, cache + (k0 / kb) * latent.chunk * kw * 2, b.lat, latent.chunk * kw * 2);
++            rows_at = b.lat;
++        }
+         // b.qa holds this block's n keys and values; the kernel zero-fills keys past n and masks rows past sg.rows
+         var j: usize = 0; // kv_b on the decode lane, as the absorbed copies were made
+         while (j < n) : (j += b.rows) {
+diff --git a/zig/src/families/ling/config.zig b/zig/src/families/ling/config.zig
+index d8b82bd507..f538e2efed 100644
+--- a/zig/src/families/ling/config.zig
++++ b/zig/src/families/ling/config.zig
+@@ -1,6 +1,7 @@
+ //! Ling-3.1-flash's shape from config.json (bailing_hybrid), refusing what the engine does not run.
+ const std = @import("std");
+ const route = @import("route.zig");
++const rope = @import("rope.zig");
+ 
+ /// Backbone plus MTP layers the per-layer tables hold (Ling-3.1-flash: 72 + 1).
+ pub const max_layers = 80;
+@@ -45,6 +46,8 @@ pub const Config = struct {
+     rope_theta: f64,
+     rope_dim: u32, // qk_rope_head_dim: the modeling's rotary embedding takes it whole (partial factor 1)
+     rope_style: RopeStyle,
++    max_pos: u32, // max_position_embeddings, 0 when not given
++    yarn: ?rope.Yarn, // rope_parameters or rope_scaling's yarn (rope.zig); null: the plain rope
+     group: u32, // layer_group_size: MLA on each group's last layer and on the tail past the last full group
+     dense_layers: u32, // first_k_dense_replace
+     dense_inter: u32,
+@@ -105,7 +108,7 @@ pub const Config = struct {
+         return c.nope + c.rope_dim;
+     }
+ 
+-    /// MLA's softmax scale, qk_head_dim^-0.5 (no rope_scaling mscale: parse refuses rope_scaling).
++    /// MLA's softmax scale, qk_head_dim^-0.5 (YaRN's mscale_all_dim factor applies on top: graph.zig).
+     pub fn smScale(c: *const Config) f32 {
+         return @floatCast(1.0 / @sqrt(@as(f64, @floatFromInt(c.qkDim()))));
+     }
+@@ -483,10 +486,8 @@ fn parseConfig(gpa: std.mem.Allocator, json: []const u8, why: *Why) !Config {
+     }
+     c.rope_style = if (try flag(o, "rope_interleave", true, why)) .gptj else .neox;
+     try mropeSection(o, &c, why);
+-    if (o.get("rope_scaling")) |r| if (r != .null) {
+-        why.set("rope_scaling: the engine's MLA has plain rope only", .{});
+-        return error.RopeScaling;
+-    };
++    c.max_pos = if (o.get("max_position_embeddings") != null) try int(o, "max_position_embeddings", why) else 0;
++    c.yarn = try rope.parse(o, c.rope_theta, c.rope_dim, c.kda_dim, c.max_pos, why);
+     const gate = o.get("gated_attention_proj_granularity_type") orelse std.json.Value.null;
+     c.head_gate = gate == .string and std.mem.eql(u8, gate.string, "head_wise");
+     if (gate != .null and !c.head_gate) {
+diff --git a/zig/src/families/ling/config_test.zig b/zig/src/families/ling/config_test.zig
+index 14946884d0..6b35bdbdf5 100644
+--- a/zig/src/families/ling/config_test.zig
++++ b/zig/src/families/ling/config_test.zig
+@@ -119,7 +119,7 @@ test "refusals: one edit each, with the reason" {
+     try refused("\"use_kda_lora\": false", "\"use_kda_lora\": true", error.KdaLora, "no_kda_lora");
+     try refused("\"kda_safe_gate\": true", "\"kda_safe_gate\": false", error.KdaGate, "kda_safe_gate");
+     try refused("\"head_wise\"", "\"element_wise\"", error.GateGranularity, "element_wise");
+-    try refused("\"rope_scaling\": null", "\"rope_scaling\": {\"type\": \"yarn\", \"factor\": 4}", error.RopeScaling, "rope_scaling");
++    try refused("\"rope_scaling\": null", "\"rope_scaling\": {\"type\": \"linear\", \"factor\": 4}", error.RopeScaling, "rope_scaling");
+     try refused("\"n_group\": 8", "\"n_group\": 7", error.Routing, "groups");
+     try refused("\"topk_group\": 4", "\"topk_group\": 9", error.Routing, "groups");
+     try refused("\"num_experts\": 512", "\"num_experts\": 1024", error.Routing, "glue.select");
+@@ -373,3 +373,20 @@ test "Ling-3.2's mrope_section must cover the rope's 32 column pairs" {
+     var why: config.Why = .{};
+     try t.expectError(error.RopeScaling, config.parse(t.allocator, bad, &why));
+ }
++
++test "YaRN to 1M: Ling-3.2's card override in rope_parameters, and 3.1's rope_scaling; the files alone have none" {
++    try t.expect((try load()).yarn == null and (try load()).max_pos == 262144);
++    const card = "\"max_position_embeddings\": 1048576, \"rope_parameters\": {\"rope_type\": \"yarn\", \"factor\": 4.0, " ++
++        "\"original_max_position_embeddings\": 262144, \"rope_theta\": 6000000, \"partial_rotary_factor\": 0.5, " ++
++        "\"mrope_section\": [8, 12, 12], \"mscale\": 1.0, \"mscale_all_dim\": 0.0}";
++    const j32 = try std.mem.replaceOwned(u8, t.allocator, real32, "\"max_position_embeddings\": 262144", card);
++    defer t.allocator.free(j32);
++    var why: config.Why = .{};
++    const c = try config.parse(t.allocator, j32, &why);
++    try t.expect(c.vl and c.max_pos == 1048576 and c.yarn.?.factor == 4 and c.yarn.?.original == 262144 and c.yarn.?.mscale == 1);
++    const old = "\"rope_scaling\": {\"rope_type\": \"yarn\", \"factor\": 4.0, \"original_max_position_embeddings\": 262144}";
++    const j31 = try edit("\"rope_scaling\": null", old);
++    defer t.allocator.free(j31);
++    const d = try config.parse(t.allocator, j31, &why);
++    try t.expect(!d.vl and d.yarn.?.factor == 4 and d.yarn.?.original == 262144 and d.yarn.?.attention_factor == 0);
++}
+diff --git a/zig/src/families/ling/cuda.zig b/zig/src/families/ling/cuda.zig
+index 0b661288a0..80ebbb2e20 100644
+--- a/zig/src/families/ling/cuda.zig
++++ b/zig/src/families/ling/cuda.zig
+@@ -13,6 +13,7 @@ pub const engine = @import("engine.zig");
+ pub const lanes = @import("lanes.zig");
+ pub const native = @import("native.zig");
+ pub const tp = @import("tp.zig");
++pub const rope = @import("rope.zig");
+ pub const fake_driver = @import("fake_driver.zig");
+ 
+ const Config = config.Config;
+@@ -27,6 +28,8 @@ pub fn limits(c: *const Config, i: u32) Limits {
+ 
+ test {
+     _ = @import("config_test.zig");
++    _ = @import("rope.zig");
++    _ = @import("kv_split.zig");
+     _ = @import("tp.zig");
+     _ = @import("state.zig");
+     _ = @import("engine.zig");
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index e4750f9b9f..0a57935c5b 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -7,6 +7,8 @@ const weights = @import("weights.zig");
+ const fw = @import("forward.zig");
+ const tp = @import("tp.zig");
+ const steps = @import("steps.zig");
++const rope = @import("rope.zig");
++const kv_split = @import("kv_split.zig");
+ 
+ const sampler = glm.sampler;
+ pub const Sampling = sampler.Sampling;
+@@ -18,8 +20,8 @@ pub const window_rows = fw.window_rows;
+ /// A shared verify's most rows and streams.
+ pub const shared_rows = 64;
+ pub const max_shared = 8;
+-/// The native window (max_position_embeddings): open refuses a longer context (YaRN past it is not built here).
+-pub const native_window = 262144;
++/// The native window (max_position_embeddings) of Ling-3.1 and 3.2; past it YaRN (rope.zig) reaches 4x, the card's 1M.
++pub const native_window = rope.default_native;
+ 
+ pub const Options = struct {
+     capacity: usize, // tokens a sequence holds
+@@ -27,6 +29,9 @@ pub const Options = struct {
+     layers: ?[]const u32 = null, // a thin model's backbone layers, ascending (checks on a real checkpoint); null: all
+     group: ?*const cuda.tp_group.Group = null, // TP=2: the ranks' group (this rank's share loads, blocks reduce)
+     prompt_logits: usize = 1, // rows the prompt pass's logits hold: the last row's is all it reads (checks: more)
++    yarn: rope.Mode = .auto, // TF_LING_YARN: auto turns YaRN on when the context passes the native window
++    kv_split: rope.Mode = .auto, // TF_LING_KV_SPLIT: the latent caches split over two ranks (kv_split.of)
++    context: ?usize = null, // the served context auto compares (null: the capacity)
+ };
+ 
+ /// Rank 0's word on its request (cancelled or not), asked before each chunk.
+@@ -89,6 +94,10 @@ pub const Engine = struct {
+         };
+         defer opened.ck.close();
+         const c = opened.c;
++        const span = o.context orelse o.capacity;
++        const nat = rope.native(c.max_pos, c.yarn);
++        const yarn = try rope.resolve(c.yarn, nat, o.yarn, span);
++        if (span > rope.window(yarn, nat)) return error.LingContext;
+         if (c.mtp > 0) std.log.info("{s}: the MTP layer is not loaded: drafts come from the prompt's own text only", .{dir});
+         const e = try gpa.create(Engine);
+         errdefer gpa.destroy(e);
+@@ -112,7 +121,16 @@ pub const Engine = struct {
+         e.g = try fw.Graph.init(gpa, d, &e.m, e.stream, &e.main);
+         errdefer e.g.drop(weights.drains(e.stream)); // as e.w
+         e.g.tp = o.group;
+-        e.att = try fw.Att.init(d, &e.w, &.{ o.prompt_rows, window_rows, shared_rows }, o.capacity);
++        if (yarn) |y| try e.g.useYarn(y);
++        e.g.split = try kv_split.of(o.kv_split, if (o.group) |x| x.rank else 0, if (o.group) |x| x.world else 1, span);
++        if (e.g.split) |s| { // the cache write's page table, one entry per 512 positions (the graph's store holds it)
++            const t = try gpa.alloc(i32, (o.capacity + kv_split.chunk - 1) / kv_split.chunk);
++            defer gpa.free(t);
++            s.table(t);
++            e.g.table = try e.g.store.keep(std.mem.sliceAsBytes(t), "ling.kv_split.table");
++        }
++        if (yarn != null or e.g.split != null) std.log.info("ling: {d} positions, rope {s}, latent cache {s}", .{ span, if (yarn != null) "YaRN" else "plain", if (e.g.split != null) "split over the ranks" else "whole" });
++        e.att = try fw.Att.init(d, &e.w, &.{ o.prompt_rows, window_rows, shared_rows }, o.capacity, e.g.split);
+         errdefer e.att.deinit();
+         e.bp = try fw.Buffers.initRows(d, &e.m, &e.w, o.prompt_rows, true, o.capacity, &e.att, @min(o.prompt_rows, o.prompt_logits));
+         errdefer e.bp.deinit();
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index afab5e55e0..c94f6e7379 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -10,6 +10,8 @@ pub const latent = glm.latent;
+ pub const ops = @import("ops.zig");
+ const Proj = weights.Proj;
+ const Config = @import("config.zig").Config;
++const rope = @import("rope.zig");
++const Split = @import("kv_split.zig").Split;
+ 
+ /// Every module the graph launches from: GLM's glue, KDA and ops, the lane formats, the grouped experts, our glue.
+ pub const Modules = struct {
+@@ -206,6 +208,10 @@ pub const Graph = struct {
+     kda_layers: usize,
+     mla_layers: usize,
+     freq: u64, // fp32 [32]: the rope's inv_freq
++    rope_scale: f32 = 1, // YaRN's attention factor on cos and sin, 1 for the plain rope
++    sm: f64 = 1, // YaRN's softmax scale factor (rope.smFactor), 1 for the plain rope
++    split: ?Split = null, // the latent caches split over the ranks (state.zig), set by the engine
++    table: u64 = 0, // a split's i32 [chunks]: each chunk's page in this rank's cache, the spare page for others'
+     zero_bias: u64, // fp32 [experts]: select's bias without moe_router_enable_expert_bias
+     tp: ?*const cuda.tp_group.Group = null, // TP=2: the ranks' group, set by the engine (each block's one reduce)
+ 
+@@ -244,6 +250,19 @@ pub const Graph = struct {
+         g.drop(true);
+     }
+ 
++    /// YaRN in place of the plain rope: its inv_freq table, attention factor and softmax factor (rope.zig).
++    pub fn useYarn(g: *Graph, y: rope.Yarn) !void {
++        const f = rope.freqs(g.w.config.rope_theta, y);
++        g.freq = try g.store.keep(std.mem.sliceAsBytes(&f), "ling.rope.yarn_inv_freq");
++        g.rope_scale = @floatCast(rope.attentionFactor(y));
++        g.sm = rope.smFactor(y);
++    }
++
++    /// MLA's softmax scale: qk_head_dim^-0.5, times YaRN's factor (exactly Config.smScale when it is 1).
++    pub fn smScale(g: *const Graph) f32 {
++        return @floatCast(1.0 / @sqrt(@as(f64, @floatFromInt(g.w.config.qkDim()))) * g.sm);
++    }
++
+     /// deinit, but the store's device buffers leaked unless `settled` (nothing queued can still use them).
+     pub fn drop(g: *Graph, settled: bool) void {
+         const gpa = g.store.gpa;
+diff --git a/zig/src/families/ling/host_test.zig b/zig/src/families/ling/host_test.zig
+index 516726dd00..f28502e8d1 100644
+--- a/zig/src/families/ling/host_test.zig
++++ b/zig/src/families/ling/host_test.zig
+@@ -4,6 +4,8 @@ const std = @import("std");
+ test {
+     _ = @import("config.zig");
+     _ = @import("config_test.zig");
++    _ = @import("rope.zig");
++    _ = @import("kv_split.zig");
+     _ = @import("names.zig");
+     _ = @import("names_test.zig");
+     _ = @import("tiny_test.zig");
+diff --git a/zig/src/families/ling/kept.zig b/zig/src/families/ling/kept.zig
+index adfa8e642b..e263c7b83b 100644
+--- a/zig/src/families/ling/kept.zig
++++ b/zig/src/families/ling/kept.zig
+@@ -11,9 +11,9 @@ const cache_row = @import("state.zig").cache_width * 2;
+ /// A kept state: its KDA part and cache rows in `buf`, and the host fields beside it.
+ pub const Snap = struct { buf: cuda.DeviceBuffer, pos: usize, cur: []u1 };
+ 
+-/// Bytes a State kept at `at` holds: conv windows, each KDA layer's committed state, the rows below `at`.
++/// Bytes a State kept at `at` holds: conv windows, each KDA layer's committed state, the rows below `at` (State.below).
+ pub fn bytes(st: *const fw.State, at: usize) usize {
+-    return st.keptHead() + st.mla_layers * at * cache_row;
++    return st.keptHead() + st.mla_layers * st.below(at) * cache_row;
+ }
+ 
+ /// The State's KDA part into `kept` (out) or back from it: conv windows, the KDA copies `cur` names.
+@@ -28,7 +28,7 @@ fn headCopy(e: *const Engine, st: *const fw.State, kept: u64, cur: []const u1, o
+ 
+ /// MLA rows below `at` between a State's caches and a kept buffer, after its head.
+ fn rowsCopy(e: *const Engine, st: *const fw.State, kept: u64, at: usize, out: bool) !void {
+-    const rows = at * cache_row;
++    const rows = st.below(at) * cache_row; // a split cache's rows of these positions lead it as well
+     if (rows == 0) return;
+     for (0..st.mla_layers) |mi| {
+         const dst = kept + st.keptHead() + mi * rows;
+diff --git a/zig/src/families/ling/kv_split.zig b/zig/src/families/ling/kv_split.zig
+new file mode 100644
+index 0000000000..2c923e5943
+--- /dev/null
++++ b/zig/src/families/ling/kv_split.zig
+@@ -0,0 +1,76 @@
++//! The latent caches split over two ranks by 512-key chunks: chunk c is page c / world on rank c % world.
++const std = @import("std");
++const Mode = @import("rope.zig").Mode;
++
++/// Keys a chunk (and a page) holds: GLM's latent chunk.
++pub const chunk = 512;
++/// TF_LING_KV_SPLIT=auto splits past this many positions (the native window).
++pub const split_from = 262144;
++
++fn chunksFor(n: usize) usize {
++    return (n + chunk - 1) / chunk;
++}
++
++pub const Split = struct {
++    world: usize,
++    rank: usize,
++
++    /// The chunks below chunk `n` this rank holds.
++    pub fn owned(s: Split, n: usize) usize {
++        return (n + s.world - 1 - s.rank) / s.world;
++    }
++
++    /// Rows a layer's cache of `capacity` positions takes here: this rank's chunks, then the spare page.
++    pub fn rows(s: Split, capacity: usize) usize {
++        return (s.owned(chunksFor(capacity)) + 1) * chunk;
++    }
++
++    /// This rank's rows of the positions below `at`: they lead its cache, its chunks in order.
++    pub fn below(s: Split, at: usize) usize {
++        const full = at / chunk;
++        const n = s.owned(full) * chunk;
++        return if (full % s.world == s.rank) n + at % chunk else n;
++    }
++
++    /// The cache write's table (i32, a page per 512 positions): this rank's page for its chunks, else the spare page.
++    pub fn table(s: Split, out: []i32) void {
++        const spare = s.owned(out.len);
++        for (out, 0..) |*p, c| p.* = @intCast(if (c % s.world == s.rank) c / s.world else spare);
++    }
++};
++
++/// Whether the caches split (as TF_LING_KV_SPLIT says): on needs two ranks; auto at two ranks past split_from.
++pub fn of(m: Mode, rank: usize, world: usize, context: usize) !?Split {
++    const on = switch (m) {
++        .off => false,
++        .on => if (world == 2) true else return error.KvSplitWorld,
++        .auto => world == 2 and context > split_from,
++    };
++    return if (on) .{ .world = world, .rank = rank } else null;
++}
++
++test "a split cache: chunks alternate over two ranks, each rank's rows below a position lead its cache" {
++    const s: [2]Split = .{ .{ .world = 2, .rank = 0 }, .{ .world = 2, .rank = 1 } };
++    try std.testing.expectEqual(@as(usize, 2), s[0].owned(3));
++    try std.testing.expectEqual(@as(usize, 1), s[1].owned(3));
++    try std.testing.expectEqual(@as(usize, 3 * 512), s[0].rows(1088));
++    try std.testing.expectEqual(@as(usize, 2 * 512), s[1].rows(1088));
++    try std.testing.expectEqual(@as(usize, 512), s[0].below(700));
++    try std.testing.expectEqual(@as(usize, 188), s[1].below(700));
++    try std.testing.expectEqual(@as(usize, 588), s[0].below(1100));
++    for (0..5000) |at| try std.testing.expectEqual(at, s[0].below(at) + s[1].below(at));
++    var t: [5]i32 = undefined;
++    s[0].table(&t);
++    try std.testing.expectEqualSlices(i32, &.{ 0, 3, 1, 3, 2 }, &t);
++    s[1].table(&t);
++    try std.testing.expectEqualSlices(i32, &.{ 2, 0, 2, 1, 2 }, &t);
++}
++
++test "TF_LING_KV_SPLIT: auto splits at two ranks past the native window, on needs two ranks, off never" {
++    try std.testing.expect(try of(.auto, 0, 2, split_from) == null and try of(.auto, 1, 1, 1 << 20) == null);
++    try std.testing.expectEqual(@as(usize, 1), (try of(.auto, 1, 2, split_from + 1)).?.rank);
++    try std.testing.expect(try of(.on, 0, 2, 4096) != null and try of(.off, 0, 2, 1 << 20) == null);
++    try std.testing.expectError(error.KvSplitWorld, of(.on, 0, 1, 4096));
++    // at 1M a rank holds half of 2,048 chunks plus its spare page: 1,025 x 512 rows a layer
++    try std.testing.expectEqual(@as(usize, 1025 * 512), (try of(.auto, 1, 2, 1 << 20)).?.rows(1 << 20));
++}
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 42067f4955..cc9855c221 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -7,6 +7,7 @@ const engine = @import("engine.zig");
+ const ling_lanes = @import("lanes.zig");
+ const tp = @import("tp.zig");
+ const weights = @import("weights.zig");
++const rope = @import("rope.zig");
+ 
+ pub const model_type = "bailing_hybrid";
+ /// Ling-3.2-flash: the same text model inside a vision wrapper (config.parse reads its text_config).
+@@ -16,7 +17,7 @@ pub const default_context: i64 = 8192;
+ pub const max_segments: u32 = 1;
+ pub const prompt_rows: u32 = engine.prompt_rows;
+ 
+-pub const Options = struct { context: usize, drafts: bool, segments: usize = 1, slide: bool = false, room: ?Room = null };
++pub const Options = struct { context: usize, drafts: bool, segments: usize = 1, slide: bool = false, room: ?Room = null, yarn: rope.Mode = .auto, kv_split: rope.Mode = .auto };
+ 
+ /// The server's reading of this rank's room after its load (the budget streams are admitted by); null if unreadable.
+ pub const Room = struct { ctx: *anyopaque, read: *const fn (*anyopaque) ?u64 };
+@@ -61,13 +62,23 @@ pub fn weightShare(a: std.mem.Allocator, io: std.Io, dir: []const u8, total: u64
+     return weights.size.rankBytesAt(a, io, dir, p.rank, p.world) catch total; // each buffer the loader keeps
+ }
+ 
+-/// What this build serves: contexts within the native window (no YaRN, no split latent cache past it).
++/// What this build serves: the native window, or 4x past it under YaRN (the card's 1M); open checks the config.
+ pub fn admit(o: Options) !void {
+-    if (o.context > engine.native_window) return error.LingContext;
++    if (o.context > 4 * engine.native_window) return error.LingContext;
++    if (o.context > engine.native_window and o.yarn == .off) return error.YarnOff;
+ }
+ 
+-pub fn open(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: []const u8, kernels: ?[]const u8, o: Options) !Loaded {
++/// TF_LING_YARN and TF_LING_KV_SPLIT: auto (the default), on or off.
++pub fn modes(o: Options) !Options {
++    var m = o;
++    m.yarn = try rope.mode(tp.env("TF_LING_YARN"));
++    m.kv_split = rope.mode(tp.env("TF_LING_KV_SPLIT")) catch return error.BadKvSplit;
++    return m;
++}
++
++pub fn open(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: []const u8, kernels: ?[]const u8, opts: Options) !Loaded {
+     _ = kernels; // our own kernels: a captured set is not used
++    const o = try modes(opts);
+     try admit(o);
+     const p = try tp.place(tp.env);
+     if (p.world == 1) return openRank(gpa, io, ctx, dir, o, p);
+@@ -91,7 +102,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+     own.* = .{ .gpa = gpa, .e = undefined };
+     if (p.world > 1) own.group = try tp.group(io, p);
+     errdefer if (own.group) |*g| g.close();
+-    own.e = try engine.Engine.init(gpa, io, ctx.d, ctx, dir, .{ .capacity = capacity(o.context), .group = if (own.group) |*g| g else null });
++    own.e = try engine.Engine.init(gpa, io, ctx.d, ctx, dir, .{ .capacity = capacity(o.context), .group = if (own.group) |*g| g else null, .yarn = o.yarn, .kv_split = o.kv_split, .context = o.context });
+     errdefer own.e.deinit();
+     var peer: ?Peer = null;
+     if (own.group) |*g| {
+@@ -130,7 +141,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+     };
+ }
+ 
+-/// What the ranks must agree on: config.json's bytes, the context, the checkpoint's identity and every shard byte.
++/// What the ranks must agree on: config.json's bytes, the context and switches, the checkpoint and every shard byte.
+ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes: [32]u8) ![32]u8 {
+     const path = try std.fs.path.join(gpa, &.{ dir, "config.json" });
+     defer gpa.free(path);
+@@ -138,7 +149,7 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     defer gpa.free(text);
+     var h = std.crypto.hash.sha2.Sha256.init(.{});
+     h.update(text);
+-    h.update(std.mem.asBytes(&[_]u64{o.context}));
++    h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split) }));
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+     h.update(&bytes);
+     return h.finalResult();
+@@ -221,7 +232,11 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+     return switch (err) {
+         error.Quant => "Ling-3.1 on CUDA reads EXL3 packs (and bf16 for checks): the log names what config.json has",
+         error.LingFormat => "Ling-3.1 on CUDA reads EXL3 packs (and bf16 for checks): FP8 and NVFP4 checkpoints are not loaded yet",
+-        error.LingContext => "Ling-3.1 on CUDA serves up to its native 262,144 positions: lower --context (YaRN past it is not built here)",
++        error.LingContext => "Ling on CUDA serves its native 262,144 positions, or 4x that under YaRN (the config's rope_parameters sets the reach)",
++        error.YarnOff => "TF_LING_YARN=off keeps the plain rope, trained to the native window: lower --context or set it to auto or on",
++        error.BadYarnMode => "TF_LING_YARN: auto (YaRN past the native window, the default), on or off",
++        error.BadKvSplit => "TF_LING_KV_SPLIT: auto (the latent caches split over two ranks past 262,144 positions), on or off",
++        error.KvSplitWorld => "TF_LING_KV_SPLIT=on splits the latent caches over two ranks: set TF_LING_WORLD=2, or auto or off",
+         error.NoDraftHead => "Ling-3.1 on CUDA drafts from the prompt's own text only: its MTP layer is not loaded yet",
+         error.InfiniteBiasPair => "a MoE layer's expert_bias puts +inf and -inf in one routing group (it scores NaN): the log names it",
+         error.QuantizedRouter => "Ling-3.1's routing kernels read a bf16 router (mlp.gate): this checkpoint quantized it",
+@@ -231,7 +246,7 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.NoCommId => "Ling's ranks meet over NCCL: with TF_LING_WORLD 2, set NCCL_COMM_ID to rank 0's address:port on every host",
+         error.TpFormat => "TP=2 reads EXL3 packs (their 128-wide blocks are the cuts): serve another format on one GPU",
+         error.TpShape => "this checkpoint's heads or widths do not split into two shares of whole 128-wide blocks (the log names which)",
+-        error.RopeScaling => "config.json sets rope_scaling: Ling on CUDA runs the plain rope within the native window",
++        error.RopeScaling => "config.json's rope_parameters or rope_scaling: Ling on CUDA runs the plain rope or yarn (the log says why)",
+         else => null,
+     };
+ }
+@@ -241,9 +256,11 @@ test "capacity keeps a verify window past the context and a multiple of 64" {
+     try std.testing.expect(capacity(1000) % 64 == 0 and capacity(1000) >= 1016);
+ }
+ 
+-test "admission: contexts up to the native 262,144 positions; one past it is refused by name" {
+-    try admit(.{ .context = engine.native_window, .drafts = true });
+-    try std.testing.expectError(error.LingContext, admit(.{ .context = engine.native_window + 1, .drafts = false }));
++test "admission: up to 1M positions (YaRN past 262,144), TF_LING_YARN=off to the native window; past 1M refused" {
++    try admit(.{ .context = engine.native_window, .drafts = true, .yarn = .off });
++    try admit(.{ .context = 1 << 20, .drafts = false });
++    try std.testing.expectError(error.YarnOff, admit(.{ .context = engine.native_window + 1, .drafts = false, .yarn = .off }));
++    try std.testing.expectError(error.LingContext, admit(.{ .context = (1 << 20) + 1, .drafts = false }));
+     try std.testing.expect(explain(null, error.LingContext) != null and explain(null, error.LingFormat) != null);
+ }
+ 
+diff --git a/zig/src/families/ling/rope.zig b/zig/src/families/ling/rope.zig
+new file mode 100644
+index 0000000000..a4a0a5d26b
+--- /dev/null
++++ b/zig/src/families/ling/rope.zig
+@@ -0,0 +1,269 @@
++//! MLA's rope past the native window: YaRN as transformers' _compute_yarn_parameters computes it, and when it applies.
++const std = @import("std");
++
++/// The columns the rope turns: qk_rope_head_dim whole (the modeling's rotary sets head_dim to it, partial factor 1).
++pub const dim = 64;
++/// The native window when config.json gives no max_position_embeddings (Ling-3.1 and 3.2: 262,144).
++pub const default_native: u32 = 262144;
++
++/// The yarn entries with transformers' defaults (beta_fast 32, beta_slow 1, truncate); 0: not given.
++pub const Yarn = struct {
++    factor: f64,
++    original: u32, // original_max_position_embeddings: the native window
++    beta_fast: f64 = 32,
++    beta_slow: f64 = 1,
++    truncate: bool = true,
++    attention_factor: f64 = 0, // 0: from factor (and mscale over mscale_all_dim when both are nonzero)
++    mscale: f64 = 0,
++    mscale_all_dim: f64 = 0,
++};
++
++/// TF_LING_YARN (and TF_LING_KV_SPLIT): on, off, or auto (on only when the served context passes the native window).
++pub const Mode = enum { auto, on, off };
++
++/// An auto / on / off switch's value (unset: auto); anything else is refused.
++pub fn mode(text: ?[]const u8) !Mode {
++    const v = text orelse return .auto;
++    inline for (.{ "auto", "on", "off" }, .{ Mode.auto, Mode.on, Mode.off }) |name, m| if (std.mem.eql(u8, v, name)) return m;
++    return error.BadYarnMode;
++}
++
++/// The model card's override for 1M (SGLang and vLLM recipes): yarn, factor 4 over the native window.
++pub fn cookbook(nat: u32) Yarn {
++    return .{ .factor = 4, .original = nat };
++}
++
++/// transformers' (and the modeling's) yarn_get_mscale: 1 at scales up to 1, else 0.1 m ln(scale) + 1.
++pub fn getMscale(scale: f64, m: f64) f64 {
++    return if (scale <= 1) 1 else 0.1 * m * @log(scale) + 1;
++}
++
++/// transformers' attention_factor, which multiplies cos and sin: given, or mscale's ratio, or get_mscale(factor).
++pub fn attentionFactor(y: Yarn) f64 {
++    if (y.attention_factor != 0) return y.attention_factor;
++    if (y.mscale != 0 and y.mscale_all_dim != 0) return getMscale(y.factor, y.mscale) / getMscale(y.factor, y.mscale_all_dim);
++    return getMscale(y.factor, 1);
++}
++
++/// The modeling's MLA softmax scale factor: yarn_get_mscale(factor, mscale_all_dim) squared when nonzero, else 1.
++pub fn smFactor(y: Yarn) f64 {
++    if (y.mscale_all_dim == 0) return 1;
++    const m = getMscale(y.factor, y.mscale_all_dim);
++    return m * m;
++}
++
++/// _compute_yarn_parameters' inv_freq in float64: theta^(-2i/dim) blended toward 1/factor of it past the ramp.
++pub fn freqs64(theta: f64, y: Yarn) [dim / 2]f64 {
++    const d: f64 = dim;
++    const orig: f64 = @floatFromInt(y.original);
++    const corr = struct {
++        fn at(rot: f64, dd: f64, base: f64, o: f64) f64 {
++            return dd * @log(o / (rot * 2 * std.math.pi)) / (2 * @log(base));
++        }
++    }.at;
++    var low = corr(y.beta_fast, d, theta, orig);
++    var high = corr(y.beta_slow, d, theta, orig);
++    if (y.truncate) {
++        low = @floor(low);
++        high = @ceil(high);
++    }
++    low = @max(low, 0);
++    high = @min(high, d - 1);
++    if (low == high) high += 0.001;
++    var out: [dim / 2]f64 = undefined;
++    for (&out, 0..) |*f, i| {
++        const pf = std.math.pow(f64, theta, @as(f64, @floatFromInt(2 * i)) / d);
++        const ramp = std.math.clamp((@as(f64, @floatFromInt(i)) - low) / (high - low), 0, 1);
++        const extra = 1 - ramp; // inv_freq_extrapolation_factor
++        f.* = 1 / (y.factor * pf) * (1 - extra) + 1 / pf * extra;
++    }
++    return out;
++}
++
++/// The device table: YaRN's inv_freq rounded from float64 to fp32.
++pub fn freqs(theta: f64, y: Yarn) [dim / 2]f32 {
++    var out: [dim / 2]f32 = undefined;
++    for (&out, freqs64(theta, y)) |*o, f| o.* = @floatCast(f);
++    return out;
++}
++
++/// The native window: yarn's original, else max_position_embeddings, else default_native.
++pub fn native(max_pos: u32, y: ?Yarn) u32 {
++    if (y) |x| return x.original;
++    return if (max_pos > 0) max_pos else default_native;
++}
++
++/// The most positions served: the native window, or factor times it under YaRN.
++pub fn window(y: ?Yarn, nat: u32) usize {
++    const x = y orelse return nat;
++    return @intFromFloat(@floor(@as(f64, @floatFromInt(x.original)) * x.factor));
++}
++
++fn num(v: std.json.Value) ?f64 {
++    return switch (v) {
++        .float => |f| f,
++        .integer => |i| @floatFromInt(i),
++        else => null,
++    };
++}
++
++/// config.json's rope_parameters (transformers 5) or rope_scaling (4.x): null, default or yarn; others refused.
++pub fn parse(o: std.json.ObjectMap, theta: f64, rope_dim: u32, head_dim: u32, max_pos: u32, why: anytype) !?Yarn {
++    const key = if (o.get("rope_parameters")) |v| if (v != .null) "rope_parameters" else "rope_scaling" else "rope_scaling";
++    const rv = o.get(key) orelse return null;
++    if (rv == .null) return null;
++    if (rv != .object) {
++        why.set("{s} is not an object", .{key});
++        return error.RopeScaling;
++    }
++    const r = rv.object;
++    if (r.get("rope_theta")) |v| if ((num(v) orelse 0) != theta) {
++        why.set("{s}'s rope_theta differs from config.json's {d}", .{ key, theta });
++        return error.RopeScaling;
++    };
++    // SGLang and vLLM read head_dim x partial_rotary_factor as the 64 roped columns (the modeling: 1 on them)
++    if (r.get("partial_rotary_factor")) |v| if (v != .null) {
++        const f = num(v) orelse 0;
++        if (f != 1 and f * @as(f64, @floatFromInt(head_dim)) != @as(f64, @floatFromInt(rope_dim))) {
++            why.set("{s}'s partial_rotary_factor {d} does not give the {d} roped columns", .{ key, f, rope_dim });
++            return error.RopeScaling;
++        }
++    };
++    if (r.get("mrope_section")) |v| if (v != .null) {
++        var sum: f64 = 0;
++        const ok = v == .array and v.array.items.len == 3 and for (v.array.items) |x| {
++            sum += num(x) orelse break false;
++        } else true;
++        if (!ok or sum != @as(f64, @floatFromInt(rope_dim / 2))) {
++            why.set("{s}'s mrope_section must be three sections over the {d} rope column pairs", .{ key, rope_dim / 2 });
++            return error.RopeScaling;
++        }
++    };
++    const t = r.get("rope_type") orelse r.get("type") orelse std.json.Value{ .string = "default" };
++    if (t == .string and std.mem.eql(u8, t.string, "default")) return null;
++    if (t != .string or !std.mem.eql(u8, t.string, "yarn")) {
++        why.set("{s} type {s}: the engine's MLA runs the plain rope or yarn", .{ key, if (t == .string) t.string else "?" });
++        return error.RopeScaling;
++    }
++    const om = num(r.get("original_max_position_embeddings") orelse .null) orelse @as(f64, @floatFromInt(max_pos));
++    const f = num(r.get("factor") orelse .null) orelse if (om > 0) @as(f64, @floatFromInt(max_pos)) / om else 0;
++    if (!(f >= 1) or !(om >= 1) or om != @floor(om) or om > std.math.maxInt(u32)) {
++        why.set("{s} yarn needs a factor of 1 or more and a whole original_max_position_embeddings", .{key});
++        return error.RopeScaling;
++    }
++    var y: Yarn = .{ .factor = f, .original = @intFromFloat(om) };
++    // transformers 4.x divides max_position_embeddings by the original, 5.x reads factor: both must agree
++    if (max_pos != 0 and max_pos != y.original and @abs(@as(f64, @floatFromInt(max_pos)) / om - f) > 1e-9) {
++        why.set("{s} factor {d} differs from max_position_embeddings / original ({d} / {d})", .{ key, f, max_pos, y.original });
++        return error.RopeScaling;
++    }
++    inline for (.{ "beta_fast", "beta_slow", "attention_factor", "mscale", "mscale_all_dim" }) |k| if (r.get(k)) |v| {
++        const x = num(v) orelse if (v == .null) 0 else {
++            why.set("{s}'s " ++ k ++ " is not a number", .{key});
++            return error.RopeScaling;
++        };
++        if (x != 0) @field(y, k) = x; // transformers' `get(k) or default` for the betas: 0 keeps the default
++    };
++    if (r.get("truncate")) |v| if (v == .bool) {
++        y.truncate = v.bool;
++    };
++    return y;
++}
++
++/// What the forward applies: config.json's yarn (else the card's) when `m` says on, or auto past the native window.
++pub fn resolve(scaling: ?Yarn, nat: u32, m: Mode, context: usize) !?Yarn {
++    const y = scaling orelse cookbook(nat);
++    return switch (m) {
++        .on => y,
++        .off => if (context > nat) error.YarnOff else null,
++        .auto => if (context > nat) y else null,
++    };
++}
++
++const Why = struct {
++    buf: [256]u8 = undefined,
++    len: usize = 0,
++    fn set(w: *Why, comptime fmt: []const u8, args: anytype) void {
++        const got = std.fmt.bufPrint(&w.buf, fmt, args) catch return;
++        w.len = got.len;
++    }
++};
++
++fn parseText(text: []const u8, max_pos: u32, why: *Why) !?Yarn {
++    const p = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, text, .{});
++    defer p.deinit();
++    return parse(p.value.object, 6e6, 64, 128, max_pos, why);
++}
++
++test "YaRN's inv_freq and attention factor equal transformers' formula in float64 (the card's 1M override)" {
++    // python3 float64 of _compute_yarn_parameters: dim 64, theta 6e6, factor 4, original 262144, beta 32/1, truncate
++    const want = [32]f64{
++        1.0,                    0.6140203621035609,     0.3770210050777882,     0.23149857405851199,
++        0.14214483826986554,    0.08727982506561495,    0.05359158979112435,    0.03290632736925168,
++        0.020205155046766232,   0.012406376618173995,   0.007617767863484349,   0.00467746458195753,
++        0.0028720584963401437,  0.0017635023979053841,  0.001082826380932362,   0.0006025451859045607,
++        0.0003317017360018887,  0.00018017104850599877, 9.619886299498403e-05,  5.02078515866113e-05,
++        2.538829440959652e-05,  1.2248444785163924e-05, 5.469668728866783e-06,  3.3584879734853063e-06,
++        2.0621800015999023e-06, 1.266220511305094e-06,  7.774851768545099e-07,  4.773917298223573e-07,
++        2.931282428107692e-07,  1.7998670979344902e-07, 1.1051550472120212e-07, 6.785877022697034e-08,
++    };
++    const y: Yarn = .{ .factor = 4, .original = 262144, .mscale = 1 }; // the card: mscale 1, mscale_all_dim 0
++    for (freqs64(6e6, y), want) |g, w| try std.testing.expect(@abs(g - w) <= 1e-12 * w);
++    for (freqs(6e6, y), want) |g, w| try std.testing.expect(@abs(@as(f64, g) - w) <= w * 0x1p-24); // fp32 rounding
++    try std.testing.expect(@abs(attentionFactor(y) - 1.138629436111989) <= 1e-12); // mscale alone: get_mscale(4)
++    try std.testing.expectEqual(@as(f64, 1), smFactor(y)); // no mscale_all_dim: the modeling keeps qk_head_dim^-0.5
++    var m = y;
++    m.mscale_all_dim = 1;
++    try std.testing.expect(@abs(smFactor(m) - 1.138629436111989 * 1.138629436111989) <= 1e-12);
++    try std.testing.expectEqual(@as(f64, 1), attentionFactor(m)); // both given: their ratio
++    // betas and truncate as given: factor 8, beta 16/2, no truncation (the same script)
++    const z = freqs64(6e6, .{ .factor = 8, .original = 262144, .beta_fast = 16, .beta_slow = 2, .truncate = false });
++    try std.testing.expect(@abs(z[10] - 0.007617767863484349) <= 1e-15 and @abs(z[20] - 1.1919692183728912e-05) <= 1e-17);
++    try std.testing.expect(@abs(attentionFactor(.{ .factor = 8, .original = 1 }) - 1.2079441541679836) <= 1e-12);
++}
++
++test "rope_parameters (the card's override) and rope_scaling both read as yarn; default and none are the plain rope" {
++    var why: Why = .{};
++    const card =
++        \\{"rope_parameters": {"rope_type": "yarn", "factor": 4.0, "original_max_position_embeddings": 262144,
++        \\ "rope_theta": 6000000, "partial_rotary_factor": 0.5, "mrope_section": [8, 12, 12], "mscale": 1.0,
++        \\ "mscale_all_dim": 0.0}}
++    ;
++    const a = (try parseText(card, 1048576, &why)).?;
++    try std.testing.expect(a.factor == 4 and a.original == 262144 and a.mscale == 1 and a.mscale_all_dim == 0);
++    try std.testing.expectEqual(@as(usize, 1048576), window(a, native(1048576, a)));
++    const old = "{\"rope_scaling\": {\"type\": \"yarn\", \"factor\": 4, \"original_max_position_embeddings\": 262144}}";
++    const b = (try parseText(old, 1048576, &why)).?;
++    try std.testing.expect(b.factor == 4 and b.original == 262144 and b.beta_fast == 32 and b.truncate);
++    const nofactor = "{\"rope_scaling\": {\"rope_type\": \"yarn\", \"original_max_position_embeddings\": 262144}}";
++    try std.testing.expectEqual(@as(f64, 4), (try parseText(nofactor, 1048576, &why)).?.factor); // 4.x's division
++    try std.testing.expectEqual(@as(?Yarn, null), try parseText("{\"rope_parameters\": {\"rope_type\": \"default\"}}", 262144, &why));
++    try std.testing.expectEqual(@as(?Yarn, null), try parseText("{\"rope_scaling\": null}", 262144, &why));
++    try std.testing.expectEqual(@as(u32, 262144), native(262144, null));
++    try std.testing.expectEqual(default_native, native(0, null));
++}
++
++test "rope refusals name the reason: other types, factor against the windows, theta, partial factor, sections" {
++    const bad = [_][2][]const u8{
++        .{ "{\"rope_parameters\": {\"rope_type\": \"longrope\", \"factor\": 4}}", "type longrope" },
++        .{ "{\"rope_scaling\": {\"type\": \"yarn\", \"factor\": 2, \"original_max_position_embeddings\": 262144}}", "differs" },
++        .{ "{\"rope_parameters\": {\"rope_type\": \"yarn\", \"factor\": 4, \"rope_theta\": 10000}}", "rope_theta" },
++        .{ "{\"rope_parameters\": {\"rope_type\": \"yarn\", \"factor\": 4, \"partial_rotary_factor\": 0.25}}", "partial" },
++        .{ "{\"rope_parameters\": {\"rope_type\": \"yarn\", \"factor\": 4, \"mrope_section\": [8, 12, 11]}}", "mrope" },
++        .{ "{\"rope_scaling\": {\"type\": \"yarn\", \"factor\": 0.5}}", "factor of 1" },
++    };
++    for (bad) |x| {
++        var why: Why = .{};
++        try std.testing.expectError(error.RopeScaling, parseText(x[0], 1048576, &why));
++        try std.testing.expect(std.mem.indexOf(u8, why.buf[0..why.len], x[1]) != null);
++    }
++}
++
++test "TF_LING_YARN: auto turns YaRN on past the native window only, off refuses a longer context, others refused" {
++    try std.testing.expectEqual(@as(?Yarn, null), try resolve(null, 262144, .auto, 262144));
++    try std.testing.expectEqual(@as(f64, 4), (try resolve(null, 262144, .auto, 262145)).?.factor);
++    try std.testing.expectEqual(@as(f64, 4), (try resolve(null, 262144, .on, 4096)).?.factor);
++    try std.testing.expectError(error.YarnOff, resolve(null, 262144, .off, 1 << 20));
++    try std.testing.expectEqual(Mode.auto, try mode(null));
++    try std.testing.expectError(error.BadYarnMode, mode("1"));
++}
+diff --git a/zig/src/families/ling/state.zig b/zig/src/families/ling/state.zig
+index 231ea3d19a..c125956bd8 100644
+--- a/zig/src/families/ling/state.zig
++++ b/zig/src/families/ling/state.zig
+@@ -6,6 +6,7 @@ const weights = @import("weights.zig");
+ 
+ const kda = graph.kda;
+ const latent = graph.latent;
++pub const Split = @import("kv_split.zig").Split;
+ 
+ /// A verify window's most rows on one sequence: the KDA saves and projection rows a commit replays.
+ pub const window_rows = 16;
+@@ -29,18 +30,34 @@ fn partialBytes(nch: usize, ar: usize, heads: usize) [3]usize {
+ pub const Att = struct {
+     arena: Arena,
+     partials: latent.Partials,
+-    nch: usize,
++    nch: usize, // the chunks one call's partials hold: all of them, or this rank's under a split
+     ar: usize, // the most rows one attention call of any sharing Buffers takes
++    split: ?Split = null,
++    qa_all: u64 = 0, // split: bf16 [world][rows][heads][576], every rank's absorbed queries
++    sent: latent.Partials = .{ .po = 0, .pm = 0, .pl = 0 }, // split: [ar][heads] of o [512], m, l: one rank's merged
++    got: latent.Partials = .{ .po = 0, .pm = 0, .pl = 0 }, // split: [world] of `sent`, every rank's for these heads
+ 
+-    /// Sized once for the widest of `rows` (each sharing Buffers' rows) at `capacity`.
+-    pub fn init(d: *const cuda.Driver, w: *const weights.Weights, rows: []const usize, capacity: usize) !Att {
++    /// Sized once for the widest of `rows` (each sharing Buffers' rows) at `capacity`, split or whole.
++    pub fn init(d: *const cuda.Driver, w: *const weights.Weights, rows: []const usize, capacity: usize, split: ?Split) !Att {
+         const heads: usize = w.config.mla_heads;
+-        const nch = latent.chunksFor(capacity);
++        const nch = if (split) |s| s.owned(latent.chunksFor(capacity)) else latent.chunksFor(capacity);
+         var ar: usize = 1;
++        var most: usize = 1;
+         for (rows) |r| ar = @max(ar, attRows(r, nch, heads));
+-        var p: [3]u64 = undefined;
+-        const a = try Arena.init(d, &partialBytes(nch, ar, heads), &p);
+-        return .{ .arena = a, .partials = .{ .po = p[0], .pm = p[1], .pl = p[2] }, .nch = nch, .ar = ar };
++        for (rows) |r| most = @max(most, r);
++        const W: usize = if (split) |s| s.world else 0;
++        const pb = partialBytes(nch, ar, heads);
++        const o = ar * heads * 512 * 4;
++        const ml = ar * heads * 4;
++        var p: [10]u64 = undefined;
++        const a = try Arena.init(d, &.{ pb[0], pb[1], pb[2], W * most * heads * cache_width * 2, o, ml, ml, W * o, W * ml, W * ml }, &p);
++        var t: Att = .{ .arena = a, .partials = .{ .po = p[0], .pm = p[1], .pl = p[2] }, .nch = nch, .ar = ar, .split = split };
++        if (split != null) {
++            t.qa_all = p[3];
++            t.sent = .{ .po = p[4], .pm = p[5], .pl = p[6] };
++            t.got = .{ .po = p[7], .pm = p[8], .pl = p[9] };
++        }
++        return t;
+     }
+ 
+     pub fn deinit(a: *Att) void {
+@@ -157,6 +174,7 @@ pub const Buffers = struct {
+     logits: u64, // bf16 [logit_rows][vocab]
+     xg: u64, // TP: bf16 [world][rows][hidden] gathered partials, or the head's [rows][vocab / world] then [world][..]
+     logit_rows: usize, // the most rows lm_head takes at once (a prompt pass reads its last row only)
++    att: ?*const Att, // the shared partials area: its split and the split's scratch
+ 
+     /// `att`: the engine's shared partials area (null: the scratch's own, as a check's standalone Buffers).
+     pub fn init(d: *const cuda.Driver, m: *const graph.Modules, w: *const weights.Weights, rows: usize, prompt: bool, capacity: usize, att: ?*const Att) !Buffers {
+@@ -181,8 +199,9 @@ pub const Buffers = struct {
+             lanes = true;
+         };
+         const nch = latent.chunksFor(capacity);
+-        const ar = attRows(rows, nch, HM);
+-        if (att) |x| if (x.nch != nch or x.ar < ar) return error.AttScratch;
++        const nloc = if (att) |x| if (x.split) |s| s.owned(nch) else nch else nch;
++        const ar = attRows(rows, nloc, HM);
++        if (att) |x| if (x.nch != nloc or x.ar < ar) return error.AttScratch;
+         const pb: [3]usize = if (att != null) .{ 0, 0, 0 } else partialBytes(nch, ar, HM); // shared: none of its own
+         const W: usize = w.world;
+         const lr = logit_rows;
+@@ -246,6 +265,7 @@ pub const Buffers = struct {
+             .logits = p[45],
+             .xg = p[46],
+             .logit_rows = lr,
++            .att = att,
+         };
+     }
+ 
+@@ -274,13 +294,15 @@ pub const State = struct {
+     save_v: u64, // bf16, as save_k
+     save_g: u64, // fp32, as save_k
+     save_b: u64, // fp32 [kda layers][window_rows][heads]
+-    cache: u64, // bf16 [mla layers][capacity][576]
++    cache: u64, // bf16 [mla layers][rows][576]
+     cur: []u1, // each KDA layer's committed copy of rec
+     kda_layers: usize,
+     mla_layers: usize,
+     heads: usize,
+     stride: usize, // kdaStride
+     rec_layer: usize, // bytes of one layer's state
++    rows: usize, // a layer's cache rows: capacity, or this rank's chunks and the spare page (Split)
++    split: ?Split,
+ 
+     pub fn init(gpa: std.mem.Allocator, d: *const cuda.Driver, g: *const graph.Graph, capacity: usize) !State {
+         const c = &g.w.config;
+@@ -290,13 +312,14 @@ pub const State = struct {
+         const n = H * kda.dk;
+         const ps = kdaStride(g.w);
+         const W = window_rows;
+-        const sizes = [_]usize{ 4, nk * 3 * 3 * n * 2, 2 * nk * n * kda.dv * 4, nk * W * ps * 2, nk * W * n * 4, nk * W * n * 2, nk * W * n * 4, nk * W * H * 4, nm * capacity * cache_width * 2 };
++        const rows = if (g.split) |s| s.rows(capacity) else capacity;
++        const sizes = [_]usize{ 4, nk * 3 * 3 * n * 2, 2 * nk * n * kda.dv * 4, nk * W * ps * 2, nk * W * n * 4, nk * W * n * 2, nk * W * n * 4, nk * W * H * 4, nm * rows * cache_width * 2 };
+         var p: [sizes.len]u64 = undefined;
+         var a = try Arena.init(d, &sizes, &p);
+         errdefer a.buf.free();
+         const cur = try gpa.alloc(u1, nk);
+         @memset(cur, 0);
+-        return .{ .arena = a, .gpa = gpa, .capacity = capacity, .pos_dev = p[0], .conv = p[1], .rec = p[2], .proj = p[3], .save_k = p[4], .save_v = p[5], .save_g = p[6], .save_b = p[7], .cache = p[8], .cur = cur, .kda_layers = nk, .mla_layers = nm, .heads = H, .stride = ps, .rec_layer = n * kda.dv * 4 };
++        return .{ .arena = a, .gpa = gpa, .capacity = capacity, .pos_dev = p[0], .conv = p[1], .rec = p[2], .proj = p[3], .save_k = p[4], .save_v = p[5], .save_g = p[6], .save_b = p[7], .cache = p[8], .cur = cur, .kda_layers = nk, .mla_layers = nm, .heads = H, .stride = ps, .rec_layer = n * kda.dv * 4, .rows = rows, .split = g.split };
+     }
+ 
+     pub fn deinit(st: *State) void {
+@@ -336,7 +359,12 @@ pub const State = struct {
+     }
+ 
+     pub fn cacheAt(st: *const State, mi: usize) u64 {
+-        return st.cache + mi * st.capacity * cache_width * 2;
++        return st.cache + mi * st.rows * cache_width * 2;
++    }
++
++    /// The rows of each layer's cache that hold positions below `at` (they lead it): at, or this rank's share.
++    pub fn below(st: *const State, at: usize) usize {
++        return if (st.split) |s| s.below(at) else at;
+     }
+ 
+     /// A kept state's part before its cache rows: the conv windows, then each KDA layer's committed state.
+diff --git a/zig/tests/cuda/ling_ref_mla.zig b/zig/tests/cuda/ling_ref_mla.zig
+index 5668e95288..bfbfe759c1 100644
+--- a/zig/tests/cuda/ling_ref_mla.zig
++++ b/zig/tests/cuda/ling_ref_mla.zig
+@@ -109,16 +109,20 @@ fn projections(r: *Rig) !void {
+     check.pass("absorb_q / expand_v at 128-wide heads: within float64 tolerance, every row count's bits equal", .{});
+ }
+ 
+-/// rope (q heads into qa, cache rows in place) at two positions vs float64 on fp32 angles; head gate vs float64.
++/// rope (q heads into qa, cache rows in place) at three positions vs float64 on fp32 angles; head gate vs float64.
+ fn ropeGate(r: *Rig) !void {
+     const rows = 40;
+-    const freqs = ops.ropeFreqs(6000000);
++    const plain = ops.ropeFreqs(6000000);
++    const yarn = ling.rope.cookbook(262144); // YaRN at 1M: its inv_freq, cos and sin times the attention factor
++    const yfreqs = ling.rope.freqs(6000000, yarn);
+     const q = try r.bfs(rows * heads * qk, 1.0);
+     const dq = try r.dev(std.mem.sliceAsBytes(q));
+     const qd = try f64s(r, q);
+     var name: [128]u8 = undefined;
+-    for ([_]i32{ 1000, 261000 }) |p0| {
+-        const scale: f32 = 1; // the plain rope (no YaRN within the native window)
++    for ([_]i32{ 1000, 261000, 900000 }) |p0| {
++        const y = p0 > 262144;
++        const freqs = if (y) yfreqs else plain;
++        const scale: f32 = if (y) @floatCast(ling.rope.attentionFactor(yarn)) else 1; // 1: the plain rope
+         const dfreq = try r.dev(std.mem.asBytes(&freqs));
+         const at = try r.dev(std.mem.asBytes(&p0));
+         const qa = try r.zeros(rows * heads * kw * 2);
+@@ -138,7 +142,19 @@ fn ropeGate(r: *Rig) !void {
+             for (0..2) |e| tol[at2 + e] = @abs(want[at2 + e]) * std.math.pow(f64, 2, -8) + (@abs(x0) + @abs(x1)) * 8 * u + 1e-30;
+         };
+         const all = try r.back(qa, rows * heads * kw * 2);
+-        try within(r, try std.fmt.bufPrint(&name, "rope: 40 rows x 64 heads at {d} (GPT-J pairs, fp32 angles)", .{p0}), all, kw, lw, rw, want, tol);
++        try within(r, try std.fmt.bufPrint(&name, "rope: 40 rows x 64 heads at {d} (GPT-J pairs, fp32 angles{s})", .{ p0, if (y) ", YaRN" else "" }), all, kw, lw, rw, want, tol);
++        if (y) { // the check sees YaRN's absence: the plain rope at 900K misses the YaRN reference on most columns
++            const pq = try r.zeros(rows * heads * kw * 2);
++            try ops.rope(lk, r.s, .{ .x = dq + nope * 2, .x_row = heads * qk, .x_head = qk, .out = pq + lw * 2, .o_row = heads * kw, .o_head = kw }, rows, heads, at, try r.dev(std.mem.asBytes(&plain)), 1);
++            const off = try r.back(pq, rows * heads * kw * 2);
++            var miss: usize = 0;
++            for (0..rows * heads) |rh| for (0..rw) |j| {
++                const got = bf(std.mem.bytesToValue(u16, off[((rh * kw) + lw + j) * 2 ..][0..2]));
++                miss += @intFromBool(@abs(got - want[rh * rw + j]) > tol[rh * rw + j]);
++            };
++            std.debug.print("RESULT ling-mla: plain rope at 900000 outside the YaRN reference on {d} of {d} values\n", .{ miss, rows * heads * rw });
++            if (miss * 2 < rows * heads * rw) return error.YarnNotSeen;
++        }
+         const p1: i32 = p0 + 23;
+         const one = try r.zeros(heads * kw * 2);
+         const v1: ops.RopeRows = .{ .x = dq + (23 * heads * qk + nope) * 2, .x_row = heads * qk, .x_head = qk, .out = one + lw * 2, .o_row = heads * kw, .o_head = kw };
+diff --git a/zig/tests/cuda/ling_tp.zig b/zig/tests/cuda/ling_tp.zig
+index 8e8a742d52..e798e692d4 100644
+--- a/zig/tests/cuda/ling_tp.zig
++++ b/zig/tests/cuda/ling_tp.zig
+@@ -67,7 +67,8 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+         group = try ling.tp.group(gpu.io, p);
+     }
+     defer if (group) |*g| g.close();
+-    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null });
++    const sw = try ling.native.modes(.{ .context = cap, .drafts = false }); // TF_LING_YARN and TF_LING_KV_SPLIT
++    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split });
+     defer e.deinit();
+     var link: ?ling.tp.Link = null;
+     defer if (link) |*l| l.deinit();

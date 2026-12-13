@@ -1,0 +1,326 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:51:06 +1100
+Subject: [PATCH 18/58] tfq6: decode 2-8 rows with one read of the weights
+
+A verify window ran the one-row A16 kernel once a row, so every row read
+and decoded the weights again. The rows kernel decodes each block once
+and feeds up to 8 rows, each row's sums in the one-row kernel's order,
+so a row's bytes equal its own one-row launch's.
+---
+ zig/kernels/cuda/tfq6.cu       |  41 ++++++++++++
+ zig/kernels/cuda/tfq6_rows.cuh | 112 +++++++++++++++++++++++++++++++++
+ zig/src/cuda/tfq6.zig          |  65 +++++++++++++------
+ 3 files changed, 198 insertions(+), 20 deletions(-)
+ create mode 100644 zig/kernels/cuda/tfq6_rows.cuh
+
+diff --git a/zig/kernels/cuda/tfq6.cu b/zig/kernels/cuda/tfq6.cu
+index 692f754f77..3f9057afc7 100644
+--- a/zig/kernels/cuda/tfq6.cu
++++ b/zig/kernels/cuda/tfq6.cu
+@@ -1,6 +1,7 @@
+ // TensorFold TFQ v6 (TFQ, 1.5..6.0 bpw zero-LUT pure-ALU IH-4 SWAR) CUDA kernel entry points.
+ #include "tfq6_dense.cuh"
+ #include "tfq6_moe.cuh"
++#include "tfq6_rows.cuh"
+ 
+ #define DEFINE_TFQ6_RATE_KERNELS(R) \
+ extern "C" __global__ __launch_bounds__(256, 3) void tf_tfq6_decode_a16_r##R( \
+@@ -93,6 +94,46 @@ extern "C" __global__ __launch_bounds__(256, 2) void tf_tfq6_prefill_a8_mixed(
+     TFQ6_MIXED_SWITCH(rowblk_rates[br], DO_PFA8)
+     #undef DO_PFA8
+ }
++
++// A16 Split-K decode of 2-8 rows a block (grid=(N>>7, split_k, row groups)): every row as tf_tfq6_decode_a16 leaves it.
++#define DEFINE_TFQ6_ROWS_KERNEL(R) \
++extern "C" __global__ __launch_bounds__(256, 3) void tf_tfq6_decode_a16_rows_r##R( \
++    const uint32_t* words, const uint16_t* scales, const uint16_t* su, const uint16_t* sv, \
++    const void* x, void* out, float* partials, uint32_t N, uint32_t C, uint32_t orig_N, uint32_t orig_C, \
++    uint32_t ldx, uint32_t ldo, uint32_t split_k, uint32_t in_f32, uint32_t out_f32, uint32_t rows, uint32_t per_block \
++) { \
++    __shared__ Tfq6RowsSmem sm; \
++    uint64_t base = static_cast<uint64_t>(blockIdx.x) * (C >> 7) * (256ull * R); \
++    tfq6_decode_a16_rows_impl<R>(sm, words, scales, su, sv, x, out, partials, N, C, orig_N, orig_C, ldx, ldo, split_k, \
++        in_f32, out_f32, rows, per_block, base); \
++}
++DEFINE_TFQ6_ROWS_KERNEL(3)
++DEFINE_TFQ6_ROWS_KERNEL(4)
++DEFINE_TFQ6_ROWS_KERNEL(5)
++DEFINE_TFQ6_ROWS_KERNEL(6)
++DEFINE_TFQ6_ROWS_KERNEL(7)
++DEFINE_TFQ6_ROWS_KERNEL(8)
++DEFINE_TFQ6_ROWS_KERNEL(9)
++DEFINE_TFQ6_ROWS_KERNEL(10)
++DEFINE_TFQ6_ROWS_KERNEL(11)
++DEFINE_TFQ6_ROWS_KERNEL(12)
++#undef DEFINE_TFQ6_ROWS_KERNEL
++
++// Mixed-rate (FLAG_PER_ROWBLK_RATE) form of tf_tfq6_decode_a16_rows_r*.
++extern "C" __global__ __launch_bounds__(256, 2) void tf_tfq6_decode_a16_rows_mixed(
++    const uint32_t* words, const uint16_t* scales, const uint16_t* su, const uint16_t* sv,
++    const void* x, void* out, float* partials, const uint8_t* rowblk_rates, const uint64_t* rowblk_word_offs,
++    uint32_t N, uint32_t C, uint32_t orig_N, uint32_t orig_C, uint32_t ldx, uint32_t ldo,
++    uint32_t split_k, uint32_t in_f32, uint32_t out_f32, uint32_t rows, uint32_t per_block
++) {
++    __shared__ Tfq6RowsSmem sm;
++    uint32_t br = blockIdx.x;
++    uint64_t base = rowblk_word_offs[br];
++    #define DO_DA16R(R) tfq6_decode_a16_rows_impl<R>(sm, words, scales, su, sv, x, out, partials, N, C, orig_N, orig_C, \
++        ldx, ldo, split_k, in_f32, out_f32, rows, per_block, base)
++    TFQ6_MIXED_SWITCH(rowblk_rates[br], DO_DA16R)
++    #undef DO_DA16R
++}
+ #undef TFQ6_MIXED_SWITCH
+ 
+ // Remaps global routed expert ids into [0, count) for EP-in-TP ranks, setting non-owned ids to -1.
+diff --git a/zig/kernels/cuda/tfq6_rows.cuh b/zig/kernels/cuda/tfq6_rows.cuh
+new file mode 100644
+index 0000000000..656f1a8b07
+--- /dev/null
++++ b/zig/kernels/cuda/tfq6_rows.cuh
+@@ -0,0 +1,112 @@
++// TFQ6 A16 Split-K decode for 2-8 rows: one weight decode per block feeds every row, each row in
++// tfq6_decode_a16_impl's order.
++#pragma once
++#include "tfq6_common.cuh"
++
++constexpr uint32_t kTfq6RowsMax = 8u;
++
++struct Tfq6RowsSmem {
++    alignas(16) float xrot[kTfq6RowsMax][128];
++    alignas(16) float yrot[kTfq6RowsMax][128];
++};
++
++// Rows [blockIdx.z * per_block, + per_block) of `rows`; a row's sums, shuffles and epilogue match its one-row launch.
++template <uint32_t RATE_X2>
++__device__ void tfq6_decode_a16_rows_impl(
++    Tfq6RowsSmem& sm,
++    const uint32_t* __restrict__ words, const uint16_t* __restrict__ scales,
++    const uint16_t* __restrict__ su, const uint16_t* __restrict__ sv,
++    const void* __restrict__ x, void* __restrict__ out, float* __restrict__ partials,
++    uint32_t N, uint32_t C, uint32_t orig_N, uint32_t orig_C, uint32_t ldx, uint32_t ldo,
++    uint32_t split_k, uint32_t in_f32, uint32_t out_f32, uint32_t rows, uint32_t per_block, uint64_t row_word_base
++) {
++    constexpr uint32_t tw = 4u * RATE_X2;
++    constexpr uint32_t bw = 64u * tw;
++    const float unit = __uint_as_float(Tfq6RateTraits<RATE_X2>::unit_u32);
++    uint32_t tid = threadIdx.x, warp = tid >> 5, lane = tid & 31u;
++    uint32_t br = blockIdx.x, split_id = blockIdx.y, row0 = blockIdx.z * per_block;
++    uint32_t nr = min(rows - row0, per_block);
++    uint32_t nbr = N >> 7, nbc = C >> 7;
++    uint32_t eff_n = orig_N ? orig_N : N, eff_c = orig_C ? orig_C : C;
++    uint32_t bc_per = (nbc + split_k - 1u) / split_k;
++    uint32_t bc0 = min(split_id * bc_per, nbc), bc1 = min(bc0 + bc_per, nbc);
++    uint32_t g = lane >> 2, t = lane & 3u;
++
++    float acc_lo[kTfq6RowsMax], acc_hi[kTfq6RowsMax];
++    #pragma unroll
++    for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) { acc_lo[r] = 0.0f; acc_hi[r] = 0.0f; }
++    for (uint32_t bc = bc0; bc < bc1; ++bc) {
++        if (warp < nr) {
++            uint32_t col = bc * 128u + lane * 4u;
++            float4 vx = tfq6_load4_x(x, static_cast<uint64_t>(row0 + warp) * ldx, col, eff_c, in_f32);
++            vx = tfq6_mul_half4(vx, su, col);
++            tfq6_fwht128_simd4(vx, lane);
++            *reinterpret_cast<float4*>(sm.xrot[warp] + lane * 4u) = vx;
++        }
++        __syncthreads();
++
++        const uint32_t* blk_w = words + row_word_base + static_cast<uint64_t>(bc) * bw;
++        float fsc = __half2float(*reinterpret_cast<const __half*>(&scales[static_cast<uint64_t>(br) * nbc + bc])) * unit;
++        float blo[kTfq6RowsMax], bhi[kTfq6RowsMax];
++        #pragma unroll
++        for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) { blo[r] = 0.0f; bhi[r] = 0.0f; }
++        #pragma unroll
++        for (uint32_t tc8 = 0u; tc8 < 8u; ++tc8) {
++            uint32_t pk_lo, pk_hi;
++            tfq6_decode_steps_i8<RATE_X2>(blk_w + (8u * tc8 + warp) * tw, lane, pk_lo, pk_hi);
++            float4 w_lo = tfq6_unpack_i8_f4(pk_lo);
++            float4 w_hi = tfq6_unpack_i8_f4(pk_hi);
++            #pragma unroll
++            for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
++                if (r < nr) {
++                    float4 vx = *reinterpret_cast<const float4*>(sm.xrot[r] + tc8 * 16u + t * 4u);
++                    blo[r] = fmaf(w_lo.x, vx.x, fmaf(w_lo.y, vx.y, fmaf(w_lo.z, vx.z, fmaf(w_lo.w, vx.w, blo[r]))));
++                    bhi[r] = fmaf(w_hi.x, vx.x, fmaf(w_hi.y, vx.y, fmaf(w_hi.z, vx.z, fmaf(w_hi.w, vx.w, bhi[r]))));
++                }
++            }
++        }
++        #pragma unroll
++        for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
++            acc_lo[r] = fmaf(blo[r], fsc, acc_lo[r]);
++            acc_hi[r] = fmaf(bhi[r], fsc, acc_hi[r]);
++        }
++        __syncthreads();
++    }
++
++    #pragma unroll
++    for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
++        acc_lo[r] += __shfl_xor_sync(0xFFFFFFFFu, acc_lo[r], 1);
++        acc_lo[r] += __shfl_xor_sync(0xFFFFFFFFu, acc_lo[r], 2);
++        acc_hi[r] += __shfl_xor_sync(0xFFFFFFFFu, acc_hi[r], 1);
++        acc_hi[r] += __shfl_xor_sync(0xFFFFFFFFu, acc_hi[r], 2);
++    }
++
++    if (split_k > 1u) {
++        if (t == 0u) {
++            #pragma unroll
++            for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
++                if (r < nr) {
++                    uint64_t pbase = ((static_cast<uint64_t>(row0 + r) * nbr + br) * split_k + split_id) * 128ull;
++                    partials[pbase + warp * 16u + g] = acc_lo[r];
++                    partials[pbase + warp * 16u + g + 8u] = acc_hi[r];
++                }
++            }
++        }
++        return;
++    }
++    if (t == 0u) {
++        #pragma unroll
++        for (uint32_t r = 0u; r < kTfq6RowsMax; ++r) {
++            sm.yrot[r][warp * 16u + g] = acc_lo[r];
++            sm.yrot[r][warp * 16u + g + 8u] = acc_hi[r];
++        }
++    }
++    __syncthreads();
++    if (warp < nr) {
++        float4 vy = *reinterpret_cast<const float4*>(sm.yrot[warp] + lane * 4u);
++        tfq6_fwht128_simd4(vy, lane);
++        uint32_t col = br * 128u + lane * 4u;
++        vy = tfq6_mul_half4(vy, sv, col);
++        tfq6_store4_y(out, static_cast<uint64_t>(row0 + warp) * ldo, col, eff_n, vy, out_f32);
++    }
++}
+diff --git a/zig/src/cuda/tfq6.zig b/zig/src/cuda/tfq6.zig
+index 9d6390ef45..d24b20934c 100644
+--- a/zig/src/cuda/tfq6.zig
++++ b/zig/src/cuda/tfq6.zig
+@@ -136,6 +136,9 @@ pub fn validateSharedGroup(group: []const GroupProj) !struct { k: u32, orig_k: u
+     return .{ .k = k0, .orig_k = ok0, .su = su0 };
+ }
+ 
++/// Rows one tf_tfq6_decode_a16_rows_* block takes (kTfq6RowsMax).
++pub const rows_max: usize = 8;
++
+ fn rateIndex(rate_x2: u8) !usize {
+     if (!tfq6.validRateX2(rate_x2)) return error.InvalidTfq6Rate;
+     return @as(usize, rate_x2 - 3);
+@@ -146,6 +149,12 @@ const decode_a16_names = [10][:0]const u8{
+     "tf_tfq6_decode_a16_r7",  "tf_tfq6_decode_a16_r8",  "tf_tfq6_decode_a16_r9", "tf_tfq6_decode_a16_r10",
+     "tf_tfq6_decode_a16_r11", "tf_tfq6_decode_a16_r12",
+ };
++const decode_a16_rows_names = [10][:0]const u8{
++    "tf_tfq6_decode_a16_rows_r3",  "tf_tfq6_decode_a16_rows_r4",  "tf_tfq6_decode_a16_rows_r5",
++    "tf_tfq6_decode_a16_rows_r6",  "tf_tfq6_decode_a16_rows_r7",  "tf_tfq6_decode_a16_rows_r8",
++    "tf_tfq6_decode_a16_rows_r9",  "tf_tfq6_decode_a16_rows_r10", "tf_tfq6_decode_a16_rows_r11",
++    "tf_tfq6_decode_a16_rows_r12",
++};
+ const decode_a8_names = [10][:0]const u8{
+     "tf_tfq6_decode_a8_r3",  "tf_tfq6_decode_a8_r4",  "tf_tfq6_decode_a8_r5", "tf_tfq6_decode_a8_r6",
+     "tf_tfq6_decode_a8_r7",  "tf_tfq6_decode_a8_r8",  "tf_tfq6_decode_a8_r9", "tf_tfq6_decode_a8_r10",
+@@ -165,9 +174,11 @@ pub const Kernels = struct {
+     rmsnorm_fwht_a8: Function,
+     reduce_sv: Function,
+     decode_a16: [10]Function,
++    decode_a16_rows: [10]Function,
+     decode_a8: [10]Function,
+     prefill_a8: [10]Function,
+     decode_a16_mixed: Function,
++    decode_a16_rows_mixed: Function,
+     decode_a8_mixed: Function,
+     prefill_a8_mixed: Function,
+     moe_own_picks: Function,
+@@ -202,10 +213,12 @@ pub const Kernels = struct {
+         var mod = try Module.load(d, kernels.tfq6);
+         errdefer mod.unload();
+         var da16: [10]Function = undefined;
++        var rows16: [10]Function = undefined;
+         var da8: [10]Function = undefined;
+         var pf8: [10]Function = undefined;
+         for (0..10) |i| {
+             da16[i] = try mod.function(decode_a16_names[i]);
++            rows16[i] = try mod.function(decode_a16_rows_names[i]);
+             da8[i] = try mod.function(decode_a8_names[i]);
+             pf8[i] = try mod.function(prefill_a8_names[i]);
+         }
+@@ -216,9 +229,11 @@ pub const Kernels = struct {
+             .rmsnorm_fwht_a8 = try mod.function("tf_tfq6_rmsnorm_fwht128_a8"),
+             .reduce_sv = try mod.function("tf_tfq6_reduce_sv"),
+             .decode_a16 = da16,
++            .decode_a16_rows = rows16,
+             .decode_a8 = da8,
+             .prefill_a8 = pf8,
+             .decode_a16_mixed = try mod.function("tf_tfq6_decode_a16_mixed"),
++            .decode_a16_rows_mixed = try mod.function("tf_tfq6_decode_a16_rows_mixed"),
+             .decode_a8_mixed = try mod.function("tf_tfq6_decode_a8_mixed"),
+             .prefill_a8_mixed = try mod.function("tf_tfq6_prefill_a8_mixed"),
+             .moe_own_picks = try mod.function("tf_tfq6_moe_own_picks"),
+@@ -305,38 +320,48 @@ pub const Kernels = struct {
+         return (k.partials orelse return error.Tfq6ScratchNotReserved).ptr;
+     }
+ 
+-    /// Normative A16 Split-K decode (uniform rates `3..12` or `FLAG_PER_ROWBLK_RATE` mixed).
+-    pub fn matvecDecodeA16(k: *const Kernels, stream: Stream, w: DenseWeight, x: u64, ldx: usize, out: u64, ldo: usize, rows: usize, split_k_req: u32, in_f32: bool, out_f32: bool) !void {
+-        if (w.prefersA8()) return k.denseA8(stream, w, x, ldx, out, ldo, rows, in_f32, out_f32);
+-        if (rows == 0 or w.n == 0 or w.k == 0 or (w.n % 128) != 0 or (w.k % 128) != 0 or ldx < w.effK() or ldo < w.effN()) return error.InvalidTfq6Geometry;
+-        const split_k: u32 = if (split_k_req == 0) pickSplitK(w.n, w.k, rows) else @min(split_k_req, w.k >> 7);
+-        const parts_ptr = try k.requirePartials(rows, w.n, split_k);
++    /// The arguments tf_tfq6_decode_a16_* and tf_tfq6_decode_a16_rows_* share.
++    fn decodeA16Args(w: DenseWeight, x: u64, out: u64, parts: u64, ldx: usize, ldo: usize, split_k: u32, in_f32: bool, out_f32: bool) launch_.Args {
+         var a: launch_.Args = .{};
+-        a.add(w.words);
+-        a.add(w.scales);
+-        a.add(w.su);
+-        a.add(w.sv);
+-        a.add(x);
+-        a.add(out);
+-        a.add(parts_ptr);
++        inline for (.{ w.words, w.scales, w.su, w.sv, x, out, parts }) |v| a.add(v);
+         if (w.isMixed()) {
+             a.add(w.rowblk_rates);
+             a.add(w.rowblk_word_offs);
+         }
+-        a.add(w.n);
+-        a.add(w.k);
+-        a.add(w.orig_n);
+-        a.add(w.orig_k);
+-        a.add(@as(u32, @intCast(ldx)));
+-        a.add(@as(u32, @intCast(ldo)));
+-        a.add(split_k);
++        inline for (.{ w.n, w.k, w.orig_n, w.orig_k, @as(u32, @intCast(ldx)), @as(u32, @intCast(ldo)), split_k }) |v| a.add(v);
+         a.add(@as(u32, @intFromBool(in_f32)));
+         a.add(@as(u32, @intFromBool(out_f32)));
++        return a;
++    }
++
++    /// Normative A16 Split-K decode (uniform rates `3..12` or `FLAG_PER_ROWBLK_RATE` mixed).
++    pub fn matvecDecodeA16(k: *const Kernels, stream: Stream, w: DenseWeight, x: u64, ldx: usize, out: u64, ldo: usize, rows: usize, split_k_req: u32, in_f32: bool, out_f32: bool) !void {
++        if (w.prefersA8()) return k.denseA8(stream, w, x, ldx, out, ldo, rows, in_f32, out_f32);
++        if (rows == 0 or w.n == 0 or w.k == 0 or (w.n % 128) != 0 or (w.k % 128) != 0 or ldx < w.effK() or ldo < w.effN()) return error.InvalidTfq6Geometry;
++        const split_k: u32 = if (split_k_req == 0) pickSplitK(w.n, w.k, rows) else @min(split_k_req, w.k >> 7);
++        const parts_ptr = try k.requirePartials(rows, w.n, split_k);
++        var a = decodeA16Args(w, x, out, parts_ptr, ldx, ldo, split_k, in_f32, out_f32);
+         const f = if (w.isMixed()) k.decode_a16_mixed else k.decode_a16[try rateIndex(w.rate_x2)];
+         try launch_.launch(f, .{ .grid = .{ .x = w.n >> 7, .y = split_k, .z = @intCast(rows) }, .block = .{ .x = 256 } }, stream, &a);
+         if (split_k > 1) try k.launchReduceSv(stream, parts_ptr, w.sv, out, w.n, w.orig_n, ldo, rows, split_k, out_f32);
+     }
+ 
++    /// A16 decode with one read of the weights for every 2-8 rows (tf_tfq6_decode_a16_rows_*). The split is one
++    /// row's whatever the row count (0: pickSplitK at one row), so each row's bytes are its own one-row launch's.
++    pub fn matvecDecodeA16Rows(k: *const Kernels, stream: Stream, w: DenseWeight, x: u64, ldx: usize, out: u64, ldo: usize, rows: usize, split_k_req: u32, in_f32: bool, out_f32: bool) !void {
++        const split_k: u32 = if (split_k_req == 0) pickSplitK(w.n, w.k, 1) else @min(split_k_req, w.k >> 7);
++        if (rows <= 1 or w.prefersA8()) return k.matvecDecodeA16(stream, w, x, ldx, out, ldo, rows, split_k, in_f32, out_f32);
++        if (w.n == 0 or w.k == 0 or (w.n % 128) != 0 or (w.k % 128) != 0 or ldx < w.effK() or ldo < w.effN()) return error.InvalidTfq6Geometry;
++        const parts_ptr = try k.requirePartials(rows, w.n, split_k);
++        const groups = (rows + rows_max - 1) / rows_max;
++        var a = decodeA16Args(w, x, out, parts_ptr, ldx, ldo, split_k, in_f32, out_f32);
++        a.add(@as(u32, @intCast(rows)));
++        a.add(@as(u32, @intCast((rows + groups - 1) / groups)));
++        const f = if (w.isMixed()) k.decode_a16_rows_mixed else k.decode_a16_rows[try rateIndex(w.rate_x2)];
++        try launch_.launch(f, .{ .grid = .{ .x = w.n >> 7, .y = split_k, .z = @intCast(groups) }, .block = .{ .x = 256 } }, stream, &a);
++        if (split_k > 1) try k.launchReduceSv(stream, parts_ptr, w.sv, out, w.n, w.orig_n, ldo, rows, split_k, out_f32);
++    }
++
+     /// Normative A8 Split-K decode consuming a shared pre-quantized `(x_i8, x_sc)` buffer (`__dp4a`).
+     pub fn matvecDecodeA8FromQuant(k: *const Kernels, stream: Stream, w: DenseWeight, x_i8: u64, x_sc: u64, out: u64, ldo: usize, rows: usize, split_k_req: u32, out_f32: bool) !void {
+         if (!w.prefersA8()) return error.Tfq6A8FlagRequired;

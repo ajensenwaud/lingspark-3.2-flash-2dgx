@@ -1,0 +1,298 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:12:27 +1100
+Subject: [PATCH 06/58] ling: prompt rows on TFQ6's int8 kernels
+
+With an A8 pack, prompt rows now run main's int8 tensor-core kernels
+for projections and experts, at any row count, so chunk cuts leave
+every row as it was. Decode stays on the bf16 kernels by default.
+TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE pick a8 or a16 per pass.
+---
+ docs/environment-names.md                    |  2 +
+ docs/environment.md                          |  1 +
+ zig/src/families/ling/block_ffn.zig          |  5 +-
+ zig/src/families/ling/engine.zig             |  2 +
+ zig/src/families/ling/forward.zig            |  1 +
+ zig/src/families/ling/graph.zig              | 49 ++++++++++++++++++--
+ zig/src/families/ling/native.zig             | 16 +++++--
+ zig/src/platform/environment_ling_rules.zig  |  4 +-
+ zig/src/platform/environment_valid_cases.zig |  2 +
+ zig/tests/cuda/ling_tp.zig                   |  2 +-
+ 10 files changed, 74 insertions(+), 10 deletions(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index 710160595f..d10d3131d1 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -798,6 +798,8 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LILICORR_DRAFTER` | release, tool, test | loads |
+ | `TF_LILICORR_FIXTURE` | release, tool, test | loads |
+ | `TF_LING_RANK` | release, tool, test | other |
++| `TF_LING_TFQ6_DECODE` | release, tool, test | other |
++| `TF_LING_TFQ6_PROMPT` | release, tool, test | other |
+ | `TF_LING_WORLD` | release, tool, test | other |
+ | `TF_LOAD_DIRECT` | release, tool, test | other |
+ | `TF_LOAD_PREFETCH` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index b06f270b53..c779340989 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -153,6 +153,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_QWEN4_FUSED_ARGMAX` | Qwen4 on Metal and CUDA: exactly `0` or `1`; default `0`. `1` fuses the BF16 LM head with exact greedy argmax (matching `fz_argmax` on Metal and `tf_argmax_rows_i32_kernel` on CUDA) on unmasked greedy decode/verify rounds so full logits are neither written nor re-read. |
+ | `TF_QWEN35_CHUNK_SOLO` | Qwen 3.5/3.6/3.8 on CUDA: 4096 or 8192 rows a foreground prompt pass while no other stream decodes (a background warm pass keeps 4096); unset, empty or 4096 is off, with main's scratch. Checked when the model loads, with the family's own message |
+ | `TF_LING_RANK`, `TF_LING_WORLD` | Ling on CUDA: rank `0` or `1` of world `1` or `2`; set both or neither (one GPU) |
++| `TF_LING_TFQ6_PROMPT`, `TF_LING_TFQ6_DECODE` | Ling on CUDA with an A8 TFQ6 pack: `a8` runs that pass's projections and experts on int8 activations (a 128-wide Hadamard, a scale per 128 columns), `a16` on bf16 ones; the weights are the same. Prompt default `a8`, decode default `a16`. An A16 pack ignores both |
+ | `TF_CUDA_HOST_WFE` | Exactly `0` or `1`, checked when the CUDA backend starts; default off. `1` on an aarch64 Linux host with FEAT_WFxT parks the RoCE proxy's idle polls and GLM's token readback waits (greedy pick, sampled draw, step broadcast) in WFET on the waited word's exclusive monitor, with a 1 ms counter deadline (after a long idle stretch the proxy naps as it does unset); any unexpected driver result hands the wait back to the existing synchronize. Tokens are unchanged |
+ | `TF_GEMMA4_FUSE_ROWS` | Gemma 4 on Metal with tensor units and 4-bit groups of 64: `1` fuses MLP glue and projections for windows of 2–16 rows. Default `0` |
+ | `TF_Q35_SKIP_XS` | Exactly `0` or `1`; default off. On a ModelOpt CUDA target, `1` suppresses norm and glue group-sum writes that its projections do not consume. Affine drafts and learning keep their required writes |
+diff --git a/zig/src/families/ling/block_ffn.zig b/zig/src/families/ling/block_ffn.zig
+index 794959a835..a219cdd6e0 100644
+--- a/zig/src/families/ling/block_ffn.zig
++++ b/zig/src/families/ling/block_ffn.zig
+@@ -49,7 +49,10 @@ pub fn moe(o: Ops, b: *const state.Buffers, e: weights.Moe, g: *const graph.Grap
+ 
+ /// TFQ6 experts on every row's top-k slots into bf16 slot rows; decode rows one at a time, as plain decode runs them.
+ /// The kernel clamps g before silu, Ling after: they differ only past the limit, by silu(L) against L (5e-5 of it).
+-fn tfq(o: Ops, b: *const state.Buffers, l: cuda.tfq6.MoeLayer, rows: usize, slots: usize, top: usize, lim: f32) !void {
++/// An A8 pack's experts take int8 activations on the passes Modules.tfq6 names, bf16 on the others.
++fn tfq(o: Ops, b: *const state.Buffers, a8: cuda.tfq6.MoeLayer, rows: usize, slots: usize, top: usize, lim: f32) !void {
++    var l = a8;
++    l.prefers_a8 = a8.prefers_a8 and o.m.tfq6.on(o.prompt);
+     if (o.prompt or rows > 16) return tfqRows(o, l, b.normed, b.pick, b.ey, rows, slots, top, lim);
+     const D: usize = l.dims;
+     for (0..rows) |r| try tfqRows(o, l, b.normed + r * D * 2, b.pick + r * slots * 4, b.ey + r * slots * D * 2, 1, slots, top, lim);
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index 0a57935c5b..f37a7fec3f 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -32,6 +32,7 @@ pub const Options = struct {
+     yarn: rope.Mode = .auto, // TF_LING_YARN: auto turns YaRN on when the context passes the native window
+     kv_split: rope.Mode = .auto, // TF_LING_KV_SPLIT: the latent caches split over two ranks (kv_split.of)
+     context: ?usize = null, // the served context auto compares (null: the capacity)
++    tfq6: fw.Tfq6Acts = .{}, // TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: an A8 pack's int8 kernels by pass
+ };
+ 
+ /// Rank 0's word on its request (cancelled or not), asked before each chunk.
+@@ -104,6 +105,7 @@ pub const Engine = struct {
+         e.* = .{ .gpa = gpa, .d = d, .c = c, .m = undefined, .stream = undefined, .w = undefined, .main = undefined, .g = undefined, .att = undefined, .bp = undefined, .bd = undefined, .bs = undefined, .smp = undefined, .pairs = undefined, .capacity = o.capacity, .chunk = o.prompt_rows };
+         e.m = try fw.Modules.load(d, ctx);
+         errdefer e.m.deinit();
++        e.m.tfq6 = o.tfq6;
+         e.stream = try cuda.Stream.init(d, false);
+         errdefer e.stream.deinit();
+         const layers = try backbone(gpa, &c, o.layers);
+diff --git a/zig/src/families/ling/forward.zig b/zig/src/families/ling/forward.zig
+index eefa0ae816..44ceb14cfe 100644
+--- a/zig/src/families/ling/forward.zig
++++ b/zig/src/families/ling/forward.zig
+@@ -11,6 +11,7 @@ const block_ffn = @import("block_ffn.zig");
+ const glue = graph.glue;
+ pub const Seg = block_kda.Seg;
+ pub const Modules = graph.Modules;
++pub const Tfq6Acts = graph.Tfq6Acts;
+ pub const Graph = graph.Graph;
+ pub const Buffers = state.Buffers;
+ pub const Att = state.Att;
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index c94f6e7379..4116a8ce92 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -29,6 +29,7 @@ pub const Modules = struct {
+     pattn: cuda.Function, // tf_ling_pattn: MLA prompt rows in the expanded form
+     x3: *Exl3,
+     tq: *cuda.tfq6.Kernels, // TFQ6 projections and experts, heap-held like x3
++    tfq6: Tfq6Acts = .{}, // which passes run an A8 pack's int8 kernels (engine.Options.tfq6)
+ 
+     /// main's shared EXL3 kernels, heap-held (the grouped view points at its kernels): dense rows, grouped experts.
+     pub const Exl3 = struct {
+@@ -114,6 +115,25 @@ pub const Modules = struct {
+ 
+ /// Decode rows up to this many take TFQ6's split-K partials (engine.shared_rows); more run unsplit.
+ const tfq_rows = 64;
++/// Rows of TFQ6's widest input (16,384) its int8 activations hold at once: a prompt chunk's.
++const tfq_a8_rows = 1024;
++
++/// An A8 pack's passes on TFQ6's int8 kernels (TF_LING_TFQ6_PROMPT, TF_LING_TFQ6_DECODE), else on its bf16 ones.
++pub const Tfq6Acts = struct {
++    prompt_a8: bool = true,
++    decode_a8: bool = false,
++
++    pub fn on(a: Tfq6Acts, prompt: bool) bool {
++        return if (prompt) a.prompt_a8 else a.decode_a8;
++    }
++};
++
++/// `t` on the bf16-activation kernels: an A8 pack keeps the same weight bytes, the flag only picks the kernel.
++pub fn a16(t: cuda.tfq6.DenseWeight) cuda.tfq6.DenseWeight {
++    var w = t;
++    w.flags &= ~cuda.tfq6_format.flag_a8_hadamard;
++    return w;
++}
+ 
+ fn cdiv(a: usize, b: usize) u32 {
+     return @intCast((a + b - 1) / b);
+@@ -150,15 +170,36 @@ pub const Ops = struct {
+ 
+     /// A TFQ6 matrix: decode rows split K as one row does, so a verify window's rows equal plain decode's.
+     fn tfq(o: Ops, t: cuda.tfq6.DenseWeight, x: u64, ldx: usize, rows: usize, out: u64) !void {
++        if (t.prefersA8() and o.m.tfq6.on(o.prompt)) return o.tfqA8(t, x, ldx, rows, out);
+         const split = if (o.prompt or rows > tfq_rows) 1 else cuda.tfq6.pickSplitK(t.n, t.k, 1);
+-        return o.m.tq.matvecDecodeA16(o.s, t, x, ldx, out, t.effN(), rows, split, false, false);
++        return o.m.tq.matvecDecodeA16(o.s, a16(t), x, ldx, out, t.effN(), rows, split, false, false);
++    }
++
++    /// Rows rotated and rounded to int8 (a scale per 128 columns), then the int8 tensor-core kernel for prompt rows
++    /// at any count, so a chunk's cut leaves each row as it was, or the int8 decode kernel split as one row splits.
++    fn tfqA8(o: Ops, t: cuda.tfq6.DenseWeight, x: u64, ldx: usize, rows: usize, out: u64) !void {
++        const q = o.m.tq;
++        const xi = (q.x_i8 orelse return error.Tfq6ScratchNotReserved).ptr;
++        const xs = (q.x_sc orelse return error.Tfq6ScratchNotReserved).ptr;
++        const cap = q.x_i8_elems / t.k;
++        if (cap == 0 or (cap < rows and ldx % 4 != 0)) return error.Tfq6ScratchNotReserved;
++        const n = t.effN();
++        var r: usize = 0;
++        while (r < rows) : (r += cap) {
++            const take = @min(cap, rows - r);
++            try q.launchFwhtA8(o.s, x + r * ldx * 2, t.su, xi, xs, t.k, t.effK(), ldx, take, false);
++            const y = out + r * n * 2;
++            if (o.prompt) try q.prefillA8FromQuant(o.s, t, xi, xs, y, n, take, false) else {
++                try q.matvecDecodeA8FromQuant(o.s, t, xi, xs, y, n, take, cuda.tfq6.pickSplitK(t.n, t.k, 1), false);
++            }
++        }
+     }
+ 
+     /// `w` on the decode lane whatever the pass, as absorbOf made kv_b's copies: TFQ6 unsplit.
+     pub fn lane(o: Ops, w: Proj, x: u64, ldx: usize, rows: usize, out: u64) !void {
+         switch (w) {
+             .ql => |q| try o.m.linear().decode(o.s, q, .{ .x = x, .ldx = ldx, .part = o.part }, out, rows),
+-            .tfq => |t| try o.m.tq.matvecDecodeA16(o.s, t, x, ldx, out, t.effN(), rows, 1, false, false),
++            .tfq => |t| try o.m.tq.matvecDecodeA16(o.s, a16(t), x, ldx, out, t.effN(), rows, 1, false, false),
+         }
+     }
+ 
+@@ -237,7 +278,7 @@ pub const Graph = struct {
+         @memset(zero, 0);
+         g.zero_bias = try g.store.keep(zero, "ling.zero_bias");
+         // n x split-K stays under 32,768 floats a row (tfq6.pickSplitK); experts' room for 512 rows, more chunked
+-        if (w.tfq) try m.tq.reserve(0, tfq_rows * 32768);
++        if (w.tfq) try m.tq.reserve(tfq_a8_rows * 16384, tfq_rows * 32768);
+         if (w.tfq) try m.tq.reserveMoe(512 * @as(usize, c.topk) * c.moe_inter);
+         g.absorb = try gpa.alloc(Absorb, g.mla_layers);
+         for (w.layers, g.slot) |l, x| if (l.mixer == .mla) {
+@@ -308,7 +349,7 @@ fn absorbOf(gpa: std.mem.Allocator, store: *weights.Store, m: *const Modules, s:
+     pending = true;
+     switch (kv_b) {
+         .ql => |w| try m.linear().decode(s, w, .{ .x = x.ptr, .ldx = lw, .part = part.ptr }, y.ptr, lw),
+-        .tfq => |t| try m.tq.matvecDecodeA16(s, t, x.ptr, lw, y.ptr, n, lw, 1, false, false),
++        .tfq => |t| try m.tq.matvecDecodeA16(s, a16(t), x.ptr, lw, y.ptr, n, lw, 1, false, false),
+     }
+     try s.synchronize();
+     pending = false;
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index cc9855c221..b14993c06a 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -8,6 +8,7 @@ const ling_lanes = @import("lanes.zig");
+ const tp = @import("tp.zig");
+ const weights = @import("weights.zig");
+ const rope = @import("rope.zig");
++const Tfq6Acts = @import("forward.zig").Tfq6Acts;
+ 
+ pub const model_type = "bailing_hybrid";
+ /// Ling-3.2-flash: the same text model inside a vision wrapper (config.parse reads its text_config).
+@@ -17,7 +18,7 @@ pub const default_context: i64 = 8192;
+ pub const max_segments: u32 = 1;
+ pub const prompt_rows: u32 = engine.prompt_rows;
+ 
+-pub const Options = struct { context: usize, drafts: bool, segments: usize = 1, slide: bool = false, room: ?Room = null, yarn: rope.Mode = .auto, kv_split: rope.Mode = .auto };
++pub const Options = struct { context: usize, drafts: bool, segments: usize = 1, slide: bool = false, room: ?Room = null, yarn: rope.Mode = .auto, kv_split: rope.Mode = .auto, tfq6: Tfq6Acts = .{} };
+ 
+ /// The server's reading of this rank's room after its load (the budget streams are admitted by); null if unreadable.
+ pub const Room = struct { ctx: *anyopaque, read: *const fn (*anyopaque) ?u64 };
+@@ -68,11 +69,17 @@ pub fn admit(o: Options) !void {
+     if (o.context > engine.native_window and o.yarn == .off) return error.YarnOff;
+ }
+ 
+-/// TF_LING_YARN and TF_LING_KV_SPLIT: auto (the default), on or off.
++/// TF_LING_YARN and TF_LING_KV_SPLIT: auto (the default), on or off. TF_LING_TFQ6_PROMPT and _DECODE: a8 or a16.
+ pub fn modes(o: Options) !Options {
+     var m = o;
+     m.yarn = try rope.mode(tp.env("TF_LING_YARN"));
+     m.kv_split = rope.mode(tp.env("TF_LING_KV_SPLIT")) catch return error.BadKvSplit;
++    const env = @import("sys").environment;
++    const d: Tfq6Acts = .{};
++    const prompt = tp.env("TF_LING_TFQ6_PROMPT");
++    const decode = tp.env("TF_LING_TFQ6_DECODE");
++    m.tfq6.prompt_a8 = env.value(bool, "TF_LING_TFQ6_PROMPT", prompt, d.prompt_a8) catch return error.BadTfq6;
++    m.tfq6.decode_a8 = env.value(bool, "TF_LING_TFQ6_DECODE", decode, d.decode_a8) catch return error.BadTfq6;
+     return m;
+ }
+ 
+@@ -102,7 +109,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+     own.* = .{ .gpa = gpa, .e = undefined };
+     if (p.world > 1) own.group = try tp.group(io, p);
+     errdefer if (own.group) |*g| g.close();
+-    own.e = try engine.Engine.init(gpa, io, ctx.d, ctx, dir, .{ .capacity = capacity(o.context), .group = if (own.group) |*g| g else null, .yarn = o.yarn, .kv_split = o.kv_split, .context = o.context });
++    own.e = try engine.Engine.init(gpa, io, ctx.d, ctx, dir, .{ .capacity = capacity(o.context), .group = if (own.group) |*g| g else null, .yarn = o.yarn, .kv_split = o.kv_split, .context = o.context, .tfq6 = o.tfq6 });
+     errdefer own.e.deinit();
+     var peer: ?Peer = null;
+     if (own.group) |*g| {
+@@ -149,7 +156,9 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     defer gpa.free(text);
+     var h = std.crypto.hash.sha2.Sha256.init(.{});
+     h.update(text);
++    const t = o.tfq6; // kept states differ by kernel
+     h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split) }));
++    h.update(&[_]u8{ @intFromBool(t.prompt_a8), @intFromBool(t.decode_a8) });
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+     h.update(&bytes);
+     return h.finalResult();
+@@ -235,6 +244,7 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.LingContext => "Ling on CUDA serves its native 262,144 positions, or 4x that under YaRN (the config's rope_parameters sets the reach)",
+         error.YarnOff => "TF_LING_YARN=off keeps the plain rope, trained to the native window: lower --context or set it to auto or on",
+         error.BadYarnMode => "TF_LING_YARN: auto (YaRN past the native window, the default), on or off",
++        error.BadTfq6 => "TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: a8 (int8 activations) or a16",
+         error.BadKvSplit => "TF_LING_KV_SPLIT: auto (the latent caches split over two ranks past 262,144 positions), on or off",
+         error.KvSplitWorld => "TF_LING_KV_SPLIT=on splits the latent caches over two ranks: set TF_LING_WORLD=2, or auto or off",
+         error.NoDraftHead => "Ling-3.1 on CUDA drafts from the prompt's own text only: its MTP layer is not loaded yet",
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index 00817393f7..e4eb81de01 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -1,7 +1,9 @@
+-//! Ling's TP rank settings kept in their original startup-table position.
++//! Ling's TP rank settings kept in their original startup-table position, and its TFQ6 kernels by pass.
+ const Rule = @import("environment.zig").Rule;
+ 
+ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_RANK", .scope = .cuda, .kind = .u32, .max = 1, .forms = "0 or 1 (this rank of TF_LING_WORLD)" },
+     .{ .name = "TF_LING_WORLD", .scope = .cuda, .kind = .u32, .min = 1, .max = 2, .forms = "1 or 2 (Ling's ranks)" },
++    .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8" }, .forms = "a8 (default) or a16" },
++    .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8" }, .forms = "a16 (default) or a8" },
+ };
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 4cdeadade8..b3b84c6dbe 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -269,6 +269,8 @@ pub const valid = [_]Case{
+     .{ .name = "TF_QWEN35_CHUNK_SOLO", .raw = "6144", .n = 6144 },
+     .{ .name = "TF_LING_RANK", .raw = "1", .n = 1 },
+     .{ .name = "TF_LING_WORLD", .raw = "2", .n = 2 },
++    .{ .name = "TF_LING_TFQ6_PROMPT", .raw = "a16", .n = 0 },
++    .{ .name = "TF_LING_TFQ6_DECODE", .raw = "a8", .n = 1 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "1", .n = 1 },
+     .{ .name = "TF_GEMMA4_CHUNK_SOLO", .raw = "2048", .n = 2048 },
+diff --git a/zig/tests/cuda/ling_tp.zig b/zig/tests/cuda/ling_tp.zig
+index e798e692d4..17d551c844 100644
+--- a/zig/tests/cuda/ling_tp.zig
++++ b/zig/tests/cuda/ling_tp.zig
+@@ -68,7 +68,7 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+     }
+     defer if (group) |*g| g.close();
+     const sw = try ling.native.modes(.{ .context = cap, .drafts = false }); // TF_LING_YARN and TF_LING_KV_SPLIT
+-    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split });
++    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .tfq6 = sw.tfq6 });
+     defer e.deinit();
+     var link: ?ling.tp.Link = null;
+     defer if (link) |*l| l.deinit();

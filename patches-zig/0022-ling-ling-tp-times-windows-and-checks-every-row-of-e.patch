@@ -1,0 +1,207 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:51:07 +1100
+Subject: [PATCH 22/58] ling: ling-tp times windows and checks every row of
+ each
+
+---
+ zig/tests/cuda/ling_tp.zig | 134 ++++++++++++++++++++++++-------------
+ 1 file changed, 87 insertions(+), 47 deletions(-)
+
+diff --git a/zig/tests/cuda/ling_tp.zig b/zig/tests/cuda/ling_tp.zig
+index 41ba963826..2ce47fff81 100644
+--- a/zig/tests/cuda/ling_tp.zig
++++ b/zig/tests/cuda/ling_tp.zig
+@@ -1,6 +1,10 @@
+-//! `ling-tp DIR OUT [--layers a,b] [--steps N] [--seed S] [--ids FILE[,FILE...]]`: a prompt, then N greedy rows at TP=1 or TP=2.
++//! `ling-tp DIR OUT [--layers a,b] [--steps N] [--seed S] [--ids FILE[,FILE...]] [--window W[,W...]]`: a prompt, then
++//! N greedy rows at TP=1 or TP=2.
+ 
+ // --ids FILE: int32 ids (oracle/ling_ref_stream.py's <text>.ids); the first half is the prompt, later ids forced rows.
++// --window W: every step verifies W rows and keeps one. With --ids the drafts are the text's next ids, so a window's
++// row j must equal the first row j steps on: counted, with each width's verify time. Several widths: OUT.wW files.
++// --dense rows, --moe rows|batched: a decode window's projections or experts the other ways (Tfq6Acts.Window).
+ 
+ // TP=2 by TF_LING_RANK, TF_LING_WORLD and NCCL_COMM_ID; rank 1 runs tp.follow (the serving loop) on rank 0's steps.
+ 
+@@ -28,7 +32,8 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+     var P: usize = 40;
+     var resume_at: ?u32 = null;
+     var ids_file: ?[]const u8 = null; // --ids FILE: int32 ids, half prompt, rest forced rows
+-    var win: usize = 1; // --window W: each greedy step verifies W rows (the token, then W - 1 made-up drafts), keeps 1
++    var wins: []const u8 = "1"; // --window W[,W]: each greedy step verifies W rows (the token, then W - 1 drafts), keeps 1
++    var window: ling.forward.Tfq6Acts.Window = .{};
+     var k: usize = 2;
+     while (k < rest.len) : (k += 1) {
+         if (std.mem.eql(u8, rest[k], "--layers") and k + 1 < rest.len) {
+@@ -57,7 +62,13 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+             ids_file = rest[k];
+         } else if (std.mem.eql(u8, rest[k], "--window") and k + 1 < rest.len) {
+             k += 1;
+-            win = try std.fmt.parseInt(usize, rest[k], 10);
++            wins = rest[k];
++        } else if (std.mem.eql(u8, rest[k], "--dense") and k + 1 < rest.len) {
++            k += 1;
++            window.dense = std.meta.stringToEnum(@TypeOf(window.dense), rest[k]) orelse return error.BadArgument;
++        } else if (std.mem.eql(u8, rest[k], "--moe") and k + 1 < rest.len) {
++            k += 1;
++            window.moe = std.meta.stringToEnum(@TypeOf(window.moe), rest[k]) orelse return error.BadArgument;
+         } else return error.BadArgument;
+     }
+     const p = try ling.tp.place(ling.tp.env);
+@@ -67,8 +78,9 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+         group = try ling.tp.group(gpu.io, p);
+     }
+     defer if (group) |*g| g.close();
+-    const sw = try ling.native.modes(.{ .context = cap, .drafts = false }); // TF_LING_YARN and TF_LING_KV_SPLIT
+-    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .tfq6 = sw.tfq6 });
++    var sw = try ling.native.modes(.{ .context = cap, .drafts = false }); // TF_LING_YARN and TF_LING_KV_SPLIT
++    sw.tfq6.window = window;
++    const e = try engine.Engine.init(gpu.gpa, gpu.io, gpu.d, gpu.ctx, rest[0], .{ .capacity = cap, .layers = layers, .group = if (group) |*g| g else null, .yarn = sw.yarn, .kv_split = sw.kv_split, .tfq6 = sw.tfq6, .graphs = sw.graphs });
+     defer e.deinit();
+     var link: ?ling.tp.Link = null;
+     defer if (link) |*l| l.deinit();
+@@ -110,39 +122,44 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+         const rows = steps + 1;
+         const logits = try a.alloc(u16, rows * V);
+         const toks = try a.alloc(u32, rows);
+-        var keep: Keep = .{ .e = e };
+-        const at = [_]u32{resume_at orelse 0};
+-        const marks: ?engine.Marks = if (resume_at != null) .{ .at = &at, .ctx = &keep, .call = Keep.call } else null;
+-        var all = std.crypto.hash.sha2.Sha256.init(.{});
+-        try greedy(e, ids, null, marks, toks, logits, win, &all, forced);
+-        if (keep.err) |err| return err;
+-        var same: usize = rows;
+-        if (resume_at) |m| { // resumed == fresh: the same prompt again from the state kept at m, every row's bytes compared
+-            const toks2 = try a.alloc(u32, rows);
+-            const logits2 = try a.alloc(u16, rows * V);
+-            var all2 = std.crypto.hash.sha2.Sha256.init(.{});
+-            try greedy(e, ids, .{ .id = keep.id orelse return error.NoKeptState, .at = m }, null, toks2, logits2, win, &all2, forced);
+-            same = 0;
+-            for (0..rows) |r| same += @intFromBool(toks[r] == toks2[r] and std.mem.eql(u16, logits[r * V ..][0..V], logits2[r * V ..][0..V]));
+-            std.debug.print("RESULT ling-tp resumed at {d} == fresh: {d}/{d} rows byte-equal\n", .{ m, same, rows });
+-        }
+-        var dg: [32]u8 = undefined;
+-        all.final(&dg);
+-        std.debug.print("RESULT ling-tp windows of {d}: every row's logits and draws sha256 {x}\n", .{ win, dg[0..8] });
+-        var buf: std.ArrayList(u8) = .empty;
+-        try buf.appendSlice(a, "TFLTP001");
+-        for ([_]u32{ p.world, @intCast(V), @intCast(rows) }) |v| try buf.appendSlice(a, std.mem.asBytes(&v));
+-        try buf.appendSlice(a, std.mem.sliceAsBytes(toks));
+-        try buf.appendSlice(a, std.mem.sliceAsBytes(logits));
+         const many = std.mem.indexOfScalar(u8, ids_file orelse "", ',') != null;
+-        const out = if (many) try std.fmt.allocPrint(a, "{s}.{d}", .{ rest[1], nfile }) else rest[1];
+-        try std.Io.Dir.cwd().writeFile(gpu.io, .{ .sub_path = out, .data = buf.items });
+-        std.debug.print("RESULT ling-tp world {d}: {d} prompt ids, {d} greedy rows; tokens {any}\n", .{ p.world, P, steps, toks[0..@min(rows, 16)] });
+-        bad += @intFromBool(same != rows);
++        var each = std.mem.splitScalar(u8, wins, ',');
++        while (each.next()) |one| {
++            const win = try std.fmt.parseInt(usize, one, 10);
++            var keep: Keep = .{ .e = e };
++            const at = [_]u32{resume_at orelse 0};
++            const marks: ?engine.Marks = if (resume_at != null) .{ .at = &at, .ctx = &keep, .call = Keep.call } else null;
++            var all = std.crypto.hash.sha2.Sha256.init(.{});
++            bad += try greedy(e, ids, null, marks, toks, logits, win, &all, forced);
++            if (keep.err) |err| return err;
++            var same: usize = rows;
++            if (resume_at) |m| { // resumed == fresh: the same prompt again from the state kept at m, every row's bytes compared
++                const toks2 = try a.alloc(u32, rows);
++                const logits2 = try a.alloc(u16, rows * V);
++                var all2 = std.crypto.hash.sha2.Sha256.init(.{});
++                _ = try greedy(e, ids, .{ .id = keep.id orelse return error.NoKeptState, .at = m }, null, toks2, logits2, win, &all2, forced);
++                same = 0;
++                for (0..rows) |r| same += @intFromBool(toks[r] == toks2[r] and std.mem.eql(u16, logits[r * V ..][0..V], logits2[r * V ..][0..V]));
++                std.debug.print("RESULT ling-tp resumed at {d} == fresh: {d}/{d} rows byte-equal\n", .{ m, same, rows });
++            }
++            var dg: [32]u8 = undefined;
++            all.final(&dg);
++            std.debug.print("RESULT ling-tp windows of {d}: every row's logits and draws sha256 {x}\n", .{ win, dg[0..8] });
++            var buf: std.ArrayList(u8) = .empty;
++            try buf.appendSlice(a, "TFLTP001");
++            for ([_]u32{ p.world, @intCast(V), @intCast(rows) }) |v| try buf.appendSlice(a, std.mem.asBytes(&v));
++            try buf.appendSlice(a, std.mem.sliceAsBytes(toks));
++            try buf.appendSlice(a, std.mem.sliceAsBytes(logits));
++            var out: []const u8 = if (many) try std.fmt.allocPrint(a, "{s}.{d}", .{ rest[1], nfile }) else rest[1];
++            if (std.mem.indexOfScalar(u8, wins, ',') != null) out = try std.fmt.allocPrint(a, "{s}.w{d}", .{ out, win });
++            try std.Io.Dir.cwd().writeFile(gpu.io, .{ .sub_path = out, .data = buf.items });
++            std.debug.print("RESULT ling-tp world {d}: {d} prompt ids, {d} greedy rows; tokens {any}\n", .{ p.world, P, steps, toks[0..@min(rows, 16)] });
++            bad += @intFromBool(same != rows);
++        }
+     }
+     cuda.tp_watch.ended(); // rank 1 leaves on the end step: its line closing from here is expected
+     try e.end();
+-    if (bad > 0) return error.ResumedDiffers;
++    if (bad > 0) return error.RowsDiffer; // resumed against fresh, or a window's later rows against their own steps
+     check.pass("ling-tp world {d}: rows saved in {s}", .{ p.world, rest[1] });
+ }
+ 
+@@ -163,7 +180,8 @@ const Keep = struct {
+ };
+ 
+ /// A fresh (or resumed) sequence: prompt, then greedy windows of `win` rows; every row's logits into `all`, 1 kept.
+-fn greedy(e: *engine.Engine, ids: []const u32, from: ?engine.Resume, marks: ?engine.Marks, toks: []u32, logits: []u16, win: usize, all: *std.crypto.hash.sha2.Sha256, forced: ?[]const u32) !void {
++/// Returns 1 when a window's later row differs from the first row of its own step (forced ids), else 0.
++fn greedy(e: *engine.Engine, ids: []const u32, from: ?engine.Resume, marks: ?engine.Marks, toks: []u32, logits: []u16, win: usize, all: *std.crypto.hash.sha2.Sha256, forced: ?[]const u32) !usize {
+     const V: usize = e.c.vocab;
+     try e.bind(0);
+     try e.begin(null);
+@@ -174,25 +192,47 @@ fn greedy(e: *engine.Engine, ids: []const u32, from: ?engine.Resume, marks: ?eng
+     try e.bp.arena.buf.download(e.bp.logits - e.bp.arena.buf.ptr, std.mem.sliceAsBytes(logits[0..V]));
+     const row = try std.heap.page_allocator.alloc(u16, 16 * V);
+     defer std.heap.page_allocator.free(row);
++    var due: [16][16]?u64 = @splat(@splat(null)); // [step % 16][j]: the hash row j of a window j steps back left for this step
++    var checked: usize = 0;
++    var equal: usize = 0;
++    var ms: [4096]f32 = undefined;
++    var timed: usize = 0;
+     for (1..toks.len) |s| {
+         var out: [16]u32 = undefined;
+-        const w = try step(e, if (forced) |f| f[s - 1] else toks[s - 1], win, &out);
++        var win_ids: [16]u32 = undefined;
++        const tok = if (forced) |f| f[s - 1] else toks[s - 1];
++        const w = if (forced) |f| @min(@max(win, 1), @min(16, f.len - (s - 1))) else @min(@max(win, 1), 16);
++        win_ids[0] = tok;
++        for (1..w) |j| win_ids[j] = if (forced) |f| f[s - 1 + j] else @intCast((@as(u64, tok) * 31 + j * 7919) % @min(e.c.vocab, 30000));
++        const t1 = check.now(clock);
++        try e.verify(win_ids[0..w], out[0..w]);
++        try e.stream.synchronize();
++        if (s > 8 and w == @max(win, 1) and timed < ms.len) {
++            ms[timed] = @floatCast(@as(f64, @floatFromInt(check.now(clock) - t1)) / 1e6);
++            timed += 1;
++        }
++        try e.keep(1);
+         const n = @min(w * V, row.len);
+         try e.bd.arena.buf.download(e.bd.logits - e.bd.arena.buf.ptr, std.mem.sliceAsBytes(row[0..n]));
+         @memcpy(logits[s * V ..][0..V], row[0..V]);
+         all.update(std.mem.sliceAsBytes(row[0..n]));
+         all.update(std.mem.sliceAsBytes(out[0..w]));
+         toks[s] = out[0];
++        if (forced == null) continue;
++        const first = std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(row[0..V]));
++        for (&due[s % 16]) |*d| if (d.*) |h| {
++            checked += 1;
++            equal += @intFromBool(h == first);
++            d.* = null;
++        };
++        for (1..w) |j| due[(s + j) % 16][j] = std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(row[j * V ..][0..V]));
+     }
+-}
+-
+-/// One verify of `win` rows from `tok` (made-up drafts after it), the first kept; rows verified.
+-fn step(e: *engine.Engine, tok: u32, win: usize, out: *[16]u32) !usize {
+-    const w = @min(@max(win, 1), 16);
+-    var ids: [16]u32 = undefined;
+-    ids[0] = tok;
+-    for (1..w) |j| ids[j] = @intCast((@as(u64, tok) * 31 + j * 7919) % @min(e.c.vocab, 30000));
+-    try e.verify(ids[0..w], out[0..w]);
+-    try e.keep(1);
+-    return w;
++    if (forced != null) std.debug.print("RESULT ling-tp windows of {d}: {d}/{d} rows past the first byte-equal to their own step's first row\n", .{ win, equal, checked });
++    if (timed > 0) {
++        std.mem.sort(f32, ms[0..timed], {}, std.sort.asc(f32));
++        var sum: f64 = 0;
++        for (ms[0..timed]) |v| sum += v;
++        std.debug.print("RESULT ling-tp verify of {d} rows: median {d:.2} ms, mean {d:.2}, p10 {d:.2}, p90 {d:.2} over {d}\n", .{ win, ms[timed / 2], sum / @as(f64, @floatFromInt(timed)), ms[timed / 10], ms[timed * 9 / 10], timed });
++    }
++    return @intFromBool(equal != checked);
+ }

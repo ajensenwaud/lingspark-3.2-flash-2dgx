@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 14:54:57 +1100
+Subject: [PATCH 13/58] ling: register TF_LING_MTP_DRAFTS and TF_LING_GRAPHS
+
+---
+ docs/environment-names.md                    | 2 ++
+ docs/environment.md                          | 2 ++
+ zig/src/platform/environment_ling_rules.zig  | 5 ++++-
+ zig/src/platform/environment_valid_cases.zig | 2 ++
+ 4 files changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index 6847b7a03c..bcb7561c90 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -797,7 +797,9 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LILICORR_DEVICE` | release, tool, test | other |
+ | `TF_LILICORR_DRAFTER` | release, tool, test | loads |
+ | `TF_LILICORR_FIXTURE` | release, tool, test | loads |
++| `TF_LING_GRAPHS` | release, tool, test | other |
+ | `TF_LING_KV_SPLIT` | release, tool, test | other |
++| `TF_LING_MTP_DRAFTS` | release, tool, test | other |
+ | `TF_LING_RANK` | release, tool, test | other |
+ | `TF_LING_TFQ6_DECODE` | release, tool, test | other |
+ | `TF_LING_TFQ6_PROMPT` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index 049268fe2f..f31080b283 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -155,6 +155,8 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_LING_RANK`, `TF_LING_WORLD` | Ling on CUDA: rank `0` or `1` of world `1` or `2`; set both or neither (one GPU) |
+ | `TF_LING_YARN`, `TF_LING_KV_SPLIT` | Ling on CUDA: `auto` (default), `on` or `off`. YaRN extends the MLA rope past the native 262,144 positions to 1,048,576; `auto` turns it on when `--context` passes the native window. The split keeps half the latent cache on each of two ranks; `auto` splits at two ranks past the native window |
+ | `TF_LING_TFQ6_PROMPT`, `TF_LING_TFQ6_DECODE` | Ling on CUDA with an A8 TFQ6 pack: `a8` runs that pass's projections and experts on int8 activations (a 128-wide Hadamard, a scale per 128 columns), `a16` on bf16 ones; the weights are the same. `dense` takes int8 for the projections (shared experts with them) alone, `experts` for the routed experts alone. Prompt default `a8`, decode default `a16`. An A16 pack ignores both |
++| `TF_LING_GRAPHS` | Ling on CUDA: `1` (default) runs verify windows and MTP draft steps as CUDA graphs, `0` runs them eagerly; replays are byte-equal to eager steps |
++| `TF_LING_MTP_DRAFTS` | Ling on CUDA with an MTP layer (Ling-3.1 and 3.2 ship one): tokens the layer drafts a round, chained, 1 to 6, default 3 (0 leaves the layer unloaded: copies alone); the round loop may draft fewer when acceptance is low. Drafted replies equal plain ones |
+ | `TF_CUDA_HOST_WFE` | Exactly `0` or `1`, checked when the CUDA backend starts; default off. `1` on an aarch64 Linux host with FEAT_WFxT parks the RoCE proxy's idle polls and GLM's token readback waits (greedy pick, sampled draw, step broadcast) in WFET on the waited word's exclusive monitor, with a 1 ms counter deadline (after a long idle stretch the proxy naps as it does unset); any unexpected driver result hands the wait back to the existing synchronize. Tokens are unchanged |
+ | `TF_GEMMA4_FUSE_ROWS` | Gemma 4 on Metal with tensor units and 4-bit groups of 64: `1` fuses MLP glue and projections for windows of 2–16 rows. Default `0` |
+ | `TF_Q35_SKIP_XS` | Exactly `0` or `1`; default off. On a ModelOpt CUDA target, `1` suppresses norm and glue group-sum writes that its projections do not consume. Affine drafts and learning keep their required writes |
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index ea468d3dfb..8e543fd663 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -1,4 +1,5 @@
+-//! Ling's TP rank settings kept in their original startup-table position, its 1M switches and its TFQ6 kernels by pass.
++//! Ling's TP rank settings kept in their original startup-table position, its 1M switches, its TFQ6 kernels by pass
++//! and its MTP chain.
+ const Rule = @import("environment.zig").Rule;
+ 
+ pub const rules = [_]Rule{
+@@ -8,4 +9,6 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_KV_SPLIT", .scope = .cuda, .kind = .word, .words = &.{ "auto", "on", "off" }, .forms = "auto (default: split past the native window at two ranks), on or off" },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a8 (default), a16, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
++    .{ .name = "TF_LING_GRAPHS", .scope = .cuda, .kind = .u32, .max = 1, .forms = "1 (default: graphs) or 0" },
++    .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (3)" },
+ };
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 8d70d53dce..6d84785f15 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -273,6 +273,8 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_KV_SPLIT", .raw = "on", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .raw = "a16", .n = 0 },
+     .{ .name = "TF_LING_TFQ6_DECODE", .raw = "a8", .n = 1 },
++    .{ .name = "TF_LING_MTP_DRAFTS", .raw = "4", .n = 4 },
++    .{ .name = "TF_LING_GRAPHS", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "1", .n = 1 },
+     .{ .name = "TF_GEMMA4_CHUNK_SOLO", .raw = "2048", .n = 2048 },

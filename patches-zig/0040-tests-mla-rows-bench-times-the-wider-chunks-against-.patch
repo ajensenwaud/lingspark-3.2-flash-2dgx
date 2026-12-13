@@ -1,0 +1,182 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sat, 12 Dec 2026 13:33:34 +1100
+Subject: [PATCH 40/58] tests: mla-rows-bench times the wider chunks against
+ k16
+
+---
+ zig/tests/cuda/mla_rows_bench.zig | 64 +++++++++++++++++++++++--------
+ 1 file changed, 48 insertions(+), 16 deletions(-)
+
+diff --git a/zig/tests/cuda/mla_rows_bench.zig b/zig/tests/cuda/mla_rows_bench.zig
+index 1eb4537df9..30f9047044 100644
+--- a/zig/tests/cuda/mla_rows_bench.zig
++++ b/zig/tests/cuda/mla_rows_bench.zig
+@@ -1,7 +1,8 @@
+ //! `mla-rows-bench`: Ling-3.2-flash's decode attention at a rank's 32 heads, 1-4 rows, at 2K (non-finite inputs),
+ //! 32K, 128K and 256K keys, against main's tiles (tf_mla_chunks_r16, then tf_glm_merge). Each row of a window must
+ //! equal its one-row launch, byte for byte: the rows form's against the tiles' (same bits), and the 16-key stages'
+-//! (tf_mla_chunks_k16) against their own (other bits; their distance from the tiles is printed). Then all timed.
++//! (tf_mla_chunks_k16) against their own (other bits; their distance from the tiles is printed), and the wider
++//! chunks (tf_mla_chunks_k16w, a row's chunks from its own keys) against theirs. Then all timed.
+ //! A last pass at 128K keys with queries eight times larger (a peaked softmax) prints that distance again.
+ const std = @import("std");
+ const cuda = @import("cuda");
+@@ -17,7 +18,10 @@ const scale: f32 = 0.07216878364870322;
+ const eql = std.mem.eql;
+ 
+ const Bufs = struct { q: u64, cache: u64, pos: u64, po: u64, pm: u64, pl: u64, out: u64 };
+-const Arm = enum { tiles, rows, k16 };
++const Arm = enum { tiles, rows, k16, k16w };
++/// tf_mla_chunks_k16w's chunk rule: the default 2^lg chunks a row, and the others timed.
++const lg_default: u5 = mla.wide_lg;
++const lgs = [_]u5{ 5, 6 };
+ /// One-row launches of rows 0-3: row r's partials at r * nch chunks (m, then l), the rows' outputs.
+ const Snap = struct { po: []u8, ml: []u8, out: []u8 };
+ 
+@@ -29,6 +33,12 @@ const Bench = struct {
+     s: cuda.Stream,
+     b: Bufs,
+     posb: cuda.DeviceBuffer,
++    parts_buf: [3]cuda.DeviceBuffer,
++
++    /// Zeroed partials, so chunks a wide row does not write compare equal.
++    fn clear(t: *const Bench) !void {
++        for (t.parts_buf) |x| try x.fill8(0, null);
++    }
+ 
+     fn at(t: *const Bench, d: usize) !void {
+         const p: [most_rows]i32 = .{ @intCast(d), 0, 0, 0 };
+@@ -43,6 +53,10 @@ const Bench = struct {
+             .tiles => try t.k.chunks(t.s, q, b.cache, b.pos, p, rows, H, nch, scale),
+             .rows => try t.k.chunksRows(t.s, q, b.cache, b.pos, p, rows, H, nch, scale),
+             .k16 => try t.k.chunksK16(t.s, q, b.cache, b.pos, p, rows, H, nch, scale),
++            .k16w => {
++                try t.k.chunksK16w(t.s, q, b.cache, b.pos, p, rows, H, nch, scale, lg_default);
++                return t.k.mergeK16w(t.s, p, out, rows, H, b.pos, lg_default);
++            },
+         }
+         if (arm == .tiles) return launchMerge(t.merge, t.s, b, out, rows, nch);
+         try t.k.mergeRows(t.s, p, out, rows, H, nch);
+@@ -58,6 +72,7 @@ const Bench = struct {
+         };
+         for (0..most_rows) |r| {
+             try t.at(d + r);
++            try t.clear();
+             try t.attend(arm, t.b.q + r * H * kw * 2, 1, nch, t.b.out + r * H * lw * 2);
+             try t.s.synchronize();
+             try download(t.gpu, t.b.po, x.po[r * n * lw * 4 ..][0 .. n * lw * 4]);
+@@ -71,6 +86,7 @@ const Bench = struct {
+ 
+     /// A window of `rows` at d: every row's partials and output against `ref`'s one-row launch.
+     fn window(t: *const Bench, arm: Arm, rows: usize, nch: usize, ref: Snap) !bool {
++        try t.clear();
+         try t.attend(arm, t.b.q, rows, nch, t.b.out);
+         try t.s.synchronize();
+         const po = try t.a.alloc(u8, nch * rows * H * lw * 4);
+@@ -95,13 +111,14 @@ const Bench = struct {
+         return same;
+     }
+ 
+-    /// Microseconds a call: each arm's chunks, then GLM's merge and the rows merge.
+-    fn times(t: *const Bench, rows: usize, nch: usize) ![5]f64 {
+-        var us: [5]f64 = undefined;
++    /// Microseconds a call: each arm's chunks, then GLM's merge and the rows merge, then k16w's chunks and
++    /// merge at each lg.
++    fn times(t: *const Bench, rows: usize, nch: usize) ![5 + 2 * lgs.len]f64 {
++        var us: [5 + 2 * lgs.len]f64 = undefined;
+         const iters: usize = if (nch > 64) 10 else 50;
+         const b = t.b;
+         const p = parts(b);
+-        for (0..5) |i| {
++        for (0..us.len) |i| {
+             for (0..iters + 2) |n| {
+                 if (n == 2) {
+                     try t.s.synchronize();
+@@ -112,7 +129,12 @@ const Bench = struct {
+                     1 => try t.k.chunksRows(t.s, b.q, b.cache, b.pos, p, rows, H, nch, scale),
+                     2 => try t.k.chunksK16(t.s, b.q, b.cache, b.pos, p, rows, H, nch, scale),
+                     3 => try launchMerge(t.merge, t.s, b, b.out, rows, nch),
+-                    else => try t.k.mergeRows(t.s, p, b.out, rows, H, nch),
++                    4 => try t.k.mergeRows(t.s, p, b.out, rows, H, nch),
++                    else => {
++                        const lg = lgs[(i - 5) / 2];
++                        if (i % 2 == 1) try t.k.chunksK16w(t.s, b.q, b.cache, b.pos, p, rows, H, nch, scale, lg);
++                        if (i % 2 == 0) try t.k.mergeK16w(t.s, p, b.out, rows, H, b.pos, lg);
++                    },
+                 }
+             }
+             try t.s.synchronize();
+@@ -157,7 +179,7 @@ pub fn run(gpu: check.Gpu) !void {
+         @field(b, f) = x.ptr;
+     }
+     const merge = try glue.function("tf_glm_merge");
+-    const t: Bench = .{ .gpu = gpu, .a = a, .k = &k, .merge = merge, .s = s, .b = b, .posb = held.items[2] };
++    const t: Bench = .{ .gpu = gpu, .a = a, .k = &k, .merge = merge, .s = s, .b = b, .posb = held.items[2], .parts_buf = held.items[3..6].* };
+     try occupancy(&k);
+     var bad: usize = 0;
+     for (depths) |d| {
+@@ -175,9 +197,13 @@ pub fn run(gpu: check.Gpu) !void {
+         const nch = (d + most_rows + 511) / 512; // a graphed window's fixed count: the last rows' chunks for all
+         const ref = try t.oneRows(.tiles, d, nch);
+         const own = try t.oneRows(.k16, d, nch);
+-        close(d, 1, own, ref);
++        const wide = try t.oneRows(.k16w, d, nch);
++        close("k16", d, 1, own, ref);
++        close("k16w", d, 1, wide, ref);
+         for (1..most_rows + 1) |rows| {
+-            const same = [2]bool{ try t.window(.rows, rows, nch, ref), try t.window(.k16, rows, nch, own) };
++            const same = [3]bool{
++                try t.window(.rows, rows, nch, ref), try t.window(.k16, rows, nch, own), try t.window(.k16w, rows, nch, wide),
++            };
+             for (same) |v| bad += @intFromBool(!v);
+             const us = try t.times(rows, nch);
+             std.debug.print("BENCH mla {d} keys rows {d}: tiles {d:.1} us (chunks {d:.1} + merge {d:.1}), " ++
+@@ -186,6 +212,10 @@ pub fn run(gpu: check.Gpu) !void {
+                 d, rows, us[0] + us[3], us[0], us[3], us[1] + us[4], us[1], us[2] + us[4], us[2], us[4],
+                 same[0], same[1],
+             });
++            for (lgs, 0..) |lg, i| std.debug.print("BENCH k16w {d} keys rows {d} lg {d}: {d:.1} us (chunks {d:.1} + merge " ++
++                "{d:.1}) against k16 {d:.1}; == one row {any}\n", .{
++                d, rows, lg, us[5 + 2 * i] + us[6 + 2 * i], us[5 + 2 * i], us[6 + 2 * i], us[2] + us[4], same[2],
++            });
+         }
+     }
+     const q8 = try a.alloc(u16, q.len); // a peaked softmax: queries eight times larger, one row at 128K keys
+@@ -194,14 +224,16 @@ pub fn run(gpu: check.Gpu) !void {
+     const d = depths[2];
+     const nch = (d + most_rows + 511) / 512;
+     const ref = try t.oneRows(.tiles, d, nch);
+-    close(d, 8, try t.oneRows(.k16, d, nch), ref);
++    close("k16", d, 8, try t.oneRows(.k16, d, nch), ref);
++    close("k16w", d, 8, try t.oneRows(.k16w, d, nch), ref);
+     try check.expect(bad == 0, "mla-rows-bench: {d} windows where a row differs from its one-row launch", .{bad});
+     check.pass("mla-rows-bench: every row's partials and output equal its one-row launch, 1-4 rows, 2K-256K keys", .{});
+ }
+ 
+ fn occupancy(k: *const mla.Mla) !void {
+-    const smem = [_]u32{ mla.chunksSmem(16), mla.occSmem() };
+-    for ([_]cuda.Function{ k.chunks_fn, k.chunks_k16_fn }, smem, [_][]const u8{ "tiles", "k16" }) |f, m, name| {
++    const smem = [_]u32{ mla.chunksSmem(16), mla.occSmem(), mla.occSmem() };
++    const fns = [_]cuda.Function{ k.chunks_fn, k.chunks_k16_fn, k.chunks_k16w_fn };
++    for (fns, smem, [_][]const u8{ "tiles", "k16", "k16w" }) |f, m, name| {
+         const blocks = try f.occupancy(256, m);
+         std.debug.print("OCC {s}: {d} registers, {d} B smem, {d} blocks of 256 an SM ({d} warps)\n", .{
+             name, try f.attribute(.num_regs), m, blocks, blocks * 8,
+@@ -210,13 +242,13 @@ fn occupancy(k: *const mla.Mla) !void {
+ }
+ 
+ /// Max abs difference from the tiles' one-row launches over finite cells, and that over the tiles' max magnitude.
+-fn close(d: usize, qx: u32, x: Snap, ref: Snap) void {
++fn close(name: []const u8, d: usize, qx: u32, x: Snap, ref: Snap) void {
+     const out = dist(x.out, ref.out, false);
+     const po = dist(x.po, ref.po, true);
+     const ml = dist(x.ml, ref.ml, true);
+-    std.debug.print("CLOSE k16 {d} keys q x{d}: out {e:.2} ({e:.2} rel), o partials {e:.2} ({e:.2} rel), " ++
++    std.debug.print("CLOSE {s} {d} keys q x{d}: out {e:.2} ({e:.2} rel), o partials {e:.2} ({e:.2} rel), " ++
+         "m and l {e:.2} ({e:.2} rel)\n", .{
+-        d, qx, out[0], out[0] / out[1], po[0], po[0] / po[1], ml[0], ml[0] / ml[1],
++        name, d, qx, out[0], out[0] / out[1], po[0], po[0] / po[1], ml[0], ml[0] / ml[1],
+     });
+ }
+ 

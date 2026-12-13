@@ -1,0 +1,292 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sun, 13 Dec 2026 09:06:15 +1100
+Subject: [PATCH 55/58] tests: ling-vrow-bench times a window's experts wide
+ and grouped
+
+Rows share 0 to 8 experts with the row before; each grouped row must equal its one-row launch.
+---
+ zig/tests/cuda/ling_vrow_bench.zig | 248 +++++++++++++++++++++++++++++
+ zig/tests/cuda/main.zig            |   1 +
+ zig/tests/cuda/main_usage.zig      |   1 +
+ 3 files changed, 250 insertions(+)
+ create mode 100644 zig/tests/cuda/ling_vrow_bench.zig
+
+diff --git a/zig/tests/cuda/ling_vrow_bench.zig b/zig/tests/cuda/ling_vrow_bench.zig
+new file mode 100644
+index 0000000000..830eaabaf4
+--- /dev/null
++++ b/zig/tests/cuda/ling_vrow_bench.zig
+@@ -0,0 +1,248 @@
++//! `ling-vrow-bench`: a verify window's extra rows at Ling-3.2-flash's TP=2 rank shapes on one GB10, 1-4 rows.
++//! Routed experts (512 of them, 4096 -> 640 a rank, 2.5 bits) on the wide launch (every row's picks in one launch of
++//! the one-row kernels) and grouped by expert, with each row sharing 0, 1, 2, 4 or 8 of its picks with the row before,
++//! against the bytes of the window's distinct experts at 210 GB/s. Then the projections a window shares (KDA at 3
++//! bits, the shared expert at 5) on the one-row kernel and the rows kernel. Every grouped row must equal its own
++//! one-row launch byte for byte.
++const std = @import("std");
++const cuda = @import("cuda");
++const check = @import("check.zig");
++
++const tf6 = cuda.tfq6;
++const fmt = cuda.tfq3_format.tfq6;
++const ExpertMeta = cuda.tfq6_format.ExpertMeta;
++const Layer = tf6.MoeLayer;
++const Ws = tf6.moe_rt.ActivationWorkspace;
++
++const experts = 512;
++const dims = 4096;
++const inter = 640;
++const top = 8;
++const rate = 5; // 2.5 bits; the pack's experts average 2.53
++const proj_words = (inter / 128) * (dims / 128) * 256 * rate;
++const expert_bytes: f64 = 3 * proj_words * 4 + 3 * 160 * 2;
++const windows = 64; // pick sets a cell cycles through, each drawn afresh
++const max_rows = 4;
++const shares = [_]usize{ 0, 1, 2, 3, 4, 8 };
++const reps = 7; // arms alternate; the median of each
++const floor_gbs = 210.0;
++
++const Dense = struct { name: []const u8, n: u32, k: u32, rate: u8, copies: usize };
++const dense = [_]Dense{
++    .{ .name = "KDA projection", .n = 4096, .k = 4096, .rate = 6, .copies = 32 },
++    .{ .name = "shared expert gate", .n = 640, .k = 4096, .rate = 10, .copies = 48 },
++    .{ .name = "shared expert down", .n = 4096, .k = 640, .rate = 10, .copies = 48 },
++};
++
++pub fn run(gpu: check.Gpu) !void {
++    var arena = std.heap.ArenaAllocator.init(gpu.gpa);
++    defer arena.deinit();
++    const a = arena.allocator();
++    var s = try cuda.Stream.init(gpu.d, false);
++    defer s.deinit();
++    var k6 = try tf6.Kernels.load(gpu.d);
++    defer k6.unload();
++    try k6.reserve(8 * 4096, 8 * 4096 * 32);
++    var prng = std.Random.DefaultPrng.init(0x7653);
++    const rng = prng.random();
++    var bad: usize = 0;
++    var bufs: std.ArrayList(cuda.DeviceBuffer) = .empty;
++    defer for (bufs.items) |*b| b.free();
++
++    // one layer's experts: random words, one S_u/S_v set for all
++    const words = try a.alloc(u32, experts * 3 * proj_words);
++    rng.bytes(std.mem.sliceAsBytes(words));
++    const scales = try a.alloc(u16, experts * 3 * 160);
++    for (scales) |*v| v.* = @bitCast(@as(f16, @floatCast(0.01 + rng.float(f32) * 0.02)));
++    const susv = try a.alloc(u16, 2 * (dims + inter) + inter + dims);
++    for (susv) |*v| v.* = @bitCast(@as(f16, @floatCast(0.5 + rng.float(f32))));
++    const metas = try a.alloc(ExpertMeta, experts);
++    for (metas, 0..) |*m, e| {
++        m.* = std.mem.zeroes(ExpertMeta);
++        m.gate_word_off = e * 3 * proj_words;
++        m.up_word_off = m.gate_word_off + proj_words;
++        m.down_word_off = m.up_word_off + proj_words;
++        m.gate_sc_off = @intCast(e * 480);
++        m.up_sc_off = m.gate_sc_off + 160;
++        m.down_sc_off = m.up_sc_off + 160;
++        m.gate_su_off = 0;
++        m.gate_sv_off = dims;
++        m.up_su_off = dims + inter;
++        m.up_sv_off = 2 * dims + inter;
++        m.down_su_off = 2 * (dims + inter);
++        m.down_sv_off = 2 * (dims + inter) + inter;
++        m.gate_rate_x2 = rate;
++        m.up_rate_x2 = rate;
++        m.down_rate_x2 = rate;
++        m.flags = 63;
++    }
++    var l: tf6.MoeLayer = .{
++        .words = try up(gpu, a, &bufs, std.mem.sliceAsBytes(words)),
++        .scales = try up(gpu, a, &bufs, std.mem.sliceAsBytes(scales)),
++        .su_sv = try up(gpu, a, &bufs, std.mem.sliceAsBytes(susv)),
++        .metas = try up(gpu, a, &bufs, std.mem.sliceAsBytes(metas)),
++        .dims = dims,
++        .inter = inter,
++        .experts = experts,
++        .total_experts = experts,
++    };
++    l.solo = true;
++    l.split_gu = true;
++    const x = try a.alloc(u16, max_rows * dims);
++    for (x) |*v| v.* = @truncate(@as(u32, @bitCast(rng.float(f32) * 2 - 1)) >> 16);
++    const xd = try cuda.DeviceBuffer.fromHost(gpu.d, std.mem.sliceAsBytes(x));
++    try bufs.append(a, xd);
++    const ey_len = max_rows * top * dims * 2;
++    const ey = try cuda.DeviceBuffer.alloc(gpu.d, ey_len);
++    try bufs.append(a, ey);
++    const act_floats = max_rows * top * inter * 3 + 1024;
++    const act = try cuda.DeviceBuffer.alloc(gpu.d, act_floats * 4);
++    try bufs.append(a, act);
++    const ws: Ws = .{ .ptr = act.ptr, .elements = act_floats, .fp32 = true };
++    const pd = try cuda.DeviceBuffer.alloc(gpu.d, windows * max_rows * top * 4);
++    try bufs.append(a, pd);
++    const picks = try a.alloc(i32, windows * max_rows * top);
++    const one = try a.alloc(u8, ey_len);
++    const got = try a.alloc(u8, ey_len);
++
++    for (1..max_rows + 1) |rows| for (shares) |share| {
++        if (rows == 1 and share > 0) continue;
++        var uniq: usize = 0;
++        for (0..windows) |w| uniq += drawWindow(rng, picks[w * rows * top ..][0 .. rows * top], rows, share);
++        try pd.upload(0, std.mem.sliceAsBytes(picks[0 .. windows * rows * top]));
++        // the window's rows each on their own one-row launch, then grouped: equal bytes or the group is wrong
++        for (0..rows) |r| {
++            try wide(&k6, s, l, xd.ptr + r * dims * 2, pd.ptr + r * top * 4, ey.ptr + r * top * dims * 2, 1, ws);
++        }
++        try s.synchronize();
++        try ey.download(0, one[0 .. rows * top * dims * 2]);
++        try group(&k6, s, l, xd.ptr, pd.ptr, ey.ptr, rows, ws);
++        try s.synchronize();
++        try ey.download(0, got[0 .. rows * top * dims * 2]);
++        const same = std.mem.eql(u8, one[0 .. rows * top * dims * 2], got[0 .. rows * top * dims * 2]);
++        bad += @intFromBool(!same);
++        var t: [2][reps]f64 = undefined;
++        for (0..reps * 2) |ra| {
++            const arm = ra % 2;
++            const iters = 4 * windows;
++            for (0..windows) |w| {
++                try launchArm(&k6, s, l, arm, xd.ptr, pd.ptr + w * rows * top * 4, ey.ptr, rows, ws);
++            }
++            try s.synchronize();
++            const t0 = check.now(gpu.io);
++            for (0..iters) |i| {
++                try launchArm(&k6, s, l, arm, xd.ptr, pd.ptr + (i % windows) * rows * top * 4, ey.ptr, rows, ws);
++            }
++            try s.synchronize();
++            t[arm][ra / 2] = @as(f64, @floatFromInt(check.now(gpu.io) - t0)) / 1e3 / @as(f64, @floatFromInt(iters));
++        }
++        var us: [2]f64 = undefined;
++        for (0..2) |arm| {
++            std.mem.sort(f64, &t[arm], {}, std.sort.asc(f64));
++            us[arm] = t[arm][reps / 2];
++        }
++        const u = @as(f64, @floatFromInt(uniq)) / windows;
++        const mb = u * expert_bytes / 1e6;
++        std.debug.print("BENCH vrow experts rows {d} share {d}: distinct {d:.2} ({d:.1} MB, floor {d:.1} us), " ++
++            "wide {d:.1} us, group {d:.1} us; group == one row: {any}\n", .{
++            rows, share, u, mb, mb / floor_gbs * 1e3, us[0], us[1], same,
++        });
++    };
++
++    for (dense) |sp| {
++        const wn = try a.alloc(u32, @intCast(try fmt.tensorU32Words(sp.n, sp.k, sp.rate)));
++        rng.bytes(std.mem.sliceAsBytes(wn));
++        const sc = try a.alloc(u16, @intCast(fmt.matScales(sp.n, sp.k)));
++        for (sc) |*v| v.* = @bitCast(@as(f16, @floatCast(0.01 + rng.float(f32) * 0.02)));
++        const sv = try a.alloc(u16, sp.n + sp.k);
++        for (sv) |*v| v.* = @bitCast(@as(f16, @floatCast(0.5 + rng.float(f32))));
++        const scd = try cuda.DeviceBuffer.fromHost(gpu.d, std.mem.sliceAsBytes(sc));
++        try bufs.append(a, scd);
++        const svd = try cuda.DeviceBuffer.fromHost(gpu.d, std.mem.sliceAsBytes(sv));
++        try bufs.append(a, svd);
++        const copies = try a.alloc(tf6.DenseWeight, sp.copies);
++        for (copies) |*c| {
++            const wd = try cuda.DeviceBuffer.fromHost(gpu.d, std.mem.sliceAsBytes(wn));
++            try bufs.append(a, wd);
++            c.* = .{
++                .words = wd.ptr,
++                .scales = scd.ptr,
++                .su = svd.ptr,
++                .sv = svd.ptr + sp.k * 2,
++                .n = sp.n,
++                .k = sp.k,
++                .rate_x2 = sp.rate,
++            };
++        }
++        const out = try cuda.DeviceBuffer.alloc(gpu.d, max_rows * @as(usize, sp.n) * 2);
++        try bufs.append(a, out);
++        const mb = @as(f64, @floatFromInt(wn.len)) * 4 / 1e6;
++        for (1..max_rows + 1) |rows| {
++            const iters: usize = @max(sp.copies * 4, 96);
++            for (0..sp.copies) |i| try denseRows(&k6, s, copies[i], xd.ptr, out.ptr, rows);
++            try s.synchronize();
++            const t0 = check.now(gpu.io);
++            for (0..iters) |i| try denseRows(&k6, s, copies[i % sp.copies], xd.ptr, out.ptr, rows);
++            try s.synchronize();
++            const us = @as(f64, @floatFromInt(check.now(gpu.io) - t0)) / 1e3 / @as(f64, @floatFromInt(iters));
++            std.debug.print("BENCH vrow dense {s} {d}x{d} r{d} ({d:.1} MB, floor {d:.1} us) rows {d}: {d:.1} us\n", .{
++                sp.name, sp.n, sp.k, sp.rate, mb, mb / floor_gbs * 1e3, rows, us,
++            });
++        }
++    }
++    try check.expect(bad == 0, "ling-vrow-bench: {d} cells where a grouped row differs from one row", .{bad});
++    check.pass("ling-vrow-bench: every grouped row equals its one-row launch", .{});
++}
++
++fn up(gpu: check.Gpu, a: std.mem.Allocator, bufs: *std.ArrayList(cuda.DeviceBuffer), bytes: []const u8) !u64 {
++    const d = try cuda.DeviceBuffer.fromHost(gpu.d, bytes);
++    try bufs.append(a, d);
++    return d.ptr;
++}
++
++/// A window's picks: row 0 draws 8 experts; each later row keeps `share` of the row before's and draws the rest
++/// from experts not yet in the window. Returns the window's distinct experts.
++fn drawWindow(rng: std.Random, out: []i32, rows: usize, share: usize) usize {
++    var used: [experts]bool = @splat(false);
++    var uniq: usize = 0;
++    for (0..rows) |r| {
++        const row = out[r * top ..][0..top];
++        var n: usize = 0;
++        if (r > 0) {
++            var prev: [top]i32 = undefined;
++            @memcpy(&prev, out[(r - 1) * top ..][0..top]);
++            rng.shuffle(i32, &prev);
++            while (n < share) : (n += 1) row[n] = prev[n];
++        }
++        while (n < top) {
++            const e = rng.uintLessThan(u32, experts);
++            if (used[e]) continue;
++            used[e] = true;
++            uniq += 1;
++            row[n] = @intCast(e);
++            n += 1;
++        }
++        if (r == 0) continue;
++        rng.shuffle(i32, row);
++    }
++    return uniq;
++}
++
++fn launchArm(k6: *tf6.Kernels, s: cuda.Stream, l: Layer, arm: usize, x: u64, p: u64, ey: u64, n: usize, ws: Ws) !void {
++    const rows = n;
++    if (arm == 0) return wide(k6, s, l, x, p, ey, rows, ws);
++    return group(k6, s, l, x, p, ey, rows, ws);
++}
++
++fn wide(k6: *tf6.Kernels, s: cuda.Stream, l: Layer, x: u64, p: u64, ey: u64, rows: usize, ws: Ws) !void {
++    try tf6.moe_rt.launchMoe(k6, s, l, x, dims, p, top, ey, top, rows, top, .swiglu_plain, 0, 0, false, false, ws);
++}
++
++fn group(k6: *tf6.Kernels, s: cuda.Stream, l: Layer, x: u64, p: u64, ey: u64, rows: usize, ws: Ws) !void {
++    try tf6.moe_group.launch(k6, s, l, x, dims, p, top, ey, top, rows, top, .swiglu_plain, 0, 0, false, false, ws);
++}
++
++fn denseRows(k6: *tf6.Kernels, s: cuda.Stream, w: tf6.DenseWeight, x: u64, out: u64, rows: usize) !void {
++    if (rows == 1) return k6.matvecDecodeA16(s, w, x, w.k, out, w.n, 1, tf6.pickSplitK(w.n, w.k, 1), false, false);
++    try k6.matvecDecodeA16Rows(s, w, x, w.k, out, w.n, rows, 0, false, false);
++}
+diff --git a/zig/tests/cuda/main.zig b/zig/tests/cuda/main.zig
+index b746a53681..568c060e45 100644
+--- a/zig/tests/cuda/main.zig
++++ b/zig/tests/cuda/main.zig
+@@ -422,6 +422,7 @@ fn run(gpu: check.Gpu, cmd: []const u8, rest: []const [:0]const u8) !void {
+     if (std.mem.eql(u8, cmd, "tfq5-rows-contract")) return @import("contract_tfq5.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "tfq6-rows-contract")) return @import("contract_tfq6_rows.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "tfq6-rows-bench")) return @import("tfq6_rows_bench.zig").run(gpu);
++    if (std.mem.eql(u8, cmd, "ling-vrow-bench")) return @import("ling_vrow_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "mla-rows-bench")) return @import("mla_rows_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "kernel-contract")) return contract_tests.run(gpu, rest);
+     if (std.mem.eql(u8, cmd, "gb10-grouped-contract")) return @import("contract_gb10_many.zig").runAll(gpu);
+diff --git a/zig/tests/cuda/main_usage.zig b/zig/tests/cuda/main_usage.zig
+index 66a11a5c1e..82708d5182 100644
+--- a/zig/tests/cuda/main_usage.zig
++++ b/zig/tests/cuda/main_usage.zig
+@@ -167,6 +167,7 @@ pub const usage =
+     \\  tfq5-rows-contract        TFQ5 dense decode: each row bit-equal to its single-row launch, gates 1-4, the row-split control red
+     \\  tfq6-rows-contract        TFQ6 A16 dense decode: each row bit-equal to its single-row launch, gates 1-4, the row-split control red
+     \\  tfq6-rows-bench           TFQ6 dense and expert kernels at Ling-3.2's rank shapes, 1-8 rows: microseconds and row equality
++    \\  ling-vrow-bench           Ling-3.2 window rows on one GPU: experts wide and grouped by expert, shared projections
+     \\  mla-rows-bench            MLA decode attention forms timed against main's tiles, each row equal to its one row, 2K-256K
+     \\  exl3-tp2 <rank> <host:port> [dir]  EXL3 tensor parallel: rank shards vs the Python engine's, all-gathered (dir none skips them)
+     \\  exl3-tiles [DIR]          EXL3's tile candidate: codebooks and tiles bit-equal, FP64, rows through qlinear and Dense

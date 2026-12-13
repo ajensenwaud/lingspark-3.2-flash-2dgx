@@ -1,0 +1,212 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sun, 13 Dec 2026 15:00:38 +1100
+Subject: [PATCH 57/58] ling: run the MLA prompt keys on tensor cores by
+ default
+
+Each prompt chunk rebuilds the keys of every earlier position. The
+one-row kernel did that at 1.6 TFLOP/s, about 13.7 ms a token at 256K.
+TF_LING_MLA_PROMPT=lane keeps the old path.
+---
+ docs/environment-names.md                    |  1 +
+ docs/environment.md                          |  1 +
+ zig/src/families/ling/block_mla_prompt.zig   | 19 +++++++++++++++----
+ zig/src/families/ling/engine.zig             |  2 ++
+ zig/src/families/ling/graph.zig              |  3 +++
+ zig/src/families/ling/mtp.zig                |  1 +
+ zig/src/families/ling/native.zig             |  7 ++++++-
+ zig/src/platform/environment_ling_rules.zig  |  1 +
+ zig/src/platform/environment_valid_cases.zig |  1 +
+ 9 files changed, 31 insertions(+), 5 deletions(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index c5d2cdb5d9..82cc58742a 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -802,6 +802,7 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LING_GRAPHS` | release, tool, test | other |
+ | `TF_LING_KV8` | release, tool, test | other |
+ | `TF_LING_KV_SPLIT` | release, tool, test | other |
++| `TF_LING_MLA_PROMPT` | release, tool, test | other |
+ | `TF_LING_MTP_DRAFTS` | release, tool, test | other |
+ | `TF_LING_MTP_WINDOW` | release, tool, test | other |
+ | `TF_LING_RANK` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index a2fb57897b..6dd7effd68 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -156,6 +156,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_LING_YARN`, `TF_LING_KV_SPLIT` | Ling on CUDA: `auto` (default), `on` or `off`. YaRN extends the MLA rope past the native 262,144 positions to 1,048,576; `auto` turns it on when `--context` passes the native window. The split keeps half the latent cache on each of two ranks; `auto` splits at two ranks past the native window |
+ | `TF_LING_ATTN` | Ling on CUDA: how decode attention reads the MLA latent cache. `k16w` (default) works through 16 keys at a time and gives each row chunks as wide as its length allows, so a draft window writes fewer partial results. `k16` keeps 512-key chunks, `rows` reads each chunk once for all of a window's rows, and `tiles` is the shared kernel GLM uses. Each row of a window equals its one-row result in every form |
+ | `TF_LING_KV8` | Ling on CUDA: `off` (default) or `on`. `on` stores the MLA latent cache as 8-bit E4M3 rows with an fp32 scale for the latent and one for the roped key, about half the bytes of the bf16 cache. Decode attention reads the 8-bit rows straight into the tensor cores. Works with kept prompt states; the split cache is refused |
++| `TF_LING_MLA_PROMPT` | Ling on CUDA: `tiles` (default) or `lane`. A prompt chunk rebuilds the MLA keys and values of every earlier position from the latent cache. `tiles` does that on tensor cores from the bf16 copies of `kv_b` that decode already keeps; `lane` runs `kv_b` in its packed format on the one-row kernels, as before, and is several times slower at long context. A prompt row's result does not depend on how the prompt is cut into chunks under either |
+ | `TF_LING_TFQ6_PROMPT`, `TF_LING_TFQ6_DECODE` | Ling on CUDA with an A8 TFQ6 pack: `a8` runs that pass's projections and experts on int8 activations (a 128-wide Hadamard, a scale per 128 columns), `a16` on bf16 ones; the weights are the same. `dense` takes int8 for the projections (shared experts with them) alone, `experts` for the routed experts alone. Prompt default `a8`, decode default `a16`. An A16 pack ignores both |
+ | `TF_LING_TFQ6_WINDOW` | Ling on CUDA with a TFQ6 pack: how a verify window's rows share launches. `wide` (default) reads each projection's weights once for the window and runs every row's routed experts in one launch of the one-row kernels; `rows` launches each row on its own, as one-row decode does; `batched` groups the routed experts' rows by expert. `group` is `wide` with the rows that pick one expert in one block, which decodes its weights once for them (windows up to 4 rows; off by default). Every choice leaves each row's bytes as its one-row step's |
+ | `TF_LING_GRAPHS` | Ling on CUDA: `1` (default) runs verify windows and MTP draft steps as CUDA graphs, `0` runs them eagerly; replays are byte-equal to eager steps |
+diff --git a/zig/src/families/ling/block_mla_prompt.zig b/zig/src/families/ling/block_mla_prompt.zig
+index 553dc14bac..2c2c0e1a06 100644
+--- a/zig/src/families/ling/block_mla_prompt.zig
++++ b/zig/src/families/ling/block_mla_prompt.zig
+@@ -38,6 +38,15 @@ pub fn blockKeys(b: *const state.Buffers) usize {
+     return 2 * b.rows;
+ }
+ 
++/// Keys and values [n][heads][256] from n latent rows (576 wide) through kv_b's absorbed bf16 copies (tf_ling_kvb).
++pub fn keys(o: Ops, rows_at: u64, n: usize, ab: graph.Absorb, heads: usize, out: u64) !void {
++    var x: cuda.Args = .{};
++    inline for (.{ rows_at, ab.wk, ab.wv, out }) |v| x.add(v);
++    inline for (.{ n, kw, heads }) |v| x.add(@as(c_int, @intCast(v)));
++    const grid: cuda.launch.Dim3 = .{ .x = @intCast((n + 127) / 128), .y = @intCast(2 * heads) };
++    try cuda.launch.launch(o.m.kvb, .{ .grid = grid, .block = .{ .x = 256 } }, o.s, &x);
++}
++
+ /// Segment `sg`'s rows (q roped in b.q) over its cache through its own rows into b.vn.
+ pub fn attend(o: Ops, b: *const state.Buffers, a: weights.Mla, g: *const graph.Graph, mi: usize, sg: block_kda.Seg, scale: f32) !void {
+     const H: usize = g.w.config.mla_heads;
+@@ -68,10 +77,12 @@ pub fn attend(o: Ops, b: *const state.Buffers, a: weights.Mla, g: *const graph.G
+             rows_at = b.lat;
+         }
+         // b.qa holds this block's n keys and values; the kernel zero-fills keys past n and masks rows past sg.rows
+-        var j: usize = 0; // kv_b on the decode lane, as the absorbed copies were made
+-        while (j < n) : (j += b.rows) {
+-            try o.lane(a.kv_b, rows_at + j * kw * 2, kw, @min(b.rows, n - j), b.qa + j * H * 256 * 2);
+-        }
++        if (g.kvb_lane) {
++            var j: usize = 0; // kv_b on the decode lane, as the absorbed copies were made
++            while (j < n) : (j += b.rows) {
++                try o.lane(a.kv_b, rows_at + j * kw * 2, kw, @min(b.rows, n - j), b.qa + j * H * 256 * 2);
++            }
++        } else try keys(o, rows_at, n, g.absorb[mi], H, b.qa);
+         var x: cuda.Args = .{};
+         inline for (.{ b.q + sg.row0 * H * 192 * 2, b.qa, rows_at, co, cm, cl, b.vn + sg.row0 * H * 128 * 2 }) |v| x.add(v);
+         inline for (.{ sg.rows, H, n, k0, st.pos }) |v| x.add(@as(c_int, @intCast(v)));
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index 01cefe63bd..304b20305c 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -35,6 +35,7 @@ pub const Options = struct {
+     yarn: rope.Mode = .auto, // TF_LING_YARN: auto turns YaRN on when the context passes the native window
+     kv_split: rope.Mode = .auto, // TF_LING_KV_SPLIT: the latent caches split over two ranks (kv_split.of)
+     kv8: bool = false, // TF_LING_KV8: the latent caches as E4M3 rows, half the bytes
++    kvb_lane: bool = false, // TF_LING_MLA_PROMPT=lane: prompt keys through kv_b on the decode lane
+     context: ?usize = null, // the served context auto compares (null: the capacity)
+     tfq6: fw.Tfq6Acts = .{}, // TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: an A8 pack's int8 kernels by pass
+     mtp: bool = false, // load the MTP layer, if the checkpoint has one, and draft with it
+@@ -144,6 +145,7 @@ pub const Engine = struct {
+         e.g.split = try kv_split.of(o.kv_split, if (o.group) |x| x.rank else 0, if (o.group) |x| x.world else 1, span);
+         if (o.kv8 and e.g.split != null) return error.Kv8Split; // the 8-bit attention reads a whole cache
+         e.g.kv8 = o.kv8;
++        e.g.kvb_lane = o.kvb_lane;
+         if (e.g.split) |s| { // the cache write's page table, one entry per 512 positions (the graph's store holds it)
+             const t = try gpa.alloc(i32, (o.capacity + kv_split.chunk - 1) / kv_split.chunk);
+             defer gpa.free(t);
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index 8470839b0b..2a47dce29c 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -27,6 +27,7 @@ pub const Modules = struct {
+     add: cuda.Function,
+     combine: cuda.Function,
+     pattn: cuda.Function, // tf_ling_pattn: MLA prompt rows in the expanded form
++    kvb: cuda.Function, // tf_ling_kvb: the expanded form's keys and values on tensor cores
+     x3: *Exl3,
+     tq: *cuda.tfq6.Kernels, // TFQ6 projections and experts, heap-held like x3
+     tfq6: Tfq6Acts = .{}, // which passes run an A8 pack's int8 kernels (engine.Options.tfq6)
+@@ -57,6 +58,7 @@ pub const Modules = struct {
+         m.combine = try m.mods[4].function("tf_ling_combine");
+         m.pattn = try m.mods[4].function("tf_ling_pattn");
+         try m.pattn.allowDynamicShared(@import("block_mla_prompt.zig").smem);
++        m.kvb = try m.mods[4].function("tf_ling_kvb");
+         m.ling = try ops.Kernels.load(d);
+         errdefer m.ling.unload();
+         m.lane = try cuda.qmmf.Lane.load(d, @intCast(try ctx.attribute(.compute_capability_major)));
+@@ -299,6 +301,7 @@ pub const Graph = struct {
+     sm: f64 = 1, // YaRN's softmax scale factor (rope.smFactor), 1 for the plain rope
+     split: ?Split = null, // the latent caches split over the ranks (state.zig), set by the engine
+     kv8: bool = false, // TF_LING_KV8: the latent caches as E4M3 rows (state.cacheRow), set by the engine
++    kvb_lane: bool = false, // TF_LING_MLA_PROMPT=lane: prompt keys through kv_b on the decode lane, set by the engine
+     table: u64 = 0, // a split's i32 [chunks]: each chunk's page in this rank's cache, the spare page for others'
+     zero_bias: u64, // fp32 [experts]: select's bias without moe_router_enable_expert_bias
+     tp: ?*const cuda.tp_group.Group = null, // TP=2: the ranks' group, set by the engine (each block's one reduce)
+diff --git a/zig/src/families/ling/mtp.zig b/zig/src/families/ling/mtp.zig
+index ec3aa1ac8d..d45c12784d 100644
+--- a/zig/src/families/ling/mtp.zig
++++ b/zig/src/families/ling/mtp.zig
+@@ -47,6 +47,7 @@ pub const Head = struct {
+         h.g.sm = main.sm;
+         h.g.split = main.split;
+         h.g.kv8 = main.kv8;
++        h.g.kvb_lane = main.kvb_lane;
+         h.g.table = main.table;
+         h.bm = try fw.Buffers.init(d, m, w, fw.window_rows, false, capacity, att);
+         errdefer h.bm.deinit();
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 185c19fcf7..521222c446 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -27,6 +27,7 @@ pub const Options = struct {
+     yarn: rope.Mode = .auto,
+     kv_split: rope.Mode = .auto,
+     kv8: bool = false, // TF_LING_KV8
++    kvb_lane: bool = false, // TF_LING_MLA_PROMPT=lane
+     tfq6: Tfq6Acts = .{},
+     mtp_drafts: ?u32 = null, // --mtp-drafts, else TF_LING_MTP_DRAFTS (modes)
+     mtp_window: u32 = 0, // TF_LING_MTP_WINDOW
+@@ -99,6 +100,8 @@ pub fn modes(o: Options) !Options {
+     m.yarn = modes3[env.value(u8, "TF_LING_YARN", tp.env("TF_LING_YARN"), 0) catch return error.BadYarnMode];
+     m.kv_split = modes3[env.value(u8, "TF_LING_KV_SPLIT", tp.env("TF_LING_KV_SPLIT"), 0) catch return error.BadKvSplit];
+     m.kv8 = 1 == env.value(u8, "TF_LING_KV8", tp.env("TF_LING_KV8"), 0) catch return error.BadKv8;
++    const mp = env.value(u8, "TF_LING_MLA_PROMPT", tp.env("TF_LING_MLA_PROMPT"), 0) catch return error.BadMlaPrompt;
++    m.kvb_lane = mp == 1;
+     const d: Tfq6Acts = .{};
+     const prompt = tp.env("TF_LING_TFQ6_PROMPT");
+     const decode = tp.env("TF_LING_TFQ6_DECODE");
+@@ -152,6 +155,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         .yarn = o.yarn,
+         .kv_split = o.kv_split,
+         .kv8 = o.kv8,
++        .kvb_lane = o.kvb_lane,
+         .context = o.context,
+         .tfq6 = o.tfq6,
+         .mtp = o.drafts and o.mtp_drafts.? > 0,
+@@ -208,7 +212,7 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     const t = o.tfq6; // kept states differ by kernel
+     h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split), @intFromBool(o.kv8) }));
+     const mtp = o.drafts and (o.mtp_drafts orelse 1) > 0; // the MTP layer loaded
+-    h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode), @intFromBool(mtp) });
++    h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode), @intFromBool(mtp), @intFromBool(o.kvb_lane) });
+     h.update(std.mem.asBytes(&[_]u32{ o.mtp_window, o.draft_vocab })); // both ranks draft the same way
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+     h.update(&bytes);
+@@ -298,6 +302,7 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.BadTfq6 => "TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: a8 (int8 activations), a16, dense or experts; " ++
+             "TF_LING_TFQ6_WINDOW: wide, rows, batched, fused or group",
+         error.BadKv8 => "TF_LING_KV8: off (the default, a bf16 latent cache) or on (8-bit rows, half the bytes)",
++        error.BadMlaPrompt => "TF_LING_MLA_PROMPT: tiles (the default, prompt keys on tensor cores) or lane (as before)",
+         error.Kv8Split => "TF_LING_KV8=on takes a whole latent cache: set TF_LING_KV_SPLIT=off",
+         error.BadKvSplit => "TF_LING_KV_SPLIT: auto (the latent caches split over two ranks past 262,144 positions), on or off",
+         error.KvSplitWorld => "TF_LING_KV_SPLIT=on splits the latent caches over two ranks: set TF_LING_WORLD=2, or auto or off",
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index e63de940f1..7e0a00bfd4 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -9,6 +9,7 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_ATTN", .scope = .cuda, .kind = .word, .words = &.{ "k16w", "k16", "rows", "tiles" }, .forms = "k16w (default: 16-key stages on wide chunks), k16, rows or tiles (main's)" },
+     .{ .name = "TF_LING_KV_SPLIT", .scope = .cuda, .kind = .word, .words = &.{ "auto", "on", "off" }, .forms = "auto (default: split past the native window at two ranks), on or off" },
+     .{ .name = "TF_LING_KV8", .scope = .cuda, .kind = .word, .words = &.{ "off", "on" }, .forms = "off (default: a bf16 latent cache) or on (8-bit rows)" },
++    .{ .name = "TF_LING_MLA_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "tiles", "lane" }, .forms = "tiles (default: prompt keys on tensor cores) or lane" },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a8 (default), a16, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .scope = .cuda, .kind = .word, .words = &.{ "wide", "rows", "batched", "fused", "group" },
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 429e2999e4..4f87ea2661 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -273,6 +273,7 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_KV_SPLIT", .raw = "on", .n = 1 },
+     .{ .name = "TF_LING_ATTN", .raw = "tiles", .n = 3 },
+     .{ .name = "TF_LING_KV8", .raw = "on", .n = 1 },
++    .{ .name = "TF_LING_MLA_PROMPT", .raw = "lane", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .raw = "a16", .n = 0 },
+     .{ .name = "TF_LING_TFQ6_DECODE", .raw = "a8", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "rows", .n = 1 },

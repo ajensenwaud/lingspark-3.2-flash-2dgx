@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 03:22:51 +1100
+Subject: [PATCH 30/58] ling: a window's TFQ6 projections write into place, no
+ copies
+
+---
+ zig/src/families/ling/block_kda.zig |  4 ++++
+ zig/src/families/ling/graph.zig     | 17 ++++++++++++++---
+ 2 files changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/zig/src/families/ling/block_kda.zig b/zig/src/families/ling/block_kda.zig
+index 8db38ad0b7..092eb03db2 100644
+--- a/zig/src/families/ling/block_kda.zig
++++ b/zig/src/families/ling/block_kda.zig
+@@ -34,6 +34,10 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Kda, c: *const @import(
+             try o.mm(w, b.normed, D, 1, place(b, segs[0], li).p + col0 * 2);
+             continue;
+         }
++        if (segs.len == 1 and segs[0].row0 == 0 and segs[0].rows == rows) { // one stream's window
++            try o.mmCols(w, b.normed, D, rows, b.tmp, place(b, segs[0], li).p, ps, col0);
++            continue;
++        }
+         try o.mm(w, b.normed, D, rows, b.tmp);
+         const w_n = w.outputs();
+         for (segs) |sg| try o.copy(b.tmp + sg.row0 * w_n * 2, w_n * 2, place(b, sg, li).p + col0 * 2, ps * 2, sg.rows, w_n * 2);
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index 2861ddee29..442763831a 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -193,10 +193,15 @@ pub const Ops = struct {
+     /// a window reads the weights once for all its rows (tf_tfq6_decode_a16_rows_*).
+     fn tfq(o: Ops, t: cuda.tfq6.DenseWeight, x: u64, ldx: usize, rows: usize, out: u64) !void {
+         if (t.prefersA8() and o.m.tfq6.dense(o.prompt)) return o.tfqA8(t, x, ldx, rows, out);
++        return o.tfqA16(t, x, ldx, rows, out, t.effN());
++    }
++
++    /// The A16 lanes of tfq into rows `ldo` apart.
++    fn tfqA16(o: Ops, t: cuda.tfq6.DenseWeight, x: u64, ldx: usize, rows: usize, out: u64, ldo: usize) !void {
+         const q = o.m.tq;
+-        if (o.prompt or rows > tfq_rows) return q.matvecDecodeA16(o.s, a16(t), x, ldx, out, t.effN(), rows, 1, false, false);
+-        if (o.m.tfq6.window.dense == .shared) return q.matvecDecodeA16Rows(o.s, a16(t), x, ldx, out, t.effN(), rows, 0, false, false);
+-        return q.matvecDecodeA16(o.s, a16(t), x, ldx, out, t.effN(), rows, cuda.tfq6.pickSplitK(t.n, t.k, 1), false, false);
++        if (o.prompt or rows > tfq_rows) return q.matvecDecodeA16(o.s, a16(t), x, ldx, out, ldo, rows, 1, false, false);
++        if (o.m.tfq6.window.dense == .shared) return q.matvecDecodeA16Rows(o.s, a16(t), x, ldx, out, ldo, rows, 0, false, false);
++        return q.matvecDecodeA16(o.s, a16(t), x, ldx, out, ldo, rows, cuda.tfq6.pickSplitK(t.n, t.k, 1), false, false);
+     }
+ 
+     /// Rows rotated and rounded to int8 (a scale per 128 columns), then the int8 tensor-core kernel for prompt rows
+@@ -235,7 +240,13 @@ pub const Ops = struct {
+     }
+ 
+     /// A projection into columns col0 .. col0 + n of rows `stride` wide (bf16), through `tmp`.
++    /// Decode rows of a TFQ6 matrix on the A16 lanes go straight into place, the same bytes the copy would leave.
+     pub fn mmCols(o: Ops, w: Proj, x: u64, ldx: usize, rows: usize, tmp: u64, dst: u64, stride: usize, col0: usize) !void {
++        switch (w) {
++            .tfq => |t| if (!o.prompt and !(t.prefersA8() and o.m.tfq6.dense(false)))
++                return o.tfqA16(t, x, ldx, rows, dst + col0 * 2, stride),
++            else => {},
++        }
+         const n = w.outputs();
+         try o.mm(w, x, ldx, rows, tmp);
+         try o.copy(tmp, n * 2, dst + col0 * 2, stride * 2, rows, n * 2);

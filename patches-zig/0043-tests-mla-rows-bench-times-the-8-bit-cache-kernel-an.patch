@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sat, 12 Dec 2026 13:47:23 +1100
+Subject: [PATCH 43/58] tests: mla-rows-bench times the 8-bit cache kernel and
+ its error
+
+---
+ zig/tests/cuda/mla_rows_bench.zig | 43 ++++++++++++++++++++++++-------
+ 1 file changed, 33 insertions(+), 10 deletions(-)
+
+diff --git a/zig/tests/cuda/mla_rows_bench.zig b/zig/tests/cuda/mla_rows_bench.zig
+index 30f9047044..45196a538c 100644
+--- a/zig/tests/cuda/mla_rows_bench.zig
++++ b/zig/tests/cuda/mla_rows_bench.zig
+@@ -3,7 +3,9 @@
+ //! equal its one-row launch, byte for byte: the rows form's against the tiles' (same bits), and the 16-key stages'
+ //! (tf_mla_chunks_k16) against their own (other bits; their distance from the tiles is printed), and the wider
+ //! chunks (tf_mla_chunks_k16w, a row's chunks from its own keys) against theirs. Then all timed.
+-//! A last pass at 128K keys with queries eight times larger (a peaked softmax) prints that distance again.
++//! The 8-bit cache's kernel (tf_mla_chunks8_k16w) against its own one-row launches, and its distance from k16w on
++//! the bf16 cache and on the same 8-bit rows turned back to bf16.
++//! A last pass at 128K keys with queries eight times larger (a peaked softmax) prints those distances again.
+ const std = @import("std");
+ const cuda = @import("cuda");
+ const check = @import("check.zig");
+@@ -17,8 +19,8 @@ const depths = [_]usize{ 2048, 32768, 131072, 262144 };
+ const scale: f32 = 0.07216878364870322;
+ const eql = std.mem.eql;
+ 
+-const Bufs = struct { q: u64, cache: u64, pos: u64, po: u64, pm: u64, pl: u64, out: u64 };
+-const Arm = enum { tiles, rows, k16, k16w };
++const Bufs = struct { q: u64, cache: u64, pos: u64, po: u64, pm: u64, pl: u64, out: u64, cache8: u64 };
++const Arm = enum { tiles, rows, k16, k16w, f8 };
+ /// tf_mla_chunks_k16w's chunk rule: the default 2^lg chunks a row, and the others timed.
+ const lg_default: u5 = mla.wide_lg;
+ const lgs = [_]u5{ 5, 6 };
+@@ -57,6 +59,10 @@ const Bench = struct {
+                 try t.k.chunksK16w(t.s, q, b.cache, b.pos, p, rows, H, nch, scale, lg_default);
+                 return t.k.mergeK16w(t.s, p, out, rows, H, b.pos, lg_default);
+             },
++            .f8 => {
++                try t.k.chunks8(t.s, q, b.cache8, b.pos, p, rows, H, nch, scale, lg_default);
++                return t.k.mergeK16w(t.s, p, out, rows, H, b.pos, lg_default);
++            },
+         }
+         if (arm == .tiles) return launchMerge(t.merge, t.s, b, out, rows, nch);
+         try t.k.mergeRows(t.s, p, out, rows, H, nch);
+@@ -113,8 +119,8 @@ const Bench = struct {
+ 
+     /// Microseconds a call: each arm's chunks, then GLM's merge and the rows merge, then k16w's chunks and
+     /// merge at each lg.
+-    fn times(t: *const Bench, rows: usize, nch: usize) ![5 + 2 * lgs.len]f64 {
+-        var us: [5 + 2 * lgs.len]f64 = undefined;
++    fn times(t: *const Bench, rows: usize, nch: usize) ![6 + 2 * lgs.len]f64 {
++        var us: [6 + 2 * lgs.len]f64 = undefined;
+         const iters: usize = if (nch > 64) 10 else 50;
+         const b = t.b;
+         const p = parts(b);
+@@ -130,6 +136,7 @@ const Bench = struct {
+                     2 => try t.k.chunksK16(t.s, b.q, b.cache, b.pos, p, rows, H, nch, scale),
+                     3 => try launchMerge(t.merge, t.s, b, b.out, rows, nch),
+                     4 => try t.k.mergeRows(t.s, p, b.out, rows, H, nch),
++                    5 + 2 * lgs.len => try t.k.chunks8(t.s, b.q, b.cache8, b.pos, p, rows, H, nch, scale, lg_default),
+                     else => {
+                         const lg = lgs[(i - 5) / 2];
+                         if (i % 2 == 1) try t.k.chunksK16w(t.s, b.q, b.cache, b.pos, p, rows, H, nch, scale, lg);
+@@ -172,8 +179,8 @@ pub fn run(gpu: check.Gpu) !void {
+         try held.append(a, x);
+         @field(b, f) = x.ptr;
+     }
+-    const sizes = .{ 4 * most_rows, np * lw * 4, np * 4, np * 4, most_rows * H * lw * 2 };
+-    inline for (.{ "pos", "po", "pm", "pl", "out" }, sizes) |f, n| {
++    const sizes = .{ 4 * most_rows, np * lw * 4, np * 4, np * 4, most_rows * H * lw * 2, keys * mla.row8 };
++    inline for (.{ "pos", "po", "pm", "pl", "out", "cache8" }, sizes) |f, n| {
+         const x = try cuda.DeviceBuffer.alloc(gpu.d, n);
+         try held.append(a, x);
+         @field(b, f) = x.ptr;
+@@ -194,15 +201,20 @@ pub fn run(gpu: check.Gpu) !void {
+             try held.items[0].upload(0, std.mem.sliceAsBytes(q[0..kw]));
+             try held.items[1].upload(0, std.mem.sliceAsBytes(cache[0 .. 3 * kw]));
+         }
++        try t.at(0); // the 8-bit cache from the bf16 one, after this depth's uploads
++        try k.latWrite8(s, b.cache, kw, b.cache8, b.pos, keys);
+         const nch = (d + most_rows + 511) / 512; // a graphed window's fixed count: the last rows' chunks for all
+         const ref = try t.oneRows(.tiles, d, nch);
+         const own = try t.oneRows(.k16, d, nch);
+         const wide = try t.oneRows(.k16w, d, nch);
++        const f8 = try t.oneRows(.f8, d, nch);
+         close("k16", d, 1, own, ref);
+         close("k16w", d, 1, wide, ref);
++        close("f8 against k16w", d, 1, f8, wide);
+         for (1..most_rows + 1) |rows| {
+-            const same = [3]bool{
+-                try t.window(.rows, rows, nch, ref), try t.window(.k16, rows, nch, own), try t.window(.k16w, rows, nch, wide),
++            const same = [4]bool{
++                try t.window(.rows, rows, nch, ref),  try t.window(.k16, rows, nch, own),
++                try t.window(.k16w, rows, nch, wide), try t.window(.f8, rows, nch, f8),
+             };
+             for (same) |v| bad += @intFromBool(!v);
+             const us = try t.times(rows, nch);
+@@ -216,6 +228,12 @@ pub fn run(gpu: check.Gpu) !void {
+                 "{d:.1}) against k16 {d:.1}; == one row {any}\n", .{
+                 d, rows, lg, us[5 + 2 * i] + us[6 + 2 * i], us[5 + 2 * i], us[6 + 2 * i], us[2] + us[4], same[2],
+             });
++            const w = 2 * (std.mem.indexOfScalar(u5, &lgs, lg_default) orelse 0);
++            const c8 = us[5 + 2 * lgs.len];
++            std.debug.print("BENCH f8 {d} keys rows {d}: {d:.1} us (chunks {d:.1} + merge {d:.1}) against k16w {d:.1} " ++
++                "and k16 {d:.1}; == one row {any}\n", .{
++                d, rows, c8 + us[6 + w], c8, us[6 + w], us[5 + w] + us[6 + w], us[2] + us[4], same[3],
++            });
+         }
+     }
+     const q8 = try a.alloc(u16, q.len); // a peaked softmax: queries eight times larger, one row at 128K keys
+@@ -225,7 +243,12 @@ pub fn run(gpu: check.Gpu) !void {
+     const nch = (d + most_rows + 511) / 512;
+     const ref = try t.oneRows(.tiles, d, nch);
+     close("k16", d, 8, try t.oneRows(.k16, d, nch), ref);
+-    close("k16w", d, 8, try t.oneRows(.k16w, d, nch), ref);
++    const wide8 = try t.oneRows(.k16w, d, nch);
++    close("k16w", d, 8, wide8, ref);
++    const f8x8 = try t.oneRows(.f8, d, nch);
++    close("f8 against k16w", d, 8, f8x8, wide8);
++    try k.latRead8(s, b.cache8, b.cache, keys); // the 8-bit rows back to bf16: the kernel's own error, not the cache's
++    close("f8 against k16w on the same 8-bit rows", d, 8, f8x8, try t.oneRows(.k16w, d, nch));
+     try check.expect(bad == 0, "mla-rows-bench: {d} windows where a row differs from its one-row launch", .{bad});
+     check.pass("mla-rows-bench: every row's partials and output equal its one-row launch, 1-4 rows, 2K-256K keys", .{});
+ }

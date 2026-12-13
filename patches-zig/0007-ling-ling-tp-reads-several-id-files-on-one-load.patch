@@ -1,0 +1,126 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:18:40 +1100
+Subject: [PATCH 07/58] ling: ling-tp reads several id files on one load
+
+A real pack takes minutes to load; --ids A,B,... runs each file in
+turn and writes OUT.0, OUT.1 and so on.
+---
+ zig/tests/cuda/ling_tp.zig | 97 +++++++++++++++++++++-----------------
+ 1 file changed, 53 insertions(+), 44 deletions(-)
+
+diff --git a/zig/tests/cuda/ling_tp.zig b/zig/tests/cuda/ling_tp.zig
+index 17d551c844..41ba963826 100644
+--- a/zig/tests/cuda/ling_tp.zig
++++ b/zig/tests/cuda/ling_tp.zig
+@@ -1,4 +1,4 @@
+-//! `ling-tp DIR OUT [--layers a,b] [--steps N] [--seed S] [--ids FILE]`: a prompt, then N greedy rows at TP=1 or TP=2.
++//! `ling-tp DIR OUT [--layers a,b] [--steps N] [--seed S] [--ids FILE[,FILE...]]`: a prompt, then N greedy rows at TP=1 or TP=2.
+ 
+ // --ids FILE: int32 ids (oracle/ling_ref_stream.py's <text>.ids); the first half is the prompt, later ids forced rows.
+ 
+@@ -88,52 +88,61 @@ pub fn run(gpu: check.Gpu, rest: []const [:0]const u8) !void {
+         e.asleep = cuda.tp_watch.open();
+     }
+     const V: usize = e.c.vocab;
+-    var forced: ?[]const u32 = null;
+-    var all_ids: []u32 = &.{};
+-    if (ids_file) |f| {
+-        const raw = try std.Io.Dir.cwd().readFileAlloc(gpu.io, f, a, .limited(1 << 24));
+-        all_ids = try a.alloc(u32, raw.len / 4);
+-        @memcpy(std.mem.sliceAsBytes(all_ids), raw[0 .. all_ids.len * 4]);
+-        P = all_ids.len / 2;
+-        steps = all_ids.len - P - 1;
+-        forced = all_ids[P..];
+-    }
+-    const ids = try a.alloc(u32, P);
+-    var rng = std.Random.DefaultPrng.init(0x6c696e67 +% seed);
+-    for (ids) |*t| t.* = rng.random().uintLessThan(u32, @intCast(@min(V, 30000)));
+-    if (forced != null) @memcpy(ids, all_ids[0..P]);
+-    const rows = steps + 1;
+-    const logits = try a.alloc(u16, rows * V);
+-    const toks = try a.alloc(u32, rows);
+-    var keep: Keep = .{ .e = e };
+-    const at = [_]u32{resume_at orelse 0};
+-    const marks: ?engine.Marks = if (resume_at != null) .{ .at = &at, .ctx = &keep, .call = Keep.call } else null;
+-    var all = std.crypto.hash.sha2.Sha256.init(.{});
+-    try greedy(e, ids, null, marks, toks, logits, win, &all, forced);
+-    if (keep.err) |err| return err;
+-    var same: usize = rows;
+-    if (resume_at) |m| { // resumed == fresh: the same prompt again from the state kept at m, every row's bytes compared
+-        const toks2 = try a.alloc(u32, rows);
+-        const logits2 = try a.alloc(u16, rows * V);
+-        var all2 = std.crypto.hash.sha2.Sha256.init(.{});
+-        try greedy(e, ids, .{ .id = keep.id orelse return error.NoKeptState, .at = m }, null, toks2, logits2, win, &all2, forced);
+-        same = 0;
+-        for (0..rows) |r| same += @intFromBool(toks[r] == toks2[r] and std.mem.eql(u16, logits[r * V ..][0..V], logits2[r * V ..][0..V]));
+-        std.debug.print("RESULT ling-tp resumed at {d} == fresh: {d}/{d} rows byte-equal\n", .{ m, same, rows });
++    // --ids A,B,...: each file a sequence in turn on one load, OUT.0, OUT.1, ... (one file: OUT)
++    var files = std.mem.splitScalar(u8, ids_file orelse "", ',');
++    var nfile: usize = 0;
++    var bad: usize = 0;
++    while (files.next()) |f| : (nfile += 1) {
++        var forced: ?[]const u32 = null;
++        var all_ids: []u32 = &.{};
++        if (f.len > 0) {
++            const raw = try std.Io.Dir.cwd().readFileAlloc(gpu.io, f, a, .limited(1 << 24));
++            all_ids = try a.alloc(u32, raw.len / 4);
++            @memcpy(std.mem.sliceAsBytes(all_ids), raw[0 .. all_ids.len * 4]);
++            P = all_ids.len / 2;
++            steps = all_ids.len - P - 1;
++            forced = all_ids[P..];
++        }
++        const ids = try a.alloc(u32, P);
++        var rng = std.Random.DefaultPrng.init(0x6c696e67 +% seed);
++        for (ids) |*t| t.* = rng.random().uintLessThan(u32, @intCast(@min(V, 30000)));
++        if (forced != null) @memcpy(ids, all_ids[0..P]);
++        const rows = steps + 1;
++        const logits = try a.alloc(u16, rows * V);
++        const toks = try a.alloc(u32, rows);
++        var keep: Keep = .{ .e = e };
++        const at = [_]u32{resume_at orelse 0};
++        const marks: ?engine.Marks = if (resume_at != null) .{ .at = &at, .ctx = &keep, .call = Keep.call } else null;
++        var all = std.crypto.hash.sha2.Sha256.init(.{});
++        try greedy(e, ids, null, marks, toks, logits, win, &all, forced);
++        if (keep.err) |err| return err;
++        var same: usize = rows;
++        if (resume_at) |m| { // resumed == fresh: the same prompt again from the state kept at m, every row's bytes compared
++            const toks2 = try a.alloc(u32, rows);
++            const logits2 = try a.alloc(u16, rows * V);
++            var all2 = std.crypto.hash.sha2.Sha256.init(.{});
++            try greedy(e, ids, .{ .id = keep.id orelse return error.NoKeptState, .at = m }, null, toks2, logits2, win, &all2, forced);
++            same = 0;
++            for (0..rows) |r| same += @intFromBool(toks[r] == toks2[r] and std.mem.eql(u16, logits[r * V ..][0..V], logits2[r * V ..][0..V]));
++            std.debug.print("RESULT ling-tp resumed at {d} == fresh: {d}/{d} rows byte-equal\n", .{ m, same, rows });
++        }
++        var dg: [32]u8 = undefined;
++        all.final(&dg);
++        std.debug.print("RESULT ling-tp windows of {d}: every row's logits and draws sha256 {x}\n", .{ win, dg[0..8] });
++        var buf: std.ArrayList(u8) = .empty;
++        try buf.appendSlice(a, "TFLTP001");
++        for ([_]u32{ p.world, @intCast(V), @intCast(rows) }) |v| try buf.appendSlice(a, std.mem.asBytes(&v));
++        try buf.appendSlice(a, std.mem.sliceAsBytes(toks));
++        try buf.appendSlice(a, std.mem.sliceAsBytes(logits));
++        const many = std.mem.indexOfScalar(u8, ids_file orelse "", ',') != null;
++        const out = if (many) try std.fmt.allocPrint(a, "{s}.{d}", .{ rest[1], nfile }) else rest[1];
++        try std.Io.Dir.cwd().writeFile(gpu.io, .{ .sub_path = out, .data = buf.items });
++        std.debug.print("RESULT ling-tp world {d}: {d} prompt ids, {d} greedy rows; tokens {any}\n", .{ p.world, P, steps, toks[0..@min(rows, 16)] });
++        bad += @intFromBool(same != rows);
+     }
+-    var dg: [32]u8 = undefined;
+-    all.final(&dg);
+-    std.debug.print("RESULT ling-tp windows of {d}: every row's logits and draws sha256 {x}\n", .{ win, dg[0..8] });
+     cuda.tp_watch.ended(); // rank 1 leaves on the end step: its line closing from here is expected
+     try e.end();
+-    var buf: std.ArrayList(u8) = .empty;
+-    try buf.appendSlice(a, "TFLTP001");
+-    for ([_]u32{ p.world, @intCast(V), @intCast(rows) }) |v| try buf.appendSlice(a, std.mem.asBytes(&v));
+-    try buf.appendSlice(a, std.mem.sliceAsBytes(toks));
+-    try buf.appendSlice(a, std.mem.sliceAsBytes(logits));
+-    try std.Io.Dir.cwd().writeFile(gpu.io, .{ .sub_path = rest[1], .data = buf.items });
+-    std.debug.print("RESULT ling-tp world {d}: {d} prompt ids, {d} greedy rows; tokens {any}\n", .{ p.world, P, steps, toks[0..@min(rows, 16)] });
+-    if (same != rows) return error.ResumedDiffers;
++    if (bad > 0) return error.ResumedDiffers;
+     check.pass("ling-tp world {d}: rows saved in {s}", .{ p.world, rest[1] });
+ }
+ 

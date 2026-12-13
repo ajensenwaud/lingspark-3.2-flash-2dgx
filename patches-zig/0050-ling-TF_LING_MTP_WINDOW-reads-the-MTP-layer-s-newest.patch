@@ -1,0 +1,296 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sun, 13 Dec 2026 07:13:22 +1100
+Subject: [PATCH 50/58] ling: TF_LING_MTP_WINDOW reads the MTP layer's newest
+ keys only
+
+The MTP layer's attention read its whole latent cache on every draft, so a
+draft cost more the deeper the context. With a window set, its decode rows
+read the newest keys only, starting on 4,096-position steps so captured
+graphs hold. Replies are unchanged; only acceptance can move. Off by default.
+---
+ docs/environment-names.md                    |  1 +
+ docs/environment.md                          |  1 +
+ zig/src/families/ling/block_mla.zig          | 36 +++++++++++---------
+ zig/src/families/ling/engine.zig             |  4 ++-
+ zig/src/families/ling/graph.zig              | 16 +++++++++
+ zig/src/families/ling/mtp.zig                |  2 +-
+ zig/src/families/ling/native.zig             |  6 ++++
+ zig/src/families/ling/steps.zig              |  6 ++--
+ zig/src/platform/environment_ling_rules.zig  |  1 +
+ zig/src/platform/environment_valid_cases.zig |  1 +
+ 10 files changed, 54 insertions(+), 20 deletions(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index 646e64b5e1..bd14ab96f0 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -802,6 +802,7 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LING_KV8` | release, tool, test | other |
+ | `TF_LING_KV_SPLIT` | release, tool, test | other |
+ | `TF_LING_MTP_DRAFTS` | release, tool, test | other |
++| `TF_LING_MTP_WINDOW` | release, tool, test | other |
+ | `TF_LING_RANK` | release, tool, test | other |
+ | `TF_LING_TFQ6_DECODE` | release, tool, test | other |
+ | `TF_LING_TFQ6_PROMPT` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index 2c72086abd..809056f9f7 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -160,6 +160,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_LING_TFQ6_WINDOW` | Ling on CUDA with a TFQ6 pack: how a verify window's rows share launches. `wide` (default) reads each projection's weights once for the window and runs every row's routed experts in one launch of the one-row kernels; `rows` launches each row on its own, as one-row decode does; `batched` groups the routed experts' rows by expert. Every choice leaves each row's bytes as its one-row step's |
+ | `TF_LING_GRAPHS` | Ling on CUDA: `1` (default) runs verify windows and MTP draft steps as CUDA graphs, `0` runs them eagerly; replays are byte-equal to eager steps |
+ | `TF_LING_MTP_DRAFTS` | Ling on CUDA with an MTP layer (Ling-3.1 and 3.2 ship one): tokens the layer drafts a round, chained, 1 to 6, default 2 (0 leaves the layer unloaded: copies alone); the round loop may draft fewer when acceptance is low. Drafted replies equal plain ones |
++| `TF_LING_MTP_WINDOW` | Ling on CUDA with an MTP layer: the newest keys the layer's attention reads while it drafts, so a draft costs the same at any depth. `0` (default) reads them all. The window starts on 4,096-position steps, so it holds between n and n + 4,096 keys. Replies are unchanged; only how many drafts are accepted can change |
+ | `TF_CUDA_HOST_WFE` | Exactly `0` or `1`, checked when the CUDA backend starts; default off. `1` on an aarch64 Linux host with FEAT_WFxT parks the RoCE proxy's idle polls and GLM's token readback waits (greedy pick, sampled draw, step broadcast) in WFET on the waited word's exclusive monitor, with a 1 ms counter deadline (after a long idle stretch the proxy naps as it does unset); any unexpected driver result hands the wait back to the existing synchronize. Tokens are unchanged |
+ | `TF_GEMMA4_FUSE_ROWS` | Gemma 4 on Metal with tensor units and 4-bit groups of 64: `1` fuses MLP glue and projections for windows of 2–16 rows. Default `0` |
+ | `TF_Q35_SKIP_XS` | Exactly `0` or `1`; default off. On a ModelOpt CUDA target, `1` suppresses norm and glue group-sum writes that its projections do not consume. Affine drafts and learning keep their required writes |
+diff --git a/zig/src/families/ling/block_mla.zig b/zig/src/families/ling/block_mla.zig
+index dbdb61c550..d084bccab2 100644
+--- a/zig/src/families/ling/block_mla.zig
++++ b/zig/src/families/ling/block_mla.zig
+@@ -68,24 +68,22 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+             try expanded.attend(o, b, a, g, mi, sg, scale);
+             continue;
+         }
++        const skip = g.windowBase(st.pos) * latent.chunk; // keys the MTP head's window leaves out
++        const cache = st.cacheAt(mi) + skip * st.row;
+         var r0: usize = 0;
+         while (r0 < sg.rows) : (r0 += b.ar) {
+             const m = @min(b.ar, sg.rows - r0);
+-            var at = st.pos_dev;
+-            if (r0 > 0) {
+-                try o.addI32(st.pos_dev, r0, b.at);
+-                at = b.at;
+-            }
+-            const nch = @max(latent.chunksFor(st.pos + r0 + m), o.nch_fix);
++            const at = try keysAt(o, b, st, r0, skip);
++            const nch = @max(latent.chunksFor(st.pos + r0 + m - skip), o.nch_fix);
+             const row = r + r0;
+             const qa = b.qa + row * H * kw * 2;
+             const out = b.ol + row * H * lw * 2;
+             if (g.kv8) {
+                 const k = &o.m.ling;
+-                try ops.attention8(k, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, nch, scale);
++                try ops.attention8(k, o.set(), o.s, qa, cache, at, b.partials, out, b.dummy, m, H, nch, scale);
+             } else {
+                 const k = &o.m.ling;
+-                try ops.attention(k, o.set(), o.s, qa, st.cacheAt(mi), at, b.partials, out, b.dummy, m, H, lw, nch, scale);
++                try ops.attention(k, o.set(), o.s, qa, cache, at, b.partials, out, b.dummy, m, H, lw, nch, scale);
+             }
+         }
+     }
+@@ -97,6 +95,13 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+     try o.mm(a.o, b.vn, H * dv, rows, b.y);
+ }
+ 
++/// The device position row r0's attention reads keys below: the sequence's, past the window's skipped keys.
++fn keysAt(o: Ops, b: *const state.Buffers, st: *const state.State, r0: usize, skip: usize) !u64 {
++    if (r0 == 0 and skip == 0) return st.pos_dev;
++    try o.addI32By(st.pos_dev, @as(i64, @intCast(r0)) - @as(i64, @intCast(skip)), b.at);
++    return b.at;
++}
++
+ /// Split-cache attention: every head over this rank's chunks, merged, swapped, then merged across the two ranks.
+ fn splitAttention(o: Ops, b: *const state.Buffers, g: *const graph.Graph, mi: usize, segs: []const block_kda.Seg, rows: usize, scale: f32, s: state.Split) !void {
+     const tp = g.tp orelse return error.BadWorld;
+@@ -110,25 +115,24 @@ fn splitAttention(o: Ops, b: *const state.Buffers, g: *const graph.Graph, mi: us
+     const part: cuda.mla.Partials = .{ .po = b.partials.po, .pm = b.partials.pm, .pl = b.partials.pl };
+     for (segs) |sg| {
+         const st = sg.st;
++        const base = g.windowBase(st.pos); // a whole step of chunks, even: each rank keeps its chunks
++        const skip = base * latent.chunk;
++        const cache = st.cacheAt(mi) + base / s.world * latent.chunk * st.row;
+         var r0: usize = 0;
+         while (r0 < sg.rows) : (r0 += b.ar) {
+             const m = @min(b.ar, sg.rows - r0);
+-            var at = st.pos_dev;
+-            if (r0 > 0) {
+-                try o.addI32(st.pos_dev, r0, b.at);
+-                at = b.at;
+-            }
+-            const nloc = s.owned(@max(latent.chunksFor(st.pos + r0 + m), o.nch_fix));
++            const at = try keysAt(o, b, st, r0, skip);
++            const nloc = s.owned(@max(latent.chunksFor(st.pos + r0 + m - skip), o.nch_fix));
+             const row = sg.row0 + r0;
+             const po = m * H * lw * 4; // a rank's merged o for these rows; then its m and l, m * H * 4 each
+             const ml = m * H * 4;
+             const sent: cuda.mla.Partials = .{ .po = att.sent.po, .pm = att.sent.pm, .pl = att.sent.pl };
+-            try k.chunksSplit(o.s, att.qa_all + peer * q_rows + row * H * kw * 2, st.cacheAt(mi), at, part, m, H, nloc, scale, s.world, s.rank);
++            try k.chunksSplit(o.s, att.qa_all + peer * q_rows + row * H * kw * 2, cache, at, part, m, H, nloc, scale, s.world, s.rank);
+             try k.mergePart(o.s, part, sent, m, H, nloc);
+             try tp.allGather(o.s, att.sent.po, att.got.po, po);
+             try tp.allGather(o.s, att.sent.pm, att.got.pm, ml);
+             try tp.allGather(o.s, att.sent.pl, att.got.pl, ml);
+-            try k.chunksSplit(o.s, att.qa_all + s.rank * q_rows + row * H * kw * 2, st.cacheAt(mi), at, part, m, H, nloc, scale, s.world, s.rank);
++            try k.chunksSplit(o.s, att.qa_all + s.rank * q_rows + row * H * kw * 2, cache, at, part, m, H, nloc, scale, s.world, s.rank);
+             const own: cuda.mla.Partials = .{ .po = att.got.po + s.rank * po, .pm = att.got.pm + s.rank * ml, .pl = att.got.pl + s.rank * ml };
+             try k.mergePart(o.s, part, own, m, H, nloc); // over the copy of `sent` the gather left here
+             const got: latent.Partials = .{ .po = att.got.po, .pm = att.got.pm, .pl = att.got.pl };
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index d46f9c27dc..73aab5dde7 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -38,6 +38,7 @@ pub const Options = struct {
+     context: ?usize = null, // the served context auto compares (null: the capacity)
+     tfq6: fw.Tfq6Acts = .{}, // TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: an A8 pack's int8 kernels by pass
+     mtp: bool = false, // load the MTP layer, if the checkpoint has one, and draft with it
++    mtp_window: usize = 0, // TF_LING_MTP_WINDOW: the MTP layer's decode attention over its newest keys; 0: all
+     graphs: bool = true, // TF_LING_GRAPHS: verify windows and MTP steps as CUDA graphs (replays equal eager steps)
+ };
+ 
+@@ -161,7 +162,8 @@ pub const Engine = struct {
+                 e.mtp = null;
+                 return err;
+             };
+-            std.log.info("ling: the MTP layer (layer {d}) drafts", .{c.layers});
++            e.mtp.?.g.window = o.mtp_window;
++            std.log.info("ling: the MTP layer (layer {d}) drafts, window {d} (0: all keys)", .{ c.layers, o.mtp_window });
+         }
+         errdefer if (e.mtp) |*h| h.deinit();
+         e.bp = try fw.Buffers.initRows(d, &e.m, &e.w, o.prompt_rows, true, o.capacity, &e.att, @min(o.prompt_rows, o.prompt_logits));
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index 02b88c2af5..548d62aea3 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -268,6 +268,11 @@ pub const Ops = struct {
+ 
+     /// The device i32 at `pos` plus `r` into `out`.
+     pub fn addI32(o: Ops, pos: u64, r: usize, out: u64) !void {
++        return o.addI32By(pos, @intCast(r), out);
++    }
++
++    /// The device i32 at `pos` plus `r`, which may be negative, into `out`.
++    pub fn addI32By(o: Ops, pos: u64, r: i64, out: u64) !void {
+         var a: cuda.Args = .{};
+         inline for (.{ pos, @as(c_int, @intCast(r)), out }) |v| a.add(v);
+         try cuda.launch.launch(o.m.add_i32, .{ .grid = .{ .x = 1 }, .block = .{ .x = 32 } }, o.s, &a);
+@@ -278,6 +283,9 @@ pub const Ops = struct {
+ pub const Absorb = struct { wk: u64, wv: u64 };
+ 
+ /// What the graph derives from the loaded weights: absorbed kv_b, each layer's slot, the rope table, a zero bias.
++/// Chunks a windowed attention's start moves by (Graph.windowBase).
++pub const window_step = 8;
++
+ pub const Graph = struct {
+     w: *const weights.Weights,
+     store: weights.Store,
+@@ -293,6 +301,7 @@ pub const Graph = struct {
+     table: u64 = 0, // a split's i32 [chunks]: each chunk's page in this rank's cache, the spare page for others'
+     zero_bias: u64, // fp32 [experts]: select's bias without moe_router_enable_expert_bias
+     tp: ?*const cuda.tp_group.Group = null, // TP=2: the ranks' group, set by the engine (each block's one reduce)
++    window: usize = 0, // TF_LING_MTP_WINDOW: the MTP head's decode attention reads its newest keys only; 0: all
+ 
+     pub fn init(gpa: std.mem.Allocator, d: *const cuda.Driver, m: *const Modules, s: cuda.Stream, w: *const weights.Weights) !Graph {
+         const c = &w.config;
+@@ -338,6 +347,13 @@ pub const Graph = struct {
+     }
+ 
+     /// MLA's softmax scale: qk_head_dim^-0.5, times YaRN's factor (exactly Config.smScale when it is 1).
++    /// Chunks a windowed graph's decode attention skips at `pos`: whole steps of `window_step` chunks, so a
++    /// captured graph holds for 4,096 positions and a split cache's chunks stay on their ranks. 0 without a window.
++    pub fn windowBase(g: *const Graph, pos: usize) usize {
++        if (g.window == 0 or pos <= g.window) return 0;
++        return (pos - g.window) / (latent.chunk * window_step) * window_step;
++    }
++
+     pub fn smScale(g: *const Graph) f32 {
+         return @floatCast(1.0 / @sqrt(@as(f64, @floatFromInt(g.w.config.qkDim()))) * g.sm);
+     }
+diff --git a/zig/src/families/ling/mtp.zig b/zig/src/families/ling/mtp.zig
+index 504cd9acd9..ec3aa1ac8d 100644
+--- a/zig/src/families/ling/mtp.zig
++++ b/zig/src/families/ling/mtp.zig
+@@ -96,7 +96,7 @@ pub const Head = struct {
+             .arena = hd.arena.buf.ptr,
+             .buffers = b.arena.buf.ptr,
+             .rows = @intCast(rows),
+-            .parity = 0,
++            .parity = @intCast(h.g.windowBase(hd.pos)), // a windowed head's start
+             .nch = @intCast(f.nch_fix),
+         };
+         _ = try g.cache.run(key, s, g.epoch, .{ .ctx = &body, .run = Body.run });
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index cb3227c840..28453a372c 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -29,6 +29,7 @@ pub const Options = struct {
+     kv8: bool = false, // TF_LING_KV8
+     tfq6: Tfq6Acts = .{},
+     mtp_drafts: ?u32 = null, // --mtp-drafts, else TF_LING_MTP_DRAFTS (modes)
++    mtp_window: u32 = 0, // TF_LING_MTP_WINDOW
+     graphs: bool = true, // TF_LING_GRAPHS
+ };
+ 
+@@ -110,6 +111,8 @@ pub fn modes(o: Options) !Options {
+         return error.BadMtpDrafts;
+     m.mtp_drafts = o.mtp_drafts orelse n; // --mtp-drafts first
+     if (m.mtp_drafts.? > engine.max_drafts) return error.BadMtpDrafts;
++    m.mtp_window = env.value(u32, "TF_LING_MTP_WINDOW", tp.env("TF_LING_MTP_WINDOW"), 0) catch
++        return error.BadMtpWindow;
+     m.graphs = 0 != env.value(u32, "TF_LING_GRAPHS", tp.env("TF_LING_GRAPHS"), 1) catch return error.BadGraphs;
+     return m;
+ }
+@@ -149,6 +152,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         .context = o.context,
+         .tfq6 = o.tfq6,
+         .mtp = o.drafts and o.mtp_drafts.? > 0,
++        .mtp_window = o.mtp_window,
+         .graphs = o.graphs,
+     });
+     errdefer own.e.deinit();
+@@ -201,6 +205,7 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split), @intFromBool(o.kv8) }));
+     const mtp = o.drafts and (o.mtp_drafts orelse 1) > 0; // the MTP layer loaded
+     h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode), @intFromBool(mtp) });
++    h.update(std.mem.asBytes(&[_]u32{o.mtp_window})); // both ranks draft the same way
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+     h.update(&bytes);
+     return h.finalResult();
+@@ -295,6 +300,7 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.NoDraftHead => "this Ling checkpoint has no MTP layer, or it is not loaded: drafts come from the context",
+         error.BadGraphs => "TF_LING_GRAPHS: 1 (the default) runs decode steps as CUDA graphs, 0 eager",
+         error.BadMtpDrafts => "--mtp-drafts or TF_LING_MTP_DRAFTS: the MTP layer's drafts a round, 1 to 6",
++        error.BadMtpWindow => "TF_LING_MTP_WINDOW: the newest keys the MTP layer attends to, 0 (the default) for all",
+         error.InfiniteBiasPair => "a MoE layer's expert_bias puts +inf and -inf in one routing group (it scores NaN): the log names it",
+         error.QuantizedRouter => "Ling-3.1's routing kernels read a bf16 router (mlp.gate): this checkpoint quantized it",
+         error.PromptTooLong => "the prompt and its reply exceed the window: raise --context",
+diff --git a/zig/src/families/ling/steps.zig b/zig/src/families/ling/steps.zig
+index 2d882d5bfc..8a46c94a11 100644
+--- a/zig/src/families/ling/steps.zig
++++ b/zig/src/families/ling/steps.zig
+@@ -82,8 +82,10 @@ pub fn run(graphs: ?*Graphs, f: fw.Forward, segs: []const fw.Seg, ids: []const i
+     st.prompt = false;
+ }
+ 
+-/// The chunk count a graph of `rows` rows at `st`'s position runs (0 without MLA layers): a multiple of `bucket`.
++/// The chunk count a graph of `rows` rows at `st`'s position runs (0 without MLA layers): a multiple of `bucket`,
++/// past a windowed graph's skipped chunks.
+ pub fn chunks(f: fw.Forward, st: *const fw.State, rows: usize) usize {
+     if (f.g.mla_layers == 0) return 0;
+-    return @min(f.b.nch, std.mem.alignForward(usize, latent.chunksFor(st.pos + rows), bucket));
++    const skip = f.g.windowBase(st.pos) * latent.chunk; // the MTP head's window: keys it leaves out
++    return @min(f.b.nch, std.mem.alignForward(usize, latent.chunksFor(st.pos + rows - skip), bucket));
+ }
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index ceadd67ede..9a0546cd0e 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -14,4 +14,5 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_TFQ6_WINDOW", .scope = .cuda, .kind = .word, .words = &.{ "wide", "rows", "batched", "fused" }, .forms = "wide (default), rows, batched or fused" },
+     .{ .name = "TF_LING_GRAPHS", .scope = .cuda, .kind = .u32, .max = 1, .forms = "1 (default: graphs) or 0" },
+     .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (2)" },
++    .{ .name = "TF_LING_MTP_WINDOW", .scope = .cuda, .kind = .u32, .max = 1 << 20, .forms = "0 (all, default) or keys" },
+ };
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 45af71219d..13f152ba4e 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -278,6 +278,7 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "rows", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "fused", .n = 3 },
+     .{ .name = "TF_LING_MTP_DRAFTS", .raw = "4", .n = 4 },
++    .{ .name = "TF_LING_MTP_WINDOW", .raw = "8192", .n = 8192 },
+     .{ .name = "TF_LING_GRAPHS", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "1", .n = 1 },

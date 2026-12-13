@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Thu, 10 Dec 2026 19:33:00 +1100
+Subject: [PATCH 17/58] Merge branch 'ling32-long' into ling32
+
+- ling: let the server take --context past 262,144
+---
+ zig/src/families/ling/native.zig | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 50c2a2afbb..3caa681e9f 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -82,6 +82,12 @@ pub fn admit(o: Options) !void {
+     if (o.context > engine.native_window and o.yarn == .off) return error.YarnOff;
+ }
+ 
++/// The server's --context ceiling: YaRN's reach, 4x the native window (admit still refuses past it with YaRN off).
++pub fn contextCeiling(a: std.mem.Allocator, io: std.Io, dir: []const u8, _: ?f64) !i64 {
++    _ = .{ a, io, dir };
++    return 4 * engine.native_window;
++}
++
+ /// TF_LING_YARN and TF_LING_KV_SPLIT: auto (the default), on or off. TF_LING_TFQ6_PROMPT and _DECODE: a8 or a16.
+ pub fn modes(o: Options) !Options {
+     var m = o;
+@@ -304,6 +310,7 @@ test "admission: up to 1M positions (YaRN past 262,144), TF_LING_YARN=off to the
+     try std.testing.expectError(error.YarnOff, admit(.{ .context = engine.native_window + 1, .drafts = false, .yarn = .off }));
+     try std.testing.expectError(error.LingContext, admit(.{ .context = (1 << 20) + 1, .drafts = false }));
+     try std.testing.expect(explain(null, error.LingContext) != null and explain(null, error.LingFormat) != null);
++    try std.testing.expectEqual(@as(i64, 1 << 20), try contextCeiling(std.testing.allocator, undefined, "", null));
+ }
+ 
+ test "rank 0 admits streams by the smallest room among the other ranks, and names that rank" {

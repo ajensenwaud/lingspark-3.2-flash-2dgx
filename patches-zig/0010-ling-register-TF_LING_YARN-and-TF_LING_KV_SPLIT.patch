@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Thu, 10 Dec 2026 13:48:19 +1100
+Subject: [PATCH 10/58] ling: register TF_LING_YARN and TF_LING_KV_SPLIT
+
+---
+ docs/environment-names.md                    | 2 ++
+ docs/environment.md                          | 1 +
+ zig/src/families/ling/native.zig             | 5 +++--
+ zig/src/platform/environment_ling_rules.zig  | 4 +++-
+ zig/src/platform/environment_valid_cases.zig | 2 ++
+ 5 files changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/docs/environment-names.md b/docs/environment-names.md
+index d10d3131d1..6847b7a03c 100644
+--- a/docs/environment-names.md
++++ b/docs/environment-names.md
+@@ -797,10 +797,12 @@ equal the default path's, so replies and tokens can change. [Environment validat
+ | `TF_LILICORR_DEVICE` | release, tool, test | other |
+ | `TF_LILICORR_DRAFTER` | release, tool, test | loads |
+ | `TF_LILICORR_FIXTURE` | release, tool, test | loads |
++| `TF_LING_KV_SPLIT` | release, tool, test | other |
+ | `TF_LING_RANK` | release, tool, test | other |
+ | `TF_LING_TFQ6_DECODE` | release, tool, test | other |
+ | `TF_LING_TFQ6_PROMPT` | release, tool, test | other |
+ | `TF_LING_WORLD` | release, tool, test | other |
++| `TF_LING_YARN` | release, tool, test | other |
+ | `TF_LOAD_DIRECT` | release, tool, test | other |
+ | `TF_LOAD_PREFETCH` | release, tool, test | other |
+ | `TF_LORA_CACHE_MIB` | release, tool, test | other |
+diff --git a/docs/environment.md b/docs/environment.md
+index efe0751336..049268fe2f 100644
+--- a/docs/environment.md
++++ b/docs/environment.md
+@@ -153,6 +153,7 @@ Diagnostics quote and escape the supplied text so it cannot create another termi
+ | `TF_QWEN4_FUSED_ARGMAX` | Qwen4 on Metal and CUDA: exactly `0` or `1`; default `0`. `1` fuses the BF16 LM head with exact greedy argmax (matching `fz_argmax` on Metal and `tf_argmax_rows_i32_kernel` on CUDA) on unmasked greedy decode/verify rounds so full logits are neither written nor re-read. |
+ | `TF_QWEN35_CHUNK_SOLO` | Qwen 3.5/3.6/3.8 on CUDA: 4096 or 8192 rows a foreground prompt pass while no other stream decodes (a background warm pass keeps 4096); unset, empty or 4096 is off, with main's scratch. Checked when the model loads, with the family's own message |
+ | `TF_LING_RANK`, `TF_LING_WORLD` | Ling on CUDA: rank `0` or `1` of world `1` or `2`; set both or neither (one GPU) |
++| `TF_LING_YARN`, `TF_LING_KV_SPLIT` | Ling on CUDA: `auto` (default), `on` or `off`. YaRN extends the MLA rope past the native 262,144 positions to 1,048,576; `auto` turns it on when `--context` passes the native window. The split keeps half the latent cache on each of two ranks; `auto` splits at two ranks past the native window |
+ | `TF_LING_TFQ6_PROMPT`, `TF_LING_TFQ6_DECODE` | Ling on CUDA with an A8 TFQ6 pack: `a8` runs that pass's projections and experts on int8 activations (a 128-wide Hadamard, a scale per 128 columns), `a16` on bf16 ones; the weights are the same. `dense` takes int8 for the projections (shared experts with them) alone, `experts` for the routed experts alone. Prompt default `a8`, decode default `a16`. An A16 pack ignores both |
+ | `TF_CUDA_HOST_WFE` | Exactly `0` or `1`, checked when the CUDA backend starts; default off. `1` on an aarch64 Linux host with FEAT_WFxT parks the RoCE proxy's idle polls and GLM's token readback waits (greedy pick, sampled draw, step broadcast) in WFET on the waited word's exclusive monitor, with a 1 ms counter deadline (after a long idle stretch the proxy naps as it does unset); any unexpected driver result hands the wait back to the existing synchronize. Tokens are unchanged |
+ | `TF_GEMMA4_FUSE_ROWS` | Gemma 4 on Metal with tensor units and 4-bit groups of 64: `1` fuses MLP glue and projections for windows of 2–16 rows. Default `0` |
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 4ce6a5a196..eef903ed1d 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -72,9 +72,10 @@ pub fn admit(o: Options) !void {
+ /// TF_LING_YARN and TF_LING_KV_SPLIT: auto (the default), on or off. TF_LING_TFQ6_PROMPT and _DECODE: a8 or a16.
+ pub fn modes(o: Options) !Options {
+     var m = o;
+-    m.yarn = try rope.mode(tp.env("TF_LING_YARN"));
+-    m.kv_split = rope.mode(tp.env("TF_LING_KV_SPLIT")) catch return error.BadKvSplit;
+     const env = @import("sys").environment;
++    const modes3 = [_]rope.Mode{ .auto, .on, .off }; // the rules' word order
++    m.yarn = modes3[env.value(u8, "TF_LING_YARN", tp.env("TF_LING_YARN"), 0) catch return error.BadYarnMode];
++    m.kv_split = modes3[env.value(u8, "TF_LING_KV_SPLIT", tp.env("TF_LING_KV_SPLIT"), 0) catch return error.BadKvSplit];
+     const d: Tfq6Acts = .{};
+     const prompt = tp.env("TF_LING_TFQ6_PROMPT");
+     const decode = tp.env("TF_LING_TFQ6_DECODE");
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index 61d1f78aea..ea468d3dfb 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -1,9 +1,11 @@
+-//! Ling's TP rank settings kept in their original startup-table position, and its TFQ6 kernels by pass.
++//! Ling's TP rank settings kept in their original startup-table position, its 1M switches and its TFQ6 kernels by pass.
+ const Rule = @import("environment.zig").Rule;
+ 
+ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_RANK", .scope = .cuda, .kind = .u32, .max = 1, .forms = "0 or 1 (this rank of TF_LING_WORLD)" },
+     .{ .name = "TF_LING_WORLD", .scope = .cuda, .kind = .u32, .min = 1, .max = 2, .forms = "1 or 2 (Ling's ranks)" },
++    .{ .name = "TF_LING_YARN", .scope = .cuda, .kind = .word, .words = &.{ "auto", "on", "off" }, .forms = "auto (default: YaRN past the native window), on or off" },
++    .{ .name = "TF_LING_KV_SPLIT", .scope = .cuda, .kind = .word, .words = &.{ "auto", "on", "off" }, .forms = "auto (default: split past the native window at two ranks), on or off" },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a8 (default), a16, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
+ };
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index b3b84c6dbe..8d70d53dce 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -269,6 +269,8 @@ pub const valid = [_]Case{
+     .{ .name = "TF_QWEN35_CHUNK_SOLO", .raw = "6144", .n = 6144 },
+     .{ .name = "TF_LING_RANK", .raw = "1", .n = 1 },
+     .{ .name = "TF_LING_WORLD", .raw = "2", .n = 2 },
++    .{ .name = "TF_LING_YARN", .raw = "off", .n = 2 },
++    .{ .name = "TF_LING_KV_SPLIT", .raw = "on", .n = 1 },
+     .{ .name = "TF_LING_TFQ6_PROMPT", .raw = "a16", .n = 0 },
+     .{ .name = "TF_LING_TFQ6_DECODE", .raw = "a8", .n = 1 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },

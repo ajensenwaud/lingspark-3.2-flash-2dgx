@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Sun, 13 Dec 2026 07:13:23 +1100
+Subject: [PATCH 52/58] tests: time Ling's trimmed draft heads in
+ tfq6-rows-bench
+
+---
+ zig/tests/cuda/tfq6_rows_bench.zig | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/zig/tests/cuda/tfq6_rows_bench.zig b/zig/tests/cuda/tfq6_rows_bench.zig
+index 8ef7f11d0a..e50243cf88 100644
+--- a/zig/tests/cuda/tfq6_rows_bench.zig
++++ b/zig/tests/cuda/tfq6_rows_bench.zig
+@@ -15,6 +15,8 @@ const shapes = [_]Shape{
+     .{ .name = "shared expert gate", .n = 640, .k = 4096, .rate = 10, .copies = 48 },
+     .{ .name = "shared expert down", .n = 4096, .k = 640, .rate = 10, .copies = 48 },
+     .{ .name = "head half", .n = 78592, .k = 4096, .rate = 10, .copies = 3 },
++    .{ .name = "draft head 16K", .n = 16384, .k = 4096, .rate = 10, .copies = 12 },
++    .{ .name = "draft head 32K", .n = 32768, .k = 4096, .rate = 10, .copies = 6 },
+ };
+ const row_counts = [_]usize{ 1, 2, 3, 4, 8 };
+ const Arm = enum { a16, a16_rows, a8_decode, a8_mma };
