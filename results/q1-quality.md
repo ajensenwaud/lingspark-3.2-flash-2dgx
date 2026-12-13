@@ -76,3 +76,16 @@ non-expert linears 5.47 GiB); served battery queued.
 KDA-3.0 pack served (S3 build, gx10:~/ling32-exact/runs/v-kda30, against runs/v-s3): plain 24.55 -> 25.43 (+3.6%),
 MTP greedy 37.6 -> 39.4 (+4.7%), sampled 36.7 -> 36.3 (replies differ, so acceptance moves). About 1.4 ms a token,
 not the 4 ms priced from bytes.
+
+## 13 Dec: rebuilt pack Ling-3.2-flash-TFQ6-xt (trace-placed experts, KDA 3.0) and the 8-bit latent cache
+
+Same teacher and rows (gx11:~/ling32qg pool-xt.txt, pool-xt8.txt), combined build at TP=2, shipped defaults:
+
+| Domain | 11 Dec pack KL / top-1 / PPL | xt KL / top-1 / PPL | xt + TF_LING_KV8=on (50 rows) |
+| --- | --- | --- | --- |
+| wiki (100) | 0.215 / 86.9% / +6.4% | 0.161 / 88.6% / +6.8% | same 34 rows: xt 0.164, KV8 0.164 |
+| code (24) | 0.079 / 92.0% / -0.2% | 0.065 / 92.8% / +1.4% | same 8 rows: xt 0.055, KV8 0.056 |
+| agent (24) | 1.167 / 75.0% | 1.087 / 75.4% | floor too high to gate |
+
+The trace-placed experts win back more than KDA at 3.0 costs: wiki KL -25%. The 8-bit latent cache moves nothing
+measurable at 2,048 tokens; it goes into the overall figure.
