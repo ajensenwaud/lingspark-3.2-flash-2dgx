@@ -1,0 +1,79 @@
+# LingSpark 3.2 (Ling-3.2-flash on two DGX Sparks via TensorFold's Zig engine): shared settings. Override any of them
+# in scripts/local.sh (gitignored; start from scripts/local.sh.example). It is read first, so the shape below sees it.
+# shellcheck disable=SC2034
+
+if [[ -f "$(dirname "${BASH_SOURCE[0]}")/local.sh" ]]; then
+  source "$(dirname "${BASH_SOURCE[0]}")/local.sh"
+fi
+
+# --- nodes -------------------------------------------------------------------------------------------------------
+# No defaults: set these in scripts/local.sh. Scripts that reach the other node call need_hosts (below).
+HEAD="${HEAD:-}"                              # rank 0 (serves the API), e.g. spark-a
+WORKER="${WORKER:-}"                          # rank 1 as ssh reaches it over the CX7 link, e.g. user@192.0.2.2
+MASTER="${MASTER:-}"                          # rank 0's CX7 address (rendezvous + NCCL), e.g. 192.0.2.1
+MODELS_ROOT="${MODELS_ROOT:-$HOME/ling32}"    # state, locks, the engine source; the same path on both nodes
+
+# --- engine (scripts/build-image.sh) -----------------------------------------------------------------------------
+# TensorFold main at TF_COMMIT plus patches-zig/ (the Ling family for Ling-3.2: TFQ6 packs, two ranks, YaRN to 1M,
+# MTP drafts). ZIG_TREE is the git tree the patches give on TF_COMMIT; commit hashes depend on who applies them,
+# trees do not. scripts/make-patches.sh writes all three from a branch; do not edit them by hand.
+TF_REPO="${TF_REPO:-https://github.com/ashhart/TensorFold}"
+TF_COMMIT="ac51fc065e699532d6b3dffc13096bd1ad6d5899"   # main, 9 Dec 2026
+ZIG_TREE="c9c456b52ac6eef6de0dbf429d6c139318387848"    # TF_COMMIT + patches-zig/
+TF_BRANCH="ling32-prefill 9d11691dab"                 # where patches-zig/ came from (for the record)
+TF_SRC="${TF_SRC:-$MODELS_ROOT/engine/tensorfold}"    # the clone build-image.sh patches
+# The image: TensorFold built at ZIG_TREE on BASE_IMAGE (CUDA 13.3, Zig 0.17.0, the JPEG and WebP decoders).
+BASE_IMAGE="${BASE_IMAGE:-qwen4spark-zig:0.17.0}"
+IMAGE="${IMAGE:-lingspark32:${ZIG_TREE:0:12}}"
+BUILD_MEM="${BUILD_MEM:-48g}"                         # the build's memory cap
+BUILD_JOBS="${BUILD_JOBS:-16}"
+
+# --- the pack (scripts/fetch_pack.sh) ----------------------------------------------------------------------------
+# Our TFQ6 pack with the fine-tuned MTP layer: 82 files plus vision/, 174 GB. Not published yet: PACK_REPO and
+# PACK_REV are placeholders until it is.
+PACK_NAME="${PACK_NAME:-Ling-3.2-flash-TFQ6-xt-mtpft}"
+PACK_REPO="${PACK_REPO:-__PACK_REPO__}"               # TODO: the Hugging Face repo, once it is chosen
+PACK_REV="${PACK_REV:-}"                              # TODO: its commit sha, once the upload is final
+PACK_FILES=82                                         # top-level files in the pack (fetch_pack.sh checks)
+PACK_GB=174
+PACK_DIR="${PACK_DIR:-$MODELS_ROOT/packs/$PACK_NAME}" # the same path on both nodes
+
+# --- serving (./start.sh, ./stop.sh) -----------------------------------------------------------------------------
+SERVED_NAME="${SERVED_NAME:-Ling-3.2-flash}"
+HOST="${HOST:-0.0.0.0}"
+PORT="${PORT:-8888}"                                  # API port
+TP_PORT="${TP_PORT:-29701}"                           # rank rendezvous on MASTER; the next port carries the liveness lines
+# SHAPE picks context and streams. 1m: one stream with the full 1,048,576-token window (YaRN turns on by itself past
+# the native 262,144). 8x128k: eight streams of 131,072 tokens each, for parallel agents.
+SHAPE="${SHAPE:-1m}"
+case "$SHAPE" in
+  1m)     CONTEXT="${CONTEXT:-1048576}"; PARALLEL="${PARALLEL:-1}" ;;
+  8x128k) CONTEXT="${CONTEXT:-131072}";  PARALLEL="${PARALLEL:-8}" ;;
+  *) echo "SHAPE must be 1m or 8x128k, not $SHAPE" >&2; exit 2 ;;
+esac
+MAX_TOKENS="${MAX_TOKENS:-32768}"                     # reply budget when a request leaves max_tokens out
+SAMPLING_ARGS="${SAMPLING_ARGS:-}"                    # empty: the pack's generation_config.json
+MEMORY_RESERVE_GIB="${MEMORY_RESERVE_GIB:-6}"         # memory the engine leaves free on each node
+# The release settings. MTP_DRAFTS: tokens the MTP layer drafts a round (0 turns drafting off). GRAPHS: CUDA graphs.
+MTP_DRAFTS="${MTP_DRAFTS:-2}"
+GRAPHS="${GRAPHS:-1}"
+LING_ENV="${LING_ENV:--e TF_LING_MTP_WINDOW=8192 -e TF_LING_TFQ6_WINDOW=group -e TF_LING_KV8=on -e TF_LING_KV_SPLIT=off}"
+ZIG_ENV="${ZIG_ENV:-}"                                # extra "-e NAME=value ..." for both ranks
+CONTAINER="${CONTAINER:-lingspark32}"                 # rank 1: $CONTAINER-follow on the worker
+GPU_LOCK="${GPU_LOCK:-$MODELS_ROOT/locks/gpu.lock}"   # flock'd by each rank for its container's life
+RANK_SECRET="${RANK_SECRET:-$MODELS_ROOT/secret/rank.secret}" # the key the two ranks prove to each other; start.sh makes it
+# Memory guard: both ranks are removed when either node's MemAvailable falls under GUARD_MIB, or the worker misses
+# GUARD_MISS reads in a row.
+GUARD_MIB="${GUARD_MIB:-4096}"
+GUARD_MISS="${GUARD_MISS:-3}"
+# NCCL over the CX7 link: set in scripts/local.sh (interface, RoCE HCA, GID index).
+NCCL_IFNAME="${NCCL_IFNAME:-}"
+NCCL_HCA="${NCCL_HCA:-}"
+NCCL_GID="${NCCL_GID:-3}"
+WORKER_IFNAME="${WORKER_IFNAME:-}"                    # the worker's own interface and HCA, when its port differs
+WORKER_HCA="${WORKER_HCA:-}"
+
+# --- helpers -----------------------------------------------------------------------------------------------------
+log() { printf '[%s %s] %s\n' "$(date +%H:%M:%S)" "$(basename "$0")" "$*" >&2; }
+die() { log "error: $*"; exit 1; }
+need_hosts() { local v; for v in "$@"; do [[ -n "${!v}" ]] || die "$v is empty: set it in scripts/local.sh (copy scripts/local.sh.example)"; done; }

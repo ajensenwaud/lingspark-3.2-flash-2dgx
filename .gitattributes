@@ -1,0 +1,7 @@
+# Project material: kept in this repo, left out of the public snapshot (git archive).
+.gitattributes export-ignore
+AGENTS.md export-ignore
+docs/ export-ignore
+results/ export-ignore
+tools/ export-ignore
+conversion/ export-ignore
