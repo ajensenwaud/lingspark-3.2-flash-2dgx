@@ -303,3 +303,28 @@ TF_LING_TFQ6_WINDOW=group, TF_LING_KV8=on, TF_LING_KV_SPLIT=off (results/s7-over
 Order set by Anders: MTP fine-tune on the pack's own outputs, then prompt read, then image and video.
 Spread: gx10+gx11 generate MTP training data and run served tests; nv01 benches prompt kernels, then trains the MTP layer.
 Workers 13 Dec: ling32-mtpft (dump, data, trainer), ling32-prefill (decomposition, MLA prompt attention).
+
+## 13 Dec: levers from Tech2Wild's recipe (analysis only, nothing built)
+
+Source: github.com/tonyd2wild/Ling-3.2-flash-NVFP4-4x-DGX-Spark (c61526e). Its README states vLLM nightly eff4de9,
+TP4 over four Sparks, NVFP4 routed experts (4 bit, A16, Marlin) with everything else the release FP8, MTP 3,
+FP8 KV at 1M. Its numbers (T 0.7, thinking off, 8-prompt sweep): 1 stream 32.3 (33.5 BF16 KV at 262K, 20.0 MTP off),
+4 streams 64.4 total, 8 streams 82.3-97.7 total; prefill ~470 tok/s at 32K, 300K not finished in 8 min.
+Ours (TP=2, T 1.0 sampled or greedy): 1 stream 39.0-41.0 drafted, 26.0 plain; 2 streams 36.0 total; prefill
+~400 tok/s at 16-32K, 165 cold to 128K.
+
+Levers it points at, mapped to our TP=2 profile:
+1. Multi-stream throughput: their 8-stream total is 2.3-2.7x ours at 2 streams; we have not measured 4 or 8 streams
+   on the final build. Our grouped-expert kernel applies to rows from different streams; drafting across streams
+   (theirs keeps MTP on at 8 streams, accept 2.45) against our lone-round drafting. Biggest gap.
+2. Draft depth 3: their acceptance length 2.0-2.9 with 3 drafts; our 1/2/4 sweep was flat before verify rows got
+   cheaper (grouped experts, window kernels). Worth one overall re-check.
+3. Prefill scheduling: a long prompt blocks new requests in their setup; for 8 x 128K agents, interleave prompt chunks
+   with other streams' decode in our serve.
+4. Serving features to confirm in TensorFold: the ling3 tool-call parser and reasoning_content split (thinking on
+   by default per the model card).
+5. Vision: vLLM's Ling VL path loads the encoder and passes their image smoke test; use it as the reference for our
+   image/video port (pre-processing, projector), and their solid-red-image check as a smoke test.
+Not transferable: NVFP4/Marlin expert format (ours 2.53 bpw TFQ6 is smaller), the Triton FP8 KV shared-memory patch
+(we have our own 8-bit cache), DeepGEMM/CUTLASS flags, the torch allocator cap, NFS weights, expert parallel
+(untested there). Prefill: no faster path there (they list the same weakness).
