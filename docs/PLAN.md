@@ -313,18 +313,19 @@ FP8 KV at 1M. Its numbers (T 0.7, thinking off, 8-prompt sweep): 1 stream 32.3 (
 Ours (TP=2, T 1.0 sampled or greedy): 1 stream 39.0-41.0 drafted, 26.0 plain; 2 streams 36.0 total; prefill
 ~400 tok/s at 16-32K, 165 cold to 128K.
 
-Levers it points at, mapped to our TP=2 profile:
-1. Multi-stream throughput: their 8-stream total is 2.3-2.7x ours at 2 streams; we have not measured 4 or 8 streams
-   on the final build. Our grouped-expert kernel applies to rows from different streams; drafting across streams
-   (theirs keeps MTP on at 8 streams, accept 2.45) against our lone-round drafting. Biggest gap.
-2. Draft depth 3: their acceptance length 2.0-2.9 with 3 drafts; our 1/2/4 sweep was flat before verify rows got
-   cheaper (grouped experts, window kernels). Worth one overall re-check.
-3. Prefill scheduling: a long prompt blocks new requests in their setup; for 8 x 128K agents, interleave prompt chunks
-   with other streams' decode in our serve.
-4. Serving features to confirm in TensorFold: the ling3 tool-call parser and reasoning_content split (thinking on
-   by default per the model card).
-5. Vision: vLLM's Ling VL path loads the encoder and passes their image smoke test; use it as the reference for our
-   image/video port (pre-processing, projector), and their solid-red-image check as a smoke test.
+Levers, as actions for our TP=2 serve (queued after the MTP fine-tune and the prompt-read fix, in this order):
+1. Add `ling3` tool-call parsing and a separate `reasoning_content` field to our serve, so coding agents get tools
+   and thinking mode out of the box.
+2. Batch decode across streams: run several streams' rows through the grouped-expert kernel in one pass, so a shared
+   expert is read once. Target: 4-8 stream totals towards their 64-98 tok/s, from our 36 at 2 streams.
+3. Draft for every active stream each round, not only a lone one: per-stream speed in the 8 x 128K agent setting.
+4. Interleave prompt reading with other streams' decode: cut long prompts into chunks scheduled between decode
+   steps, so one agent's 128K prompt stops freezing the other seven.
+5. Raise drafts from 2 to 3 after the fine-tune: one overall measurement with --mtp-drafts 3, kept only if it wins.
+6. Port the vision encoder with vLLM's Ling implementation as the reference, and take their solid-red-image check as
+   our first image smoke test (part of the image and video work).
+Credit: Tech2Wild (tonyd2wild) in the release notes (docs/RELEASE-NOTES.md, Credits) and in any commit that ports one
+of these ideas.
 Not transferable: NVFP4/Marlin expert format (ours 2.53 bpw TFQ6 is smaller), the Triton FP8 KV shared-memory patch
 (we have our own 8-bit cache), DeepGEMM/CUTLASS flags, the torch allocator cap, NFS weights, expert parallel
 (untested there). Prefill: no faster path there (they list the same weakness).
