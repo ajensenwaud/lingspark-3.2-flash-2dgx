@@ -93,3 +93,17 @@ routed experts, the embedding and lm_head stay frozen. The router bias only pick
 - It converts the dense side again with `tfq6-convert-cuda` (xt's rate plan, `--skip-experts --quality exact --a8`,
   as `conversion/kda30.sh`), then layer 72's experts with `tfq6-moe-convert-cuda` and `moe_trace.sh`'s flags.
 - Every other file is hard-linked from TFQ6-xt, and the pack is copied to gx10.
+
+## 14 Dec: served with the fine-tuned layer (pack Ling-3.2-flash-TFQ6-xt-mtpft, build ling32-prefill, final settings)
+
+| One stream | Before (vfinal / prefill base) | Fine-tuned MTP layer |
+| --- | --- | --- |
+| Short, drafted greedy (7 prompts) | 41.0 | 41.3 (37.2-45.7) |
+| Short, drafted sampled | 39.0 | 39.2 |
+| 2 streams, drafted total | 36.0 | 38.9 |
+| 128K drafted, mean of 3 requests | 34.4 / 35.0 | 35.9 (35.3-36.8) |
+| 256K drafted, mean of 3 requests | 27.2 / 27.7 | 28.3 (27.2-30.0) |
+
+Plain unchanged (26.1 short, 23.7 at 128K, 22.1 at 256K). Drafted == plain on every reply (22 short, 6 deep);
+needle and follow-up FOUND. Gains are within run-to-run noise at short context and 2-4% at depth: the layer is
+kept (no quality cost, never slower), the larger held-out gain on the second draft did not carry into served speed.

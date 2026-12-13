@@ -1,0 +1,14 @@
+06:39:31 131072: sending 131270 tokens (131270 new)
+06:45:10 131072: prompt 131271 (131271 new) ttft 317.338 s (413.7 new tok/s); plain decode 23.65 tok/s, sha 5d4e84033e6dc610
+06:45:25 131072: drafted ttft 0.474 s, decode 35.41 tok/s, drafted == plain: PASS
+06:46:05 131072: request 2 plain 23.64 drafted 35.33 tok/s, drafted == plain: PASS
+06:46:42 131072: request 3 plain 23.71 drafted 36.84 tok/s, drafted == plain: PASS
+06:46:42 131072: MEAN of 3 requests plain 23.67 drafted 35.86 tok/s (drafted 35.3-36.8), drafted == plain 3/3
+06:46:42 258048: sending 257733 tokens (125950 new)
+06:54:07 258048: prompt 257734 (125951 new) ttft 421.604 s (298.7 new tok/s); plain decode 22.13 tok/s, sha 1f51d916c6ca33ba
+06:54:26 258048: drafted ttft 0.795 s, decode 27.25 tok/s, drafted == plain: PASS
+06:55:12 258048: request 2 plain 22.07 drafted 29.97 tok/s, drafted == plain: PASS
+06:55:56 258048: request 3 plain 21.97 drafted 27.72 tok/s, drafted == plain: PASS
+06:55:56 258048: MEAN of 3 requests plain 22.06 drafted 28.31 tok/s (drafted 27.2-30.0), drafted == plain 3/3
+needle: FOUND (expected 8920-GRANITE-23)
+06:56:06 follow-up: ttft 2.058 s; second fact FOUND (expected Wexcombe) | 'The archivist lives in **Wexcombe**.\n\nThat detail appears in the first batch of '
