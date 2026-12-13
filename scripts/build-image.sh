@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the engine image on this node, CPU only: clone TensorFold to TF_SRC, check out TF_COMMIT, apply
-# patches-zig/, refuse a tree that is not ZIG_TREE, then compile it into IMAGE on BASE_IMAGE (docker/Dockerfile.build).
+# patches-zig/, refuse a tree that is not ZIG_TREE, build FFmpeg into FFMPEG_PREFIX if it is not there (inside Docker,
+# with the tree's tools/zig/build_ffmpeg.sh), then compile it all into IMAGE on BASE_IMAGE (docker/Dockerfile.build).
 #   scripts/build-image.sh                                 # BUILD_JOBS=16, BUILD_MEM=48g
 #   BUILD_JOBS=4 BUILD_MEM=8g scripts/build-image.sh       # beside a running serve
 # scripts/prepare.sh runs this, then copies the image to the worker.
@@ -34,11 +35,25 @@ tree=$(git rev-parse HEAD^{tree})
 [[ "$tree" == "$ZIG_TREE" ]] || die "patched tree is $tree, scripts/config.sh pins $ZIG_TREE"
 log "tree $tree"
 
-# 2. the image: the patched source as the build context, compiled inside the build
+# 2. FFmpeg for video input: static and decode-only, built in a container on BASE_IMAGE, never on the host
+ff=$(sed -n 's/^version=//p' tools/zig/build_ffmpeg.sh)
+if [[ ! -f "$FFMPEG_PREFIX/lib/libavcodec.a" ]]; then
+  log "building FFmpeg $ff into $FFMPEG_PREFIX (about 5 min)"
+  mkdir -p "$FFMPEG_PREFIX"
+  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --memory "$BUILD_MEM" --cpus "$BUILD_JOBS" \
+    -v "$FFMPEG_PREFIX:/ffmpeg" -v "$TF_SRC:/src:ro" --entrypoint bash "$BASE_IMAGE" \
+    -c '/src/tools/zig/build_ffmpeg.sh /ffmpeg' >/dev/null || die "could not build FFmpeg into $FFMPEG_PREFIX"
+fi
+[[ -f "$FFMPEG_PREFIX/src/ffmpeg-$ff/COPYING.LGPLv2.1" ]] || die "$FFMPEG_PREFIX holds no FFmpeg $ff source"
+
+# 3. the image: the patched source and FFmpeg as the build context, compiled inside the build
 ctx=$(mktemp -d)
 trap 'rm -rf "$ctx"' EXIT
-mkdir "$ctx/tensorfold"
+mkdir -p "$ctx/tensorfold" "$ctx/ffmpeg/lib" "$ctx/ffmpeg/licence"
 git archive HEAD | tar -x -C "$ctx/tensorfold"
+cp -r "$FFMPEG_PREFIX/include" "$ctx/ffmpeg/"
+cp "$FFMPEG_PREFIX"/lib/*.a "$FFMPEG_PREFIX/lib/tfvideo-encoders.txt" "$ctx/ffmpeg/lib/"
+cp "$FFMPEG_PREFIX/src/ffmpeg-$ff"/{COPYING.LGPLv2.1,LICENSE.md} "$RECIPE/NOTICE" "$ctx/ffmpeg/licence/"
 cp "$RECIPE/docker/Dockerfile.build" "$ctx/"
 log "building $IMAGE on $BASE_IMAGE ($BUILD_JOBS jobs, memory cap $BUILD_MEM; about 30 min)"
 DOCKER_BUILDKIT=0 docker build -q --memory "$BUILD_MEM" --memory-swap "$BUILD_MEM" \
@@ -46,4 +61,5 @@ DOCKER_BUILDKIT=0 docker build -q --memory "$BUILD_MEM" --memory-swap "$BUILD_ME
   -t "$IMAGE" -f "$ctx/Dockerfile.build" "$ctx" >/dev/null || die "could not build $IMAGE"
 got=$(docker run --rm --entrypoint cat "$IMAGE" /opt/tensorfold/TREE)
 [[ "$got" == "$ZIG_TREE" ]] || die "$IMAGE carries tree $got, expected $ZIG_TREE"
+docker run --rm --entrypoint test "$IMAGE" -f /opt/tensorfold/native/lib/libtfvideo.so || die "$IMAGE has no video library"
 log "built $IMAGE: tensorfold-native sha256 $(docker run --rm --entrypoint grep "$IMAGE" native/bin /opt/tensorfold/SHA256SUMS | cut -c1-16)"

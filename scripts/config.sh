@@ -22,9 +22,12 @@ TF_COMMIT="ac51fc065e699532d6b3dffc13096bd1ad6d5899"   # main, 9 Dec 2026
 ZIG_TREE="c9c456b52ac6eef6de0dbf429d6c139318387848"    # TF_COMMIT + patches-zig/
 TF_BRANCH="ling32-prefill 9d11691dab"                 # where patches-zig/ came from (for the record)
 TF_SRC="${TF_SRC:-$MODELS_ROOT/engine/tensorfold}"    # the clone build-image.sh patches
-# The image: TensorFold built at ZIG_TREE on BASE_IMAGE (CUDA 13.3, Zig 0.17.0, the JPEG and WebP decoders).
+# The image: TensorFold built at ZIG_TREE on BASE_IMAGE (CUDA 13.3, Zig 0.17.0, the JPEG and WebP decoders), with
+# the video library over a static, decode-only FFmpeg. build-image.sh builds FFmpeg into FFMPEG_PREFIX, inside
+# Docker, when it is not there yet.
 BASE_IMAGE="${BASE_IMAGE:-qwen4spark-zig:0.17.0}"
-IMAGE="${IMAGE:-lingspark32:${ZIG_TREE:0:12}}"
+IMAGE="${IMAGE:-lingspark32:${ZIG_TREE:0:12}-video}"
+FFMPEG_PREFIX="${FFMPEG_PREFIX:-$MODELS_ROOT/ffmpeg}"
 BUILD_MEM="${BUILD_MEM:-48g}"                         # the build's memory cap
 BUILD_JOBS="${BUILD_JOBS:-16}"
 
