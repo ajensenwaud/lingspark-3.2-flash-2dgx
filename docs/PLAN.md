@@ -329,3 +329,10 @@ of these ideas.
 Not transferable: NVFP4/Marlin expert format (ours 2.53 bpw TFQ6 is smaller), the Triton FP8 KV shared-memory patch
 (we have our own 8-bit cache), DeepGEMM/CUTLASS flags, the torch allocator cap, NFS weights, expert parallel
 (untested there). Prefill: no faster path there (they list the same weakness).
+
+## 13 Dec: release candidate moves to ling32-prefill
+
+ling32-prefill (ling32-final + tensor-core MLA prompt keys, default on) passed the quality gate (wiki KL 0.1638 ->
+0.1642 on 50 held-out rows) and the served test: 128K cold 800 -> 320 s, +126K to 256K 1,767 -> 427 s, decode
+unchanged (results/s9-prefill.md). It is the new base for the MTP layer and the actions list.
+

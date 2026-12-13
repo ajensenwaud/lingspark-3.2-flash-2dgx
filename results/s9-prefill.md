@@ -128,3 +128,7 @@ Resumed at 5,000 == fresh on the 32K prompt: 65/65 rows byte-equal. The 4-text r
 never joined). Closeness to the old path, rows before the first differing greedy token: 32K prompt 65/65 tokens
 equal, KL mean 6e-4; short texts KL mean 2e-4, 9e-3, 1.3e-2 and 0.14 (one row 0.76). Quality gate against the FP8
 teacher (50 held-out rows) running before this becomes the default.
+
+Quality gate (13 Dec, 50 held-out rows, teacher-forced at TP=2 against the FP8 teacher, same rows):
+wiki KL 0.1638 -> 0.1642, top-1 88.9% -> 88.8%; code KL 0.0550 -> 0.0553, top-1 93.1% -> 93.4%; agent within its
+noise. No measurable quality change: the tensor-core prompt keys stay on by default.
