@@ -42,3 +42,16 @@ node's GPU lock and runs the memory guard. Results go to `~/ling32-serve/out/age
 ```
 ssh gx10 'nohup ~/ling32-serve/agent2.sh > ~/ling32-serve/agent2.out 2>&1 < /dev/null &'
 ```
+
+## Served on two Sparks (14 Dec, 09:10-10:40; results/agent/)
+
+- Template lint PASS; prompt-cache probe HEALTHY (warm reuse 100%).
+- Tool probes, thinking on and off: 72 of 73 checks pass. The one fail is ids-unique-across-replies: TensorFold
+  makes a tool-call id from a keyed hash of the request (server/ids.zig), so two identical requests get the same
+  ids. In a real conversation each turn's request differs, so ids differ; this is engine design, not a Ling fault.
+- 8 x 128K (a8.txt): all eight streams reached ~130K tokens, drafted == plain 8/8, memory low point 10.0 GiB on
+  gx10 and 6.1 GiB on gx11, no guard trip. But it is not usable for agents yet:
+  - five of eight streams re-read their whole 130K prompt on the next request (ttft 372-1649 s), so the kept
+    caches for eight long streams do not all survive between turns;
+  - while one stream reads a long prompt, the other seven stop decoding (1-3 tok/s each; 0 s with all eight
+    decoding together). This is item 6, prompt reads interleaved with decode.

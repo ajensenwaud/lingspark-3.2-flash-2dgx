@@ -1,0 +1,2 @@
+FAIL         all              ids-unique-across-replies          repeated or missing ids: ['call_06d4700b62be7fbc648fc1c0', 'call_30aef0338f74047cf13bf475', 'call_5156fc04de9b863df8c705ab', 'call_8f9762a79143b3b6840e02de'] (per-reply numbering confuses agents' history)
+AGENT_TOOLS: FAIL 72/73 checks pass, 8 requests, controls 7/7 caught

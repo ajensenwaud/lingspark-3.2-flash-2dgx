@@ -1,0 +1,40 @@
+09:20:28 stream 0: 130360 prompt tokens (target 130048)
+09:20:29 stream 1: 130178 prompt tokens (target 130048)
+09:20:30 stream 2: 129974 prompt tokens (target 130048)
+09:20:31 stream 3: 130122 prompt tokens (target 130048)
+09:20:31 stream 4: 129938 prompt tokens (target 130048)
+09:20:32 stream 5: 130055 prompt tokens (target 130048)
+09:20:33 stream 6: 130200 prompt tokens (target 130048)
+09:20:33 stream 7: 130268 prompt tokens (target 130048)
+10:01:19 fill stream 0: prompt 130361 ttft 2445.309 s, 1 tok at 0 tok/s, sha 76a71fbef8a8339f
+10:01:19 fill stream 1: prompt 130179 ttft 2254.247 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:01:19 fill stream 2: prompt 129975 ttft 1700.146 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:01:19 fill stream 3: prompt 130123 ttft 2139.061 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:01:19 fill stream 4: prompt 129939 ttft 1210.287 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:01:19 fill stream 5: prompt 130056 ttft 1967.741 s, 1 tok at 0 tok/s, sha 983987033f0e1170
+10:01:19 fill stream 6: prompt 130201 ttft 2334.351 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:01:19 fill stream 7: prompt 130269 ttft 2398.066 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:01:19 fill TOTAL 8 tokens, 0.01 tok/s from first token to last; per-stream rates sum to 0 tok/s; all 8 decoding together for 0.0 s; wall 2445.3 s
+10:01:19 fill LOW memory available: gx10 12289 MiB, gx11 9212 MiB
+10:29:10 plain stream 0: prompt 130361 ttft 1649.117 s, 512 tok at 23.48 tok/s, sha ffb9b3d9e38a770a
+10:29:10 plain stream 1: prompt 130179 ttft 1.674 s, 512 tok at 1.12 tok/s, sha f73ad82b40d229ad
+10:29:10 plain stream 2: prompt 129975 ttft 0.416 s, 512 tok at 1.12 tok/s, sha 0d0a2a1418a37df0
+10:29:10 plain stream 3: prompt 130123 ttft 1.083 s, 512 tok at 1.12 tok/s, sha 2d5b38438c1851d5
+10:29:10 plain stream 4: prompt 129939 ttft 479.728 s, 512 tok at 1.83 tok/s, sha ff908ae9ecedf282
+10:29:10 plain stream 5: prompt 130056 ttft 886.125 s, 512 tok at 2.37 tok/s, sha 047b578e7ea349b5
+10:29:10 plain stream 6: prompt 130201 ttft 1200.041 s, 512 tok at 2.71 tok/s, sha a957c189974261da
+10:29:10 plain stream 7: prompt 130269 ttft 1445.924 s, 512 tok at 2.91 tok/s, sha 255c93c88ef92cd8
+10:29:10 plain TOTAL 4096 tokens, 2.45 tok/s from first token to last; per-stream rates sum to 36.66 tok/s; all 8 decoding together for 0.0 s; wall 1670.9 s
+10:29:10 plain LOW memory available: gx10 12740 MiB, gx11 9173 MiB
+10:40:24 drafted stream 0: prompt 130361 ttft 0.468 s, 512 tok at 0.98 tok/s, sha ffb9b3d9e38a770a
+10:40:24 drafted stream 1: prompt 130179 ttft 1.749 s, 512 tok at 1.02 tok/s, sha f73ad82b40d229ad
+10:40:24 drafted stream 2: prompt 129975 ttft 659.007 s, 512 tok at 33.08 tok/s, sha 0d0a2a1418a37df0
+10:40:24 drafted stream 3: prompt 130123 ttft 2.436 s, 512 tok at 0.98 tok/s, sha 2d5b38438c1851d5
+10:40:24 drafted stream 4: prompt 129939 ttft 371.89 s, 512 tok at 2.13 tok/s, sha ff908ae9ecedf282
+10:40:24 drafted stream 5: prompt 130056 ttft 1.103 s, 512 tok at 0.93 tok/s, sha 047b578e7ea349b5
+10:40:24 drafted stream 6: prompt 130201 ttft 3.147 s, 512 tok at 1.08 tok/s, sha a957c189974261da
+10:40:24 drafted stream 7: prompt 130269 ttft 32.614 s, 512 tok at 1.4 tok/s, sha 255c93c88ef92cd8
+10:40:24 drafted TOTAL 4096 tokens, 6.08 tok/s from first token to last; per-stream rates sum to 41.6 tok/s; all 8 decoding together for 0.0 s; wall 674.5 s
+10:40:24 drafted LOW memory available: gx10 10049 MiB, gx11 6119 MiB
+drafted == plain: 8/8 streams
+AGENTS8: PASS

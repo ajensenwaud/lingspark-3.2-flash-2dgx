@@ -1,0 +1,25 @@
+09:10:09 1 agent gate (-e TF_LING_MTP_WINDOW=8192 -e TF_LING_TFQ6_WINDOW=group -e TF_LING_KV8=on -e TF_LING_KV_SPLIT=off), context 1048576 x 1
+09:10:09 lint rc=0 TEMPLATE_LINT: PASS 0 fail, 0 warn over 1 template(s)
+09:14:35 sample: 155 reasoning chars; [{'name': 'get_weather', 'arguments': '{"city":"Paris"}'}, {'name': 'get_weather', 'arguments': '{"city":"Oslo"}'}]
+09:14:54 tools, thinking on: rc=1 AGENT_TOOLS: FAIL 72/73 checks pass, 8 requests, controls 7/7 caught
+09:15:10 tools, thinking off: rc=1 AGENT_TOOLS: FAIL 72/73 checks pass, 8 requests, controls 7/7 caught
+09:15:57 cache: rc=0 AGENT_CACHE: HEALTHY warm reuse 100% / 100%, control 0%
+09:16:04 2 8 x 128K
+10:40:24 a8 rc=0
+09:20:28 stream 0: 130360 prompt tokens (target 130048)
+09:20:29 stream 1: 130178 prompt tokens (target 130048)
+09:20:30 stream 2: 129974 prompt tokens (target 130048)
+09:20:31 stream 3: 130122 prompt tokens (target 130048)
+09:20:31 stream 4: 129938 prompt tokens (target 130048)
+09:20:32 stream 5: 130055 prompt tokens (target 130048)
+09:20:33 stream 6: 130200 prompt tokens (target 130048)
+09:20:33 stream 7: 130268 prompt tokens (target 130048)
+10:01:19 fill TOTAL 8 tokens, 0.01 tok/s from first token to last; per-stream rates sum to 0 tok/s; all 8 decoding together for 0.0 s; wall 2445.3 s
+10:01:19 fill LOW memory available: gx10 12289 MiB, gx11 9212 MiB
+10:29:10 plain TOTAL 4096 tokens, 2.45 tok/s from first token to last; per-stream rates sum to 36.66 tok/s; all 8 decoding together for 0.0 s; wall 1670.9 s
+10:29:10 plain LOW memory available: gx10 12740 MiB, gx11 9173 MiB
+10:40:24 drafted TOTAL 4096 tokens, 6.08 tok/s from first token to last; per-stream rates sum to 41.6 tok/s; all 8 decoding together for 0.0 s; wall 674.5 s
+10:40:24 drafted LOW memory available: gx10 10049 MiB, gx11 6119 MiB
+drafted == plain: 8/8 streams
+AGENTS8: PASS
+10:40:32 AGENT-DONE

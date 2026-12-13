@@ -1,0 +1,53 @@
+08:01:12 arm off: W=/home/aj/ling32-multi -e TF_LING_MULTI=off
+08:19:01 arm off: probe rc=0
+x1 plain: aggregate  26.07 tok/s (groups [25.5, 26.2, 26.3, 26.1, 26.4, 26.2, 26.2, 25.7]), per stream 26.02; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  42.50 tok/s (groups [39.3, 47.8, 46.1, 40.0, 44.8, 38.9, 47.5, 35.6]), per stream 42.42; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  35.00 tok/s (groups [35.1, 34.9, 35.2, 34.8]), per stream 17.52; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  37.55 tok/s (groups [34.5, 44.7, 36.6, 34.4]), per stream 20.43; spec [{'rounds': 480, 'drafted': 58, 'accepted': 31}, {'rounds': 452, 'drafted': 74, 'accepted': 59}, {'rounds': 230, 'drafted': 353, 'accepted': 281}, {'
+x4 plain: aggregate  47.52 tok/s (groups [48.8, 46.3]), per stream 11.94; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  46.24 tok/s (groups [47.1, 45.4]), per stream 12.20; spec [{'rounds': 473, 'drafted': 52, 'accepted': 38}, {'rounds': 425, 'drafted': 94, 'accepted': 86}, {'rounds': 383, 'drafted': 170, 'accepted': 128}, {'rounds': 483
+x8 plain: aggregate  60.04 tok/s (groups [60.0]), per stream  7.57; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  53.43 tok/s (groups [53.4]), per stream  7.17; spec [{'rounds': 499, 'drafted': 16, 'accepted': 12}, {'rounds': 476, 'drafted': 40, 'accepted': 35}, {'rounds': 393, 'drafted': 138, 'accepted': 118}, {'rounds': 511, 'dra
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+08:19:09 arm draft: W=/home/aj/ling32-multi -e TF_LING_MULTI=draft
+08:35:46 arm draft: probe rc=0
+x1 plain: aggregate  26.17 tok/s (groups [26.3, 26.2, 26.2, 26.1, 26.3, 26.3, 26.3, 25.7]), per stream 26.12; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  42.88 tok/s (groups [39.3, 47.9, 48.8, 40.1, 44.9, 38.7, 47.6, 35.7]), per stream 42.79; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  34.87 tok/s (groups [34.9, 34.8, 35.1, 34.6]), per stream 17.46; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  47.28 tok/s (groups [47.0, 47.4, 48.4, 46.2]), per stream 27.12; spec [{'rounds': 323, 'drafted': 311, 'accepted': 188}, {'rounds': 206, 'drafted': 371, 'accepted': 305}, {'rounds': 172, 'drafted': 473, 'accepted': 339}
+x4 plain: aggregate  49.65 tok/s (groups [49.7, 49.6]), per stream 12.48; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  53.33 tok/s (groups [54.4, 52.2]), per stream 16.73; spec [{'rounds': 385, 'drafted': 179, 'accepted': 126}, {'rounds': 270, 'drafted': 273, 'accepted': 241}, {'rounds': 181, 'drafted': 462, 'accepted': 330}, {'rounds':
+x8 plain: aggregate  63.01 tok/s (groups [63.0]), per stream  7.95; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  60.59 tok/s (groups [60.6]), per stream  9.44; spec [{'rounds': 419, 'drafted': 131, 'accepted': 92}, {'rounds': 281, 'drafted': 258, 'accepted': 230}, {'rounds': 205, 'drafted': 400, 'accepted': 306}, {'rounds': 451, '
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+08:35:53 arm rows: W=/home/aj/ling32-multi -e TF_LING_MULTI=rows
+08:52:32 arm rows: probe rc=0
+x1 plain: aggregate  26.14 tok/s (groups [26.3, 26.1, 26.2, 26.0, 26.4, 26.2, 26.2, 25.7]), per stream 26.09; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  42.75 tok/s (groups [39.2, 47.7, 48.7, 40.0, 44.9, 38.6, 47.4, 35.5]), per stream 42.66; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  34.90 tok/s (groups [34.9, 34.9, 35.2, 34.6]), per stream 17.47; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  46.65 tok/s (groups [44.2, 47.4, 48.8, 46.2]), per stream 26.37; spec [{'rounds': 354, 'drafted': 250, 'accepted': 157}, {'rounds': 259, 'drafted': 294, 'accepted': 252}, {'rounds': 175, 'drafted': 457, 'accepted': 336}
+x4 plain: aggregate  49.86 tok/s (groups [49.9, 49.8]), per stream 12.53; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  53.36 tok/s (groups [54.1, 52.6]), per stream 16.50; spec [{'rounds': 413, 'drafted': 160, 'accepted': 98}, {'rounds': 256, 'drafted': 287, 'accepted': 255}, {'rounds': 212, 'drafted': 423, 'accepted': 299}, {'rounds': 
+x8 plain: aggregate  63.43 tok/s (groups [63.4]), per stream  8.00; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  60.01 tok/s (groups [60.0]), per stream  9.18; spec [{'rounds': 441, 'drafted': 107, 'accepted': 70}, {'rounds': 346, 'drafted': 182, 'accepted': 165}, {'rounds': 223, 'drafted': 396, 'accepted': 288}, {'rounds': 417, '
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+08:52:39 arm base: W=/home/aj/ling32-prefill 
+09:10:02 arm base: probe rc=0
+x1 plain: aggregate  26.08 tok/s (groups [26.2, 26.1, 26.2, 26.0, 26.3, 26.1, 26.2, 25.7]), per stream 26.03; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  42.37 tok/s (groups [39.3, 47.5, 45.9, 39.8, 45.0, 38.9, 47.1, 35.4]), per stream 42.28; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  34.75 tok/s (groups [34.8, 34.7, 34.9, 34.5]), per stream 17.40; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  37.16 tok/s (groups [34.5, 43.9, 36.0, 34.3]), per stream 20.19; spec [{'rounds': 478, 'drafted': 60, 'accepted': 33}, {'rounds': 449, 'drafted': 78, 'accepted': 62}, {'rounds': 232, 'drafted': 347, 'accepted': 279}, {'
+x4 plain: aggregate  49.65 tok/s (groups [49.8, 49.5]), per stream 12.48; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  46.16 tok/s (groups [47.2, 45.1]), per stream 12.17; spec [{'rounds': 473, 'drafted': 52, 'accepted': 38}, {'rounds': 425, 'drafted': 94, 'accepted': 86}, {'rounds': 383, 'drafted': 170, 'accepted': 128}, {'rounds': 480
+x8 plain: aggregate  62.99 tok/s (groups [63.0]), per stream  7.94; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  55.24 tok/s (groups [55.2]), per stream  7.25; spec [{'rounds': 504, 'drafted': 9, 'accepted': 7}, {'rounds': 460, 'drafted': 53, 'accepted': 51}, {'rounds': 416, 'drafted': 110, 'accepted': 95}, {'rounds': 507, 'drafte
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+09:10:09 shas: off against base, per prompt and stream count
+off: 64 of 64 replies equal the release build's
+draft: 64 of 64 replies equal the release build's
+rows: 64 of 64 replies equal the release build's
+09:10:09 MULTI-DONE

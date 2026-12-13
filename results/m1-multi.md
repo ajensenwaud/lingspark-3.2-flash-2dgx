@@ -70,3 +70,18 @@ Start: `ssh gx10 'cd ~/ling32-multi && nohup bash multi.sh > multi.log 2>&1 &'`;
 - The cost table for shared forwards (41.5 + 9 ms a row) is an estimate; replace it with timed values from the
   served run's `ling mtp timing` lines.
 - A trimmed draft vocabulary (`TF_LING_DRAFT_VOCAB`) falls back to per-stream passes; the release does not use it.
+
+## Served on two Sparks (14 Dec, 08:01-09:10; results/m1/served/summary.txt)
+
+Total tok/s, 8 prompts x 512 tokens greedy, release pack and settings. Base is the release build (ling32-prefill).
+
+| Streams | base plain | base drafted | MULTI=draft plain | MULTI=draft drafted | MULTI=rows drafted |
+|---|---|---|---|---|---|
+| 1 | 26.1 | 42.4 | 26.2 | 42.9 | 42.8 |
+| 2 | 34.8 | 37.2 | 34.9 | **47.3** | 46.7 |
+| 4 | 49.7 | 46.2 | 49.7 | **53.3** | 53.4 |
+| 8 | 63.0 | 53.4 (off arm) | 63.0 | 60.6 | 60.0 |
+
+Every arm passes concurrent == solo and drafted == plain; all 64 replies of the draft and rows arms equal the
+release build's. Drafting for every stream (TF_LING_MULTI=draft) is kept: +27% at 2 streams, +15% at 4. At 8
+streams drafting is still 4% below plain, so drafting should step aside at 8 busy streams.

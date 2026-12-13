@@ -1,0 +1,3 @@
+INFO  reasoning-stripped   template:115 earlier turns' reasoning is cut or limited; the history re-renders, so the prompt cache misses from the first cut turn
+INFO  knobs                template:0 reads enable_thinking, thinking
+TEMPLATE_LINT: PASS 0 fail, 0 warn over 1 template(s)

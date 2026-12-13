@@ -1,0 +1,5 @@
+cold     prompt=11169 cached=0 (usage.prompt_tokens_details.cached_tokens) wall=21.85s 
+warm1    prompt=11191 cached=11162 (usage.prompt_tokens_details.cached_tokens) wall=1.76s 
+warm2    prompt=11215 cached=11184 (usage.prompt_tokens_details.cached_tokens) wall=1.75s 
+control  prompt=11216 cached=0 (usage.prompt_tokens_details.cached_tokens) wall=21.32s 
+AGENT_CACHE: HEALTHY warm reuse 100% / 100%, control 0%
