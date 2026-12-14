@@ -65,10 +65,11 @@ LING_ENV="${LING_ENV:--e TF_LING_MTP_WINDOW=8192 -e TF_LING_TFQ6_WINDOW=group -e
 # Several streams: shared rounds as CUDA graphs, one draft a stream from 4 busy streams, the pair rows kernel
 # (results/m5-graphs.md: all replies equal the build without them).
 LING_ENV="$LING_ENV -e TF_LING_MULTI_GRAPHS=on -e TF_LING_MTP_DRAFTS_BUSY=4 -e TF_LING_PAIR_ROWS=on"
-# TODO: still under test on two Sparks; add once results/m2-agents8.md shows replies equal to the copy arm.
-# LING_ENV="$LING_ENV -e TF_LING_KEEP_ROWS=slot"     # with --decode-share 0.5 in SERVE_FLAGS
+# Many agents: a kept prompt's rows stay in its slot, and decode gets half the time beside a long prompt read
+# (results/m2-agents8.md: replies equal the copy arm, 8 of 8 kept prompts reused).
+LING_ENV="$LING_ENV -e TF_LING_KEEP_ROWS=slot"
 # Extra serve flags for both ranks. --vision loads the vision tower for picture and video input.
-SERVE_FLAGS="${SERVE_FLAGS:---vision}"
+SERVE_FLAGS="${SERVE_FLAGS:---vision --decode-share 0.5}"
 ZIG_ENV="${ZIG_ENV:-}"                                # extra "-e NAME=value ..." for both ranks
 CONTAINER="${CONTAINER:-lingspark32}"                 # rank 1: $CONTAINER-follow on the worker
 GPU_LOCK="${GPU_LOCK:-$MODELS_ROOT/locks/gpu.lock}"   # flock'd by each rank for its container's life

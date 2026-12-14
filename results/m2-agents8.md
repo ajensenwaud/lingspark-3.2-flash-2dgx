@@ -154,3 +154,12 @@ kept prompts reused, and both `multi_probe` gates passing.
 - The served run above.
 - A slot whose kept states later go stale stays made until a stream takes it and leaves. That costs no memory
   beyond the slots budgeted, but it holds memory the engine could return.
+
+## The fix served on two Sparks (14 Dec 18:05-19:20; results/m2/keep-summary.txt)
+
+Branch ling32-keep (d0d6e7cd66), TF_LING_KEEP_ROWS=slot and --decode-share 0.5 on the release settings:
+- 8 x 128K: 8 of 8 kept prompts reused in the plain and drafted rounds; streams beside a new 128K read decode at
+  42% of their drafted-round rate; drafted == plain 8/8; AGENTS8 PASS.
+- Every plain, drafted and read reply equals the copy arm's (REPLIES == BASE: PASS).
+- 1-8 streams: concurrent == solo and drafted == plain PASS.
+Kept for the release.
