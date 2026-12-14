@@ -71,6 +71,7 @@ GUARD_MIB=$GUARD_MIB GUARD_MISS=$GUARD_MISS GUARD_DIR=$MODELS_ROOT setsid nohup 
   echo "rank 1 docker run $(rank_args 1)"; echo "rank 0 docker run $(rank_args 0)"; } > logs/serve-config.txt
 
 log "loading (about 4 min): docker logs -f $CONTAINER"
+miss=0
 for i in $(seq 1 240); do
   if curl -fsS -m 3 "http://127.0.0.1:$PORT/v1/models" >/dev/null 2>&1; then
     log "up after $((i * 5)) s"
@@ -90,9 +91,13 @@ for i in $(seq 1 240); do
     tail -5 "$MODELS_ROOT/$CONTAINER.run"; docker logs --tail 30 "$CONTAINER" 2>&1 || true; ./stop.sh; die "rank 0 exited"
   fi
   if (( i % 6 == 0 )); then
-    ssh "$WORKER" "docker inspect -f '{{.State.Running}}' $CONTAINER-follow 2>/dev/null" </dev/null | grep -q true || {
+    # Two missed reads in a row, 30 s apart: one ssh hiccup on a busy worker is not an exit.
+    if ssh "$WORKER" "docker inspect -f '{{.State.Running}}' $CONTAINER-follow 2>/dev/null" </dev/null | grep -q true; then
+      miss=0
+    elif (( ++miss >= 2 )); then
       ssh "$WORKER" "tail -5 '$MODELS_ROOT/$CONTAINER-follow.run'; docker logs --tail 30 $CONTAINER-follow" </dev/null || true
-      ./stop.sh; die "rank 1 exited"; }
+      ./stop.sh; die "rank 1 exited"
+    fi
   fi
   sleep 5
 done
