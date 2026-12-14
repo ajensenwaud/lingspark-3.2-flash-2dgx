@@ -92,11 +92,11 @@ estimates from the source commits, after the clean-up above.
 | 9 | Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s | 8 | 184 | |
 | 10 | Ling-3.2-flash: Faster drafted decode on CUDA | 1, 2, 4, 9 | 846 with 1, 2 and 4 | 734 with 1, 2 and 4 |
 | 11 | Ling-3.2-flash: Add the MTP drafter | 10 | 394 | |
-| 12 | Ling-3.2-flash: Faster long context on CUDA | 3, 11 | 271 | 297 |
+| 12 | Ling-3.2-flash: Faster long context on CUDA | 3, 11 | 273 | 297 |
 | 13 | Ling-3.2-flash: Add the 1M context window | 12 | 584 | |
 | 14 | Ling-3.2-flash: Faster decode with several streams | 5, 13 | 478 | 117 |
 | 15 | Ling-3.2-flash: Keep each conversation's cache with many agents | 14 | 211 | |
-| 16 | Add vision capability to Ling-3.2-flash on CUDA | 15 | 591 | 20 |
+| 16 | Add vision capability to Ling-3.2-flash on CUDA | 15 | 596 | 20 |
 | 17 | Ling-3.2-flash: Images and video on the server | 16 | 534 | |
 
 Rows 7-17 are the re-cut heads of 15 December (see "Re-cut of 7-17" below); rows 1, 2 and 7-11 are cut and measured; PR 7 also adds the 266-line config fixture. The split latent cache
@@ -244,11 +244,16 @@ Cut on 15 December from `ling32-release` (`4c4145107b`) onto #2340's head `536eb
 
 | Branch | Head | Zig | CUDA | Host checks on nv01 |
 | --- | --- | --- | --- | --- |
-| `up-ling-7` | `61649fc84` | 182, plus the 266-line config fixture | | fmt clean, lean 48, the rest running |
-| `up-ling-8` | `c44415076` | 587 | | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
-| `up-ling-9` | `658966681` | 186 | | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
-| `up-ling-10` | `7c8a2c3e1` | 51 of its own; 855 with PRs 1, 2 and 4 | 735 with PRs 1, 2 and 4 | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
-| `up-ling-11` | `e79bc3697` | 405 | | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
+| `up-ling-7` | `d56559caf` | 187, plus the 266-line config fixture | | fmt clean, lean 44; nv01 check running |
+| `up-ling-8` | `3c4abfc7e` | 584 | | fmt clean, lean 44; nv01 check running |
+| `up-ling-9` | `ac5ac12d0` | 184 | | fmt clean, lean 44; nv01 check running |
+| `up-ling-10` | `eee63fef6` | 846 with PRs 1, 2 and 4 | 734 with PRs 1, 2 and 4 | fmt clean, lean 44; nv01 check running |
+| `up-ling-11` | `552ef6737` | 394 | | fmt clean, lean 44; nv01 check running |
+
+The heads above are the re-cut of 15 December. The first cut (old heads in `refs/up-ling-old/`) failed on nv01:
+7 did not compile, 8-10 failed `cuda_keep_others_test`, 10 and 11 failed `compile-cuda-tests` and the runner build
+on the missing `ernie5_5_tfq6.zig`, 11 did not compile, and 10-11 failed `zig fmt` on `moe_glue.zig`. The re-cut
+section below says what changed. Only the 9 runner built (`~/up-ling/s711/`).
 
 On #2340's head itself: lean 44, `test-cuda-host` passes, compile-cuda-tests 12/12. No touched Zig file passes 600 lines (`slice_check.py lines`), and the stack's
 diff carries no host names, home paths or removed `TF_LING_*` switches.
@@ -298,16 +303,13 @@ Device receipts:
 
 Owed before 7-11 open:
 
-- **Lean findings.** The lean checker reports new findings on every branch: two- and three-line comments and one
-  start-of-file comment past 120 columns (44 on #2340; 48 on 7, 49 on 8, 51 on 9, 56 on 10, 61 on 11). They come
-  from the source commits and must be joined or shortened in the commit that adds each, then 8-11 rebased.
-  `moe_glue.cu:279` belongs to PR 4. Until then the bodies' Lint lines do not hold.
 - A served run of 11 at TP=2 with `--mtp-drafts 2` for acceptance and decode speed; it needs a server image of
   `up-ling-11`, which nothing here builds.
 - The TP=2 `ling-tp` run above, and its digests against TP=1.
 - The recipe doc for Ling-3.2-flash; it now lands with 13, once 1M is in.
 - A decision on `TF_LING_PAIR_ROWS`.
-- PR 4's own branch, then the rebase of 10 onto it.
+- PR 4's own branch, then the rebase of 10 onto it. 10's PR 4 commit now matches `up-ling-4`'s comment and layout but
+  still lacks its contract records.
 
 ## Re-cut of 7-17
 
@@ -326,7 +328,7 @@ heads are saved as `refs/up-ling-old/7` to `17`.
   both back with the fields. `kept.zig` lost a mangled comment.
 - **17 split.** MRoPE in the MLA layers moved into 16: `ling_rope3.cu`, its image, `ops.rope3`, the state fields,
   `turn` in `block_mla.zig` and the kernel's check in `tests/ling_vision_more.zig`, run by `tf-ling-vision`. 16 is
-  591 Zig lines, 17 is 534; no PR 18 is needed. 16's `ling_vision_main.zig` also takes 17's `zig fmt` fix.
+  596 Zig lines with its contract record, 17 is 534; no PR 18 is needed. 16's `ling_vision_main.zig` also takes 17's `zig fmt` fix.
 - **Comments.** Every multi-line comment 7-11 added became one line within 120 columns, and `native.zig`'s first
   line was shortened. Read the joined lines in the script's `COMMENTS` table.
 
@@ -341,12 +343,12 @@ are the branch's own commits, tests included.
 
 | Branch | Head | Zig | CUDA | Host checks on nv01 |
 | --- | --- | --- | --- | --- |
-| `up-ling-12` | `e91a861b4` | 271, 174 of them PR 3's | 297, 207 of them PR 3's | queued |
-| `up-ling-13` | `b12406f80` | 578 | | queued |
-| `up-ling-14` | `57d48ffba` | 479, 167 of them PR 5's | 117, all PR 5's | queued |
-| `up-ling-15` | `3580c5993` | 214 | | queued |
-| `up-ling-16` | `f8d0d4fda` | 461 | | queued |
-| `up-ling-17` | `17e7c9319` | 666, over the cap | 20 | queued |
+| `up-ling-12` | `5813c7496` | 273, 174 of them PR 3's | 297, 207 of them PR 3's | fmt clean, lean 44; nv01 check running |
+| `up-ling-13` | `208aae26e` | 584 | | fmt clean, lean 44; nv01 check running |
+| `up-ling-14` | `d384975dc` | 478, 167 of them PR 5's | 117, all PR 5's | fmt clean, lean 44; nv01 check running |
+| `up-ling-15` | `95fb7db74` | 211 | | fmt clean, lean 44; nv01 check running |
+| `up-ling-16` | `d218771ef` | 596, with MRoPE from 17 | 20 | fmt clean, lean 44; nv01 check running |
+| `up-ling-17` | `d7256ff2b` | 534 | | fmt clean, lean 44; nv01 check running |
 
 Commits:
 
@@ -360,8 +362,15 @@ Commits:
 - **15.** `3580c5993` keeps each kept state's rows in its slot, with the resume fix of `d0d6e7cd66` and its test.
 - **16.** `f8d0d4fda` adds the tower (narrower first merger Linear), `vision_rope.zig` with frame sampling and sizing as
   the checkpoint does, and `tf-ling-vision`.
-- **17.** `17e7c9319` adds `pictures.zig`, MRoPE in the MLA layers (`ling_rope3.cu`), the video part type, the rank-1
-  row broadcast and the memory counting from `ling32-vmem`.
+- **16.** `d218771ef` also carries MRoPE in the MLA layers (`ling_rope3.cu`, `ops.rope3`, `turn`) with its kernel
+  check in `tf-ling-vision` and its contract record, moved from 17.
+- **17.** `d7256ff2b` adds `pictures.zig`, the video part type, the rank-1 row broadcast and the memory counting from
+  `ling32-vmem`.
+- **Records.** `961c46e79` (12) records `tf_ling_kvb` in `ling_cuda_records.zig` and `measurements/pending_133.zig`;
+  16 does the same for `tf_ling_rope3` and adds the `ling_rope3` image to `contract_limits.zig`. Usage from nvcc 13.0
+  and 13.3 (`-res-usage`, the build's flags): `tf_ling_kvb` 124 registers and 49,152 static shared bytes on sm_80-89,
+  116 and 50,176 on sm_120-121 (113 under 13.3); `tf_ling_rope3` 27 registers on sm_80-89 and 22 on sm_120-121, no
+  shared memory.
 
 Changes against the plan and the source, made while cutting:
 
@@ -399,14 +408,14 @@ Checks:
 
 Owed before 12-17 open:
 
-- **Compile.** None of the Ling code in 12-17 has been compiled yet; the queued check is the first.
-- **PR 11.** `mtp.zig` sets `h.g.rope_scale`, `sm`, `split` and `table`, and `kept.zig` reads `h.below` and `q.at`,
-  none of which exist on 11 or 12; 13 adds them. 11 must drop or fix those lines, then 12-17 rebase onto it.
-- **PR 10.** It lists main's `ernie5_5_tfq6.zig`, which #2340's base lacks, so `compile-cuda-tests` fails on 10-17.
-- **Records.** `tf_ling_kvb` (12) and `tf_ling_rope3` (17) need records from the check's usage lines, and
-  `tf_ling_kvb` a gate test of its keys and values against the lane path.
-- **17's size.** Move MRoPE in the MLA layers (`ops.rope3`, `turn`, the state fields, `ling_rope3.cu`, about 50 lines)
-  with its kernel test into 16, or the video part type (about 140 lines) into a PR of its own.
+- **Compile.** The re-cut heads 7-17 are under their first full host check: `~/up-ling/s1217/check.sh` on nv01,
+  log `~/up-ling/s1217/check.log`, per-tree logs in `~/up-ling/s1217/<N>/tf/out/`. It runs fmt, lean, `env_names.py`,
+  `test-ling-host`, `test-ling-video-host` where the step exists, `test-cuda-host` and `compile-cuda-tests` on 7 to 17.
+  Faults it finds go into the rules of `recut717.py`, then re-cut from `refs/up-ling-old/`.
+- **Gate test.** `tf_ling_kvb` still needs a gate test of its keys and values against the lane path.
+- **16's size.** 596 Zig lines leave 4 to spare; any fix in 16 may push the kernel check out to 17.
+- **Runners.** No ReleaseSafe runner is built for the re-cut heads, so the one-GB10 scripts (`s711/gpu.sh`,
+  `s1217/gpu.sh`) have not run.
 - **1M receipt.** `ling-tp` has no `--rope-yarn`, so YaRN and the split need a served TP=2 run with `--rope-yarn 4
   --context 1048576`, which needs a server image of `up-ling-13` or later.
 - **Device runs.** Both scripts above.
@@ -487,8 +496,8 @@ gives pictures and video frames their positions, sampled and sized as the checkp
 Stacked on #15; only the commit above it is new.
 
 **Checks**
-- **Tests.** `tf-ling-vision` checks the tower and its preprocessing against the checkpoint's own outputs; host tests
-  cover the positions.
+- **Tests.** `tf-ling-vision` checks the tower and its preprocessing against the checkpoint's own outputs, and the new
+  rope kernel, `tf_ling_rope3`, against the plain rope and float64; host tests cover the positions.
 
 ### 17. Ling-3.2-flash: Images and video on the server
 
@@ -499,7 +508,7 @@ Stacked on #16; only the commit above it is new.
 
 **What this changes**
 - **Server.** Image and video parts reach the model, a video part reaches the template as type video.
-- **Rope.** A new kernel, `tf_ling_rope3`, ropes picture prompts at each row's time, height and width.
+- **Positions.** Picture prompts set each row's time, height and width for #16's rope kernel.
 - **Two GPUs.** Rank 0 broadcasts the tower's rows to rank 1, and counts the tower's memory and a request's pixels.
 
 **Checks**
@@ -821,8 +830,8 @@ Each opens with Context, Issue, Resolution in three sentences, then Checks. Open
   This PR keeps those rows in the stream's slot.
 - **16.** Ling-3.2-flash's vision tower is a Qwen tower with a narrower first merger. This PR loads it and gives
   pictures and video their 3D positions.
-- **17.** This PR sends pictures and video through the server, adds MRoPE to the MLA layers and passes the rows to
-  rank 1.
+- **16.** It also ropes picture rows at their own time, height and width with a new kernel.
+- **17.** This PR sends pictures and video through the server and passes the tower's rows to rank 1.
 
 ## Open questions
 
