@@ -72,3 +72,14 @@ to the PNGs, and equal to PyAV's, both as built and as shipped in the recipe ima
 - Still different: frames that need resizing. The checkpoint resizes with OpenCV's bicubic and the server with
   torch's antialiased bicubic, so pixels can differ slightly. Token counts are unaffected. The test clip needs no
   resize.
+
+## Served on two Sparks with the frame-size fix (14 Dec 21:34-22:10; results/s11/served-final.txt)
+
+| Input | Prompt tokens (processor) | Answer | drafted == plain |
+|---|---|---|---|
+| Red picture | 98 (98) | 'Red' | PASS |
+| Invoice | 381 (381) | 'The invoice total is **1,284.50 EUR**.' | PASS |
+| Clip, blue square | 318 (318) | 'The blue square moves **to the right**' | PASS |
+
+Text battery on the vision build: 8 of 8 replies equal the release build's. VISION PASS. Still open from G6: answer
+agreement with the FP8 model on an OmniDocBench and a video QA sample.

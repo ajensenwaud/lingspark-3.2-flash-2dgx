@@ -1,0 +1,15 @@
+21:34:56 build
+21:48:24 build rc=0
+/home/aj/models/Ling-3.2-flash-TFQ6-xt-mtpft/preprocessor_config.json
+/home/aj/models/Ling-3.2-flash-TFQ6-xt-mtpft/vision/model.safetensors
+21:48:28 1 vision build with --vision (-e TF_LING_MTP_WINDOW=8192 -e TF_LING_TFQ6_WINDOW=group -e TF_LING_KV8=on -e TF_LING_KV_SPLIT=off)
+21:54:24 vision rc=0
+red: prompt tokens 98 (processor 98); tokens PASS, answer PASS, drafted == plain PASS; answer: 'Red'
+doc: prompt tokens 381 (processor 381); tokens PASS, answer PASS, drafted == plain PASS; answer: 'The invoice total is **1,284.50 EUR**.'
+video: prompt tokens 318 (processor 318); tokens PASS, answer PASS, drafted == plain PASS; answer: 'The blue square moves **to the right** — it starts on the left side of the screen and travels rightward (slightly downward as well) across each frame.'
+VISION PASS
+21:56:40 battery (vision build) rc=0
+21:56:48 2 release build (ling32-prefill), same battery
+22:02:59 battery (release) rc=0
+text battery: 8 of 8 replies equal to the release build's PASS
+22:03:01 VISION-DONE
