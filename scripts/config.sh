@@ -36,7 +36,7 @@ BUILD_JOBS="${BUILD_JOBS:-16}"
 # PACK_REV are placeholders until it is.
 PACK_NAME="${PACK_NAME:-Ling-3.2-flash-TFQ6-xt-mtpft}"
 PACK_REPO="${PACK_REPO:-ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw}"   # Hugging Face
-PACK_REV="${PACK_REV:-}"                              # TODO: its commit sha, once the upload is final
+PACK_REV="${PACK_REV:-8a7dcb6660d4a596aa5c8ce90e43393a035705a0}"   # the upload of 15 Dec
 PACK_FILES=82                                         # top-level files in the pack (fetch_pack.sh checks)
 PACK_GB=174
 PACK_DIR="${PACK_DIR:-$MODELS_ROOT/packs/$PACK_NAME}" # the same path on both nodes

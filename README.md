@@ -31,7 +31,7 @@ SHAPE=8x128k ./start.sh      # eight conversations of 131,072 tokens each
 sends one warm-up request. `DRY_RUN=1 ./start.sh` prints both ranks' commands, and `./start.sh restart` stops first.
 
 The pack: [ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw](https://huggingface.co/ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw).
-`fetch_pack.sh` refuses to run until `PACK_REV` in `scripts/config.sh` names the published revision.
+`fetch_pack.sh` downloads the pack at the revision pinned in `scripts/config.sh` (`8a7dcb6`, 15 Dec 2026).
 
 Settings in `scripts/config.sh` (override in `scripts/local.sh`):
 
