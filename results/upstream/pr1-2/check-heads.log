@@ -1,0 +1,41 @@
+== h1
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:125: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 12630 files, 43 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 1074 variables read, 0 problems
+prcheck rc=2
+  prcheck: ERROR: No local main ref; pass --base with the intended local base revision
+host rc=1
+  host:    +- run test transitive failure
+  host:       +- compile test debug native (+4 more reused dependencies)
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 16/16 steps succeeded
+== h2
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:125: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 12635 files, 43 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 1074 variables read, 0 problems
+prcheck rc=2
+  prcheck: ERROR: No local main ref; pass --base with the intended local base revision
+host rc=1
+  host:    +- run test transitive failure
+  host:       +- compile test debug native (+4 more reused dependencies)
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 16/16 steps succeeded
+rbuild rc=0
+  rbuild: 
+  rbuild: 
+  rbuild: Build Summary: 267/267 steps succeeded
+h1 runner ok

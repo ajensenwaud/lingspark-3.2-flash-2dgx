@@ -141,28 +141,34 @@ Cut by hand from the tested heads onto main `bf6ef5563`, in worktrees `tf-up-lin
 
 | Branch | Head | Zig | CUDA | Lean | Host checks on nv01 |
 | --- | --- | --- | --- | --- | --- |
-| `up-ling-1` | `059dbc8da` | 387 | 197 | 43, as main | pass, as main |
-| `up-ling-2` | `cce005d48` | 382 | 413 | 43, as main | pass, as main |
+| `up-ling-1` | `b545df54a` | 387 | 197 | 43, as main | rerun running |
+| `up-ling-2` | `e3281ac85` | 382 | 413 | 43, as main | rerun running |
 
 Commits on `up-ling-1`: `d0a596040` decodes 2-8 rows with one read of the weights; `de42f29fa` sends mixed-rate
-weights row by row, which drops the mixed rows kernel; `059dbc8da` registers the rows kernels with the contract.
-On `up-ling-2`: `abb9576d0` lets experts take a window of rows in one launch; `cce005d48` adds the expert-rows
-contract test and records. Host checks below were last run on the earlier heads; `zig fmt` and the lean checker
-were rerun on these.
+weights row by row, which drops the mixed rows kernel; `b545df54a` registers the rows kernels with the contract.
+On `up-ling-2`: `4aefe7093` lets experts take a window of rows in one launch; `e3281ac85` adds the expert-rows
+contract test and records. All checks below ran on these heads on 14 December.
 
 Host checks ran in `qwen4spark-zig:0.17.0` with no GPU, on each branch and on main `bf6ef5563` itself:
 
-- **`test-cuda-host`.** 789 of 811 steps pass on both branches and on main. The one failure is main's own: a server
-  test in `speech_encode.zig` does not compile in debug under Zig 0.17.0 ("disabled due to miscompilations").
-- **`compile-cuda-tests`.** 16 of 16 steps on both branches, so the new contract test compiles.
-- **Kernels.** `nvcc` builds `tfq6.cu` for sm_121a on both branches.
-- **Lint.** `zig fmt --check` is clean, `env_names.py` reports 0 problems, `lean_check.py` counts 43 as on main,
-  and `tools/pr_check.py` reports no errors.
-- **Device.** On a GB10, nvcc 13.0, both contract tests pass and every main-against-branch hash matches; see
-  the receipts under each draft and `results/upstream/pr1-2/`. The device runs predate only a comment edit and
-  the filled records, so the kernels and tests measured are the heads'.
+- **`test-cuda-host`.** On the first cut, 788 of 811 steps passed on both branches against 789 on main. The extra failure was the image lookup fixed below; the rerun on the fixed heads is still running. Main's own failure is a server test in `speech_encode.zig` that does not compile in debug under Zig 0.17.0.
+- **`compile-cuda-tests`.** 16 of 16 steps on both branches, so the new contract tests compile.
+- **Lint.** `zig fmt --check` is clean and `lean_check.py` counts 43 as on main on both heads. `env_names.py`
+  reports 0 problems.
+- **Device.** On a GB10, nvcc 13.0, both contract tests pass on the kernels of `e3281ac85`, and all 64
+  main-against-branch hashes match in every timing run; see `results/upstream/pr1-2/`. `kernel-contract-limits`
+  on the fixed heads is still running.
 - **Mixed rates.** No family reaches the rows path with mixed row-block rates: Ling refuses them, Qwen4's CUDA
   pack refuses them, and ERNIE 5.5 does not call the rows path. The mixed rows kernel is gone.
+
+Fixed on 14 December, against the first cut:
+
+- `059dbc8da` registered the rows kernels under the `tfq6` image, which the contract's image lookup did not know,
+  so a host test failed on both branches. `b545df54a` adds `tfq6` to the lookup.
+- Four batched rows of experts ran about 2% slower than main. The grouped word loads that speed up one row also
+  ran in main's batched expert kernels, where they cost time. They now run only in the one-row and window
+  kernels, so main's batched kernels run main's code again. Five alternating runs on each tree before and after: four rows at width 512 took 279.44 us on main, 285.72 on the old head and 274.83 after the fix; at width 1536, 609.91, 615.14 and 611.16 us.
+- `abb9576d0` carried a placeholder author; `4aefe7093` carries Anders'.
 
 Changes made while cutting, against the tested heads:
 
@@ -196,7 +202,8 @@ eight rows and gives every row the same bytes as its own one-row launch.
 
 <details><summary>Receipts</summary>
 
-GB10, CUDA 13.0 kernels, the kernels and tests of `059dbc8da`.
+GB10, CUDA 13.0 kernels, the kernels and tests of `059dbc8da`; `b545df54a` only adds the `tfq6` image to the
+contract's lookup.
 
 - **Contract.** `SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed`
 - **Limits.** From `kernel-contract-limits` on five-SM fatbins: every rows kernel uses 80 registers and 20,480
@@ -227,30 +234,31 @@ that pick the same expert share one decode of its weights, with every row keepin
   with NaN and infinities in the input. Every row equals its own one-row launch, and a control that reads the
   next row's picks goes red.
 - **Other families.** Qwen4-35B-A3B's experts are narrow, so its one-row decode takes the split gate and up. On a
-  GB10 their outputs hash as on main, and one row of experts at its width runs 9% faster.
+  GB10 their outputs hash as on main, and one row of experts at its width runs 9% faster. Several rows that
+  share a launch run main's batched kernels as before.
 - **Checks.** As for PR 1.
 
 <details><summary>Receipts</summary>
 
-GB10, CUDA 13.0 kernels, the kernels and tests of `cce005d48`.
+GB10, CUDA 13.0 kernels, the kernels and tests of `e3281ac85`.
 
 - **Contract.** `SUMMARY tfq6 expert rows 56 cases: 56 equal the one-row launches, 0 differ; 2 controls: 2 red as
-  planted, 0 missed`; a window of 33 picks is refused.
+  planted, 0 missed`.
 - **Limits.** `moe_gu_half` 80 registers, `moe_gu_finish` 30-32, `moe_gu_group` 110-128 and `moe_down_group`
   106-128 across the five SMs; nvcc 13.3 compiles the same registers and shared bytes.
-- **Hashes.** All 64 `tfq6-bytes` hashes equal main `bf6ef5563`'s.
+- **Hashes.** All 64 `tfq6-bytes` hashes equal main `bf6ef5563`'s in each of five runs.
 
-| One launch, us | main, two runs | this PR, two runs |
+| One launch, us, median of five alternating runs | main | this PR |
 | --- | --- | --- |
-| Experts 2048 x 512, 8 picks, one row | 64.53, 64.49 | 58.52, 58.72 |
-| Experts 2048 x 1536, 8 picks, one row | 155.47, 160.95 | 149.94, 146.86 |
-| Experts 2048 x 512, 8 picks, four rows | 266.72, 267.93 | 285.50, 275.25 |
-| Experts 2048 x 1536, 8 picks, four rows | 597.79, 599.94 | 602.99, 603.63 |
-| Dense 2048 x 2048, rate 8 | 12.14, 12.08 | 12.11, 12.11 |
-</details>
+| Experts 2048 x 512, 8 picks, one row | 63.81 | 58.30 |
+| Experts 2048 x 1536, 8 picks, one row | 158.65 | 166.75 |
+| Experts 2048 x 512, 8 picks, four rows | 279.44 | 274.83 |
+| Experts 2048 x 1536, 8 picks, four rows | 609.91 | 611.16 |
+| Dense 2048 x 2048, rate 8 | 12.17 | 12.15 |
 
-Before PR 2 opens: four batched rows at width 512 ran 3-7% slower than main in both runs. The likely cause is the
-grouped word loads now shared by main's several-row expert kernels; keep them to one row, or show it is noise.
+One row at width 1536 swings between 152 and 172 us on this PR against 155 to 160 on main, so I claim no
+change there.
+</details>
 
 ### 3-17
 
