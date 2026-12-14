@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <anders@jensenwaud.com>
 Date: Sun, 13 Dec 2026 09:06:15 +1100
-Subject: [PATCH 54/58] ling: TF_LING_TFQ6_WINDOW=group runs a window's experts
+Subject: [PATCH 54/62] ling: TF_LING_TFQ6_WINDOW=group runs a window's experts
  by expert
 
 Off by default. Windows of up to 4 rows; one row and larger windows run as wide does.

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Fri, 11 Dec 2026 16:48:13 +1100
-Subject: [PATCH 47/58] tfq6: one-row experts load a block's words before
+Subject: [PATCH 47/62] tfq6: one-row experts load a block's words before
  decoding, two blocks ahead in L2
 
 ---

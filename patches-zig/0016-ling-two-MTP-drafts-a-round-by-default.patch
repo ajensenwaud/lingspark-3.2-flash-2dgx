@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 19:06:32 +1100
-Subject: [PATCH 16/58] ling: two MTP drafts a round by default
+Subject: [PATCH 16/62] ling: two MTP drafts a round by default
 
 At TP=2 on the TFQ6 pack a window costs about 18 ms a row and a chained
 step about 2.2 ms. At the measured acceptance a third draft never pays

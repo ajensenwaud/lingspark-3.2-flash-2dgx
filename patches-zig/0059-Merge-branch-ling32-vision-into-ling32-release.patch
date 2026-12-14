@@ -1,0 +1,1619 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Mon, 14 Dec 2026 17:13:48 +1100
+Subject: [PATCH 59/62] Merge branch 'ling32-vision' into ling32-release
+
+- vision: let the Qwen tower take a narrower first merger Linear
+- ling: 3D rope positions and tower settings for pictures and video
+- tests: check Ling's tower against the checkpoint's own outputs
+- ling: MRoPE in the MLA layers for picture prompts
+- server: a token after each picture for Ling's newline
+- ling: pictures and video on the server, rows sent to rank 1
+- tests: check Ling's video frames, plan positions and MRoPE kernel
+- server: send Ling's video parts to its template as type video
+---
+ zig/build/cuda.zig                    |   3 +-
+ zig/build/cuda_engines.zig            |  10 +-
+ zig/build/cuda_host_more.zig          |   2 +-
+ zig/build/cuda_kernels.zig            |   1 +
+ zig/build/ling_vision.zig             |  29 +++
+ zig/build/server.zig                  |  16 ++
+ zig/kernels/cuda/ling_rope3.cu        |  22 +++
+ zig/src/core/engine_vision.zig        |   4 +
+ zig/src/cuda/kernels.zig              |   1 +
+ zig/src/families/ling/block_mla.zig   |  15 +-
+ zig/src/families/ling/cuda.zig        |   1 +
+ zig/src/families/ling/engine.zig      |   8 +
+ zig/src/families/ling/host_test.zig   |   1 +
+ zig/src/families/ling/lanes.zig       |   6 +-
+ zig/src/families/ling/native.zig      |  23 ++-
+ zig/src/families/ling/ops.zig         |  31 ++++
+ zig/src/families/ling/pictures.zig    | 243 ++++++++++++++++++++++++++
+ zig/src/families/ling/state.zig       |   3 +
+ zig/src/families/ling/tp.zig          |   4 +-
+ zig/src/families/ling/vision_rope.zig | 116 ++++++++++++
+ zig/src/native/cuda_vision_offer.zig  |   3 +
+ zig/src/server/images.zig             |  10 +-
+ zig/src/server/ling_video_test.zig    | 100 +++++++++++
+ zig/src/server/messages.zig           |  20 ++-
+ zig/src/server/root.zig               |   1 +
+ zig/src/vision/qwen_cuda.zig          |  15 +-
+ zig/src/vision/qwen_cuda_weights.zig  |   6 +-
+ zig/tests/ling_vision_main.zig        | 205 ++++++++++++++++++++++
+ zig/tests/ling_vision_more.zig        | 140 +++++++++++++++
+ 29 files changed, 1004 insertions(+), 35 deletions(-)
+ create mode 100644 zig/build/ling_vision.zig
+ create mode 100644 zig/kernels/cuda/ling_rope3.cu
+ create mode 100644 zig/src/families/ling/pictures.zig
+ create mode 100644 zig/src/families/ling/vision_rope.zig
+ create mode 100644 zig/src/server/ling_video_test.zig
+ create mode 100644 zig/tests/ling_vision_main.zig
+ create mode 100644 zig/tests/ling_vision_more.zig
+
+diff --git a/zig/build/cuda.zig b/zig/build/cuda.zig
+index 2050ac1629..ac62bf3f46 100644
+--- a/zig/build/cuda.zig
++++ b/zig/build/cuda.zig
+@@ -141,6 +141,7 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
+     @import("inkling2.zig").targets(b, target, optimize, strip, cuda, mods.core, mods.lanes, runner);
+     @import("inkling2_exl3_loader.zig").targets(b, target, optimize, cuda, mods.core);
+     @import("idol_cuda.zig").targets(b, target, optimize, strip, cuda, mods.core, runner);
++    @import("ling_vision.zig").targets(b, target, optimize, cuda, mods.core, mods.qwen_vision);
+     for ([_]struct { []const u8, *std.Build.Module }{ .{ "kolibri1", kolibri1Module(b, target, optimize, cuda, mods.core, mods.lanes) }, .{ "dory", @import("dory.zig").module(b, target, optimize, cuda, mods.core, mods.lanes) }, .{ "ricursive_cuda", @import("ricursive_cuda.zig").module(b, target, optimize, cuda, mods.core, mods.lanes) }, .{ "uocr_cuda", native.engines.import_table.get("uocr_cuda").? } }) |m| runner.addImport(m[0], m[1]);
+     runner.addImport("hy4_nvfp4", b.createModule(.{ .root_source_file = b.path("zig/src/families/hy4_flash/moe_nvfp4_cuda.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "cuda", .module = cuda }, .{ .name = "core", .module = mods.core } } }));
+     runner.addImport("hy4_ihc_fused_cuda", b.createModule(.{ .root_source_file = b.path("zig/src/families/hy4_flash/ihc_fused_cuda.zig"), .target = target, .optimize = optimize, .imports = &.{.{ .name = "cuda", .module = cuda }} }));
+@@ -153,7 +154,7 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
+     runner.addImport("ernie5_5", ernie);
+     @import("ernie5_5_cuda.zig").compile(b, runner, target, optimize);
+     b.step("test-ernie5_5-cuda-host", "ERNIE 5.5's model folder, its synthetic fixture and the host pack, no GPU").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = ernie })).step);
+-    runner.addImport("ling_cuda", engines_build.lingCuda(b, target, optimize, cuda, mods.core, mods.lanes, runner.import_table.get("glm_cuda").?));
++    runner.addImport("ling_cuda", engines_build.lingCuda(b, target, optimize, cuda, mods.core, mods.lanes, runner.import_table.get("glm_cuda").?, mods.qwen_vision));
+     runner.addImport("gemma4_cuda", @import("gemma4_cuda.zig").module(b, target, optimize, cuda, mods.core, mods.lanes));
+     runner.addImport("spark25", @import("spark25.zig").module(b, target, optimize, cuda, mods.core, mods.lanes));
+     // the served family and its engine, for the dots runner
+diff --git a/zig/build/cuda_engines.zig b/zig/build/cuda_engines.zig
+index 80ec83a6ad..2d39dc442f 100644
+--- a/zig/build/cuda_engines.zig
++++ b/zig/build/cuda_engines.zig
+@@ -47,17 +47,17 @@ pub fn qwen3HostTest(b: *std.Build, m: *std.Build.Module, all: *std.Build.Step)
+ }
+ 
+ /// The Ling-3.1-flash CUDA family over the runtime, the core, the lane core and the GLM kernels it reuses.
+-pub fn lingCuda(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cuda: *std.Build.Module, core: *std.Build.Module, lanes: *std.Build.Module, glm: *std.Build.Module) *std.Build.Module {
++pub fn lingCuda(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cuda: *std.Build.Module, core: *std.Build.Module, lanes: *std.Build.Module, glm: *std.Build.Module, qwen_vision: *std.Build.Module) *std.Build.Module {
+     const m = b.createModule(.{ .root_source_file = b.path("zig/src/families/ling/cuda.zig"), .target = target, .optimize = optimize, .link_libc = true });
+-    for ([_]struct { []const u8, *std.Build.Module }{ .{ "glm_cuda", glm }, .{ "cuda", cuda }, .{ "core", core }, .{ "lanes", lanes } }) |x| m.addImport(x[0], x[1]);
++    for ([_]struct { []const u8, *std.Build.Module }{ .{ "glm_cuda", glm }, .{ "cuda", cuda }, .{ "core", core }, .{ "lanes", lanes }, .{ "qwen_vision", qwen_vision } }) |x| m.addImport(x[0], x[1]);
+     // its disk image names the rows store's types: GLM's, the server's
+     m.addImport("engine_api", glm.import_table.get("engine_api").?);
+     return m;
+ }
+ 
+ /// test-ling: Ling-3.1-flash's CUDA family on the host (loader, graph, engine, lanes and routing; no GPU work).
+-pub fn lingHost(b: *std.Build, host: std.Build.ResolvedTarget, cuda: *std.Build.Module, core: *std.Build.Module, lanes: *std.Build.Module, glm: *std.Build.Module, step: *std.Build.Step) void {
+-    const run = b.addRunArtifact(b.addTest(.{ .root_module = lingCuda(b, host, .debug, cuda, core, lanes, glm) }));
++pub fn lingHost(b: *std.Build, host: std.Build.ResolvedTarget, cuda: *std.Build.Module, core: *std.Build.Module, lanes: *std.Build.Module, glm: *std.Build.Module, qwen_vision: *std.Build.Module, step: *std.Build.Step) void {
++    const run = b.addRunArtifact(b.addTest(.{ .root_module = lingCuda(b, host, .debug, cuda, core, lanes, glm, qwen_vision) }));
+     step.dependOn(&run.step);
+     b.step("test-ling", "Ling-3.1-flash's CUDA family on the host: loader, graph, engine and lanes compile, no GPU work").dependOn(&run.step);
+ }
+@@ -117,7 +117,7 @@ pub fn engines(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
+             .{ .name = "mesh", .module = glm.import_table.get("mesh").? }, // the launch resolver's, GLM's one instance
+             .{ .name = "qwen3_cuda", .module = qwen3Module(b, target, optimize, cuda, core, lanes, api) },
+             .{ .name = "minimax_m3_cuda", .module = @import("minimax_cuda.zig").module(b, target, optimize, cuda, core, lanes) },
+-            .{ .name = "ling_cuda", .module = lingCuda(b, target, optimize, cuda, core, lanes, glm) },
++            .{ .name = "ling_cuda", .module = lingCuda(b, target, optimize, cuda, core, lanes, glm, qwen_vision) },
+             .{ .name = "qwen35", .module = qwen35 },
+             .{ .name = "kolibri1", .module = @import("kolibri.zig").module(b, target, optimize, cuda, core, lanes) },
+             .{ .name = "gemma4_cuda", .module = @import("gemma4_cuda.zig").module(b, target, optimize, cuda, core, lanes) },
+diff --git a/zig/build/cuda_host_more.zig b/zig/build/cuda_host_more.zig
+index 56aec90862..56a6a2e17d 100644
+--- a/zig/build/cuda_host_more.zig
++++ b/zig/build/cuda_host_more.zig
+@@ -46,7 +46,7 @@ pub fn steps(b: *std.Build, host: std.Build.ResolvedTarget, cuda: *std.Build.Mod
+     const q4_pdl_run = b.addRunArtifact(b.addTest(.{ .root_module = q4_pdl }));
+     b.step("test-glm-q4-pdl-host", "GLM Q4 draft-head launch honors TF_GLM_PDL without a GPU").dependOn(&q4_pdl_run.step);
+     if (@import("builtin").os.tag != .windows) step.dependOn(&q4_pdl_run.step); // its test sets env through libc setenv, which Windows lacks
+-    engines_build.lingHost(b, host, cuda, mods.core, mods.lanes, glm, step);
++    engines_build.lingHost(b, host, cuda, mods.core, mods.lanes, glm, mods.qwen_vision, step);
+     @import("kolibri.zig").host(b, kolibri1Module(b, host, .debug, cuda, mods.core, mods.lanes), native_modules.api, step);
+     const gemma = @import("gemma4_cuda.zig").module(b, host, .debug, cuda, mods.core, mods.lanes);
+     b.step("test-gemma-grants-host", "Gemma assistant and DFlash head-cost grants without a GPU").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = gemma, .filters = &.{"shared head costs:"} })).step);
+diff --git a/zig/build/cuda_kernels.zig b/zig/build/cuda_kernels.zig
+index 20a6ecc6bc..d744a6875e 100644
+--- a/zig/build/cuda_kernels.zig
++++ b/zig/build/cuda_kernels.zig
+@@ -185,6 +185,7 @@ pub const kernels = [_]Kernel{
+     .{ .name = "glm_glue", .flags = &.{"-O3"}, .min_sm = 80 }, // ours: the Python family's Triton glue by hand, its PTX op for op
+     .{ .name = "ling_glue", .flags = glue }, // ours: Ling-3.1's bf16 glue at the HF model's rounding points
+     .{ .name = "ling_act", .flags = &.{"-O3"} }, // ours: Ling-3.1's dense SwiGLU in its clamp order (glm_swiglu.cuh)
++    .{ .name = "ling_rope3", .flags = &.{"-O3"} }, // ours: Ling-3.2's MLA rope at per-row 3D positions (pictures)
+     .{ .name = "glm_ops", .flags = &.{"-O3"} }, // ours: GLM's integer work the Python family did in torch (the DSA token lists)
+     .{ .name = "glm_index", .flags = &.{"-O3"}, .min_sm = 80 }, // a prompt chunk's DSA scores and top-512 pools
+     .{ .name = "hy4_indexpool", .src = "hy4_flash/indexpool", .flags = &.{ "-O3", "--fmad=false" } },
+diff --git a/zig/build/ling_vision.zig b/zig/build/ling_vision.zig
+new file mode 100644
+index 0000000000..beb9bee855
+--- /dev/null
++++ b/zig/build/ling_vision.zig
+@@ -0,0 +1,29 @@
++//! Ling-3.2's vision check: tf-ling-vision runs the shared Qwen tower on the checkpoint's own reference inputs.
++const std = @import("std");
++
++pub fn targets(
++    b: *std.Build,
++    target: std.Build.ResolvedTarget,
++    optimize: std.builtin.OptimizeMode,
++    cuda: *std.Build.Module,
++    core: *std.Build.Module,
++    qwen_vision: *std.Build.Module,
++) void {
++    const rope_src = b.path("zig/src/families/ling/vision_rope.zig");
++    const rope = b.createModule(.{ .root_source_file = rope_src, .target = target });
++    const main = b.createModule(.{
++        .root_source_file = b.path("zig/tests/ling_vision_main.zig"),
++        .target = target,
++        .optimize = optimize,
++        .link_libc = true,
++        .imports = &.{
++            .{ .name = "cuda", .module = cuda },
++            .{ .name = "core", .module = core },
++            .{ .name = "qwen_vision", .module = qwen_vision },
++            .{ .name = "ling_vision", .module = rope },
++        },
++    });
++    const exe = b.addExecutable(.{ .name = "tf-ling-vision", .root_module = main });
++    b.step("tf-ling-vision", "Ling-3.2's tower, preprocessing and 3D positions against the checkpoint's own outputs")
++        .dependOn(&b.addInstallArtifact(exe, .{}).step);
++}
+diff --git a/zig/build/server.zig b/zig/build/server.zig
+index 566425711f..96bcd55192 100644
+--- a/zig/build/server.zig
++++ b/zig/build/server.zig
+@@ -167,6 +167,19 @@ pub fn testImports(b: *std.Build, m: *std.Build.Module, target: std.Build.Resolv
+     m.addImport("nemotron_limits", b.createModule(.{ .root_source_file = b.path("zig/src/families/nemotron/limits.zig"), .target = target, .optimize = optimize }));
+ }
+ 
++/// Ling 3.2's video chat tests in a module of their own: they compile without the rest of the server's tests.
++fn lingVideo(b: *std.Build, server: *std.Build.Module) *std.Build.Module {
++    const m = b.createModule(.{
++        .root_source_file = b.path("zig/src/server/ling_video_test.zig"),
++        .target = server.resolved_target,
++        .optimize = server.optimize,
++        .link_libc = true,
++    });
++    var it = server.import_table.iterator();
++    while (it.next()) |e| m.addImport(e.key_ptr.*, e.value_ptr.*);
++    return m;
++}
++
+ /// Tool parsing and actual chat visibility checks share the aggregate's real modules.
+ pub fn toolHostTests(b: *std.Build, parser: *std.Build.Module, server: *std.Build.Module, all: *std.Build.Step) void {
+     b.step("test-qwen4-release-assets-host", "Pinned Qwen4 release tokenizer assets and named refusals").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"Qwen4 release assets:"} })).step);
+@@ -199,6 +212,9 @@ pub fn toolHostTests(b: *std.Build, parser: *std.Build.Module, server: *std.Buil
+     b.step("test-keepalive-host", "Silent-stream keepalives: comments, pings and the opt-in empty content delta").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"keepalive"} })).step);
+     b.step("test-token-stream-host", "Native token streams, semantic anchors and cancellation without devices").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"token stream:"} })).step);
+     b.step("test-thinking-tail-host", "Finished calls before a think close, whole and streamed without devices").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"thinking tail:"} })).step);
++    const ling_video = b.addTest(.{ .root_module = lingVideo(b, server), .filters = &.{"Ling video:"} });
++    b.step("test-ling-video-host", "Ling 3.2's video_url and video parts through its chat template, no devices")
++        .dependOn(&b.addRunArtifact(ling_video).step);
+     b.step("test-ernie5_5-chat-host", "ERNIE 5.5's built-in chat template against the release's encoder, no devices").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"ERNIE 5.5 chat:"} })).step);
+     const background = b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"background Responses:"} }));
+     b.step("test-responses-background-host", "Background response completion, cancellation and ownership without sockets").dependOn(&background.step);
+diff --git a/zig/kernels/cuda/ling_rope3.cu b/zig/kernels/cuda/ling_rope3.cu
+new file mode 100644
+index 0000000000..5d1870e480
+--- /dev/null
++++ b/zig/kernels/cuda/ling_rope3.cu
+@@ -0,0 +1,22 @@
++// Ling-3.2's MRoPE on the MLA's 64 roped columns (GPT-J pairs): pair i turns at its row's time, height or width
++// position. The first `hw` pairs alternate height and width, height first; the rest read time. Equal positions give
++// tf_mla_rope's bits: the same fp32 angle, sincosf and explicit rn ops.
++#include <cuda_bf16.h>
++#include <stdint.h>
++
++extern "C" __global__ void __launch_bounds__(32)
++    tf_ling_rope3(const __nv_bfloat16* x, int64_t xs, int64_t xh, __nv_bfloat16* out, int64_t os, int64_t oh,
++                  const int* pos, int64_t n, int hw, const float* inv_freq, float scale) {
++  const int64_t r = blockIdx.x, h = blockIdx.y;
++  const int i = threadIdx.x;
++  const int axis = i < hw ? 1 + (i & 1) : 0;  // pos rows: time, height, width, each n long
++  const __nv_bfloat16* src = x + r * xs + h * xh + 2 * i;
++  const float x0 = __bfloat162float(src[0]), x1 = __bfloat162float(src[1]);
++  float s, c;
++  sincosf(__fmul_rn(inv_freq[i], (float)(int64_t)pos[axis * n + r]), &s, &c);
++  s = __fmul_rn(s, scale);
++  c = __fmul_rn(c, scale);
++  __nv_bfloat16* dst = out + r * os + h * oh + 2 * i;
++  dst[0] = __float2bfloat16_rn(__fsub_rn(__fmul_rn(x0, c), __fmul_rn(x1, s)));
++  dst[1] = __float2bfloat16_rn(__fadd_rn(__fmul_rn(x1, c), __fmul_rn(x0, s)));
++}
+diff --git a/zig/src/core/engine_vision.zig b/zig/src/core/engine_vision.zig
+index f15c51d6c2..cba2bf37ab 100644
+--- a/zig/src/core/engine_vision.zig
++++ b/zig/src/core/engine_vision.zig
+@@ -38,6 +38,8 @@ pub const Vision = struct {
+     part_type: []const u8 = "image_url", // the content part type the template reads: OpenAI's, or "image" (most HF ones)
+     /// Tokens the server writes around each image's rows (Nemotron Omni's <img> and </img>); null: the template's own.
+     wrap: ?[2]u32 = null,
++    /// A token the processor writes after each image's closing marker (Ling-3.2's newline); null: none.
++    after_image: ?u32 = null,
+     /// Image tokens one request may hold in all, and images.
+     image_tokens: u32,
+     max_images: u32,
+@@ -76,6 +78,8 @@ pub const VideoOffer = struct {
+     prepare: *const fn (ctx: *anyopaque, a: Allocator, src: VideoSource, max_tokens: u32, max_frames: u32) anyerror!PreparedVideo,
+     /// The token the chat template writes once per video, expanded to its groups.
+     video_token: u32,
++    /// The content part type the template reads for a video: OpenAI's, or "video" (Ling's).
++    part_type: []const u8 = "video_url",
+     /// The text the template writes for a video, swapped for ``video_token``'s text before encoding (Omni's `<video>`).
+     video_text: []const u8 = "",
+     /// The tokens around each group's image tokens; the group's time follows as text.
+diff --git a/zig/src/cuda/kernels.zig b/zig/src/cuda/kernels.zig
+index bbdc921958..b0a4c73c08 100644
+--- a/zig/src/cuda/kernels.zig
++++ b/zig/src/cuda/kernels.zig
+@@ -125,6 +125,7 @@ pub const glm_glue: []const u8 = if (available) &Blob("fatbin_glm_glue").bytes e
+ pub const glm_ops: []const u8 = if (available) &Blob("fatbin_glm_ops").bytes else &.{};
+ pub const ling_glue: []const u8 = if (available) &Blob("fatbin_ling_glue").bytes else &.{};
+ pub const ling_act: []const u8 = if (available) &Blob("fatbin_ling_act").bytes else &.{};
++pub const ling_rope3: []const u8 = if (available) &Blob("fatbin_ling_rope3").bytes else &.{};
+ pub const glm_index: []const u8 = if (available) &Blob("fatbin_glm_index").bytes else &.{};
+ pub const hy4_indexpool: []const u8 = if (available) &Blob("fatbin_hy4_indexpool").bytes else &.{};
+ pub const affine_experts: []const u8 = if (available) &Blob("fatbin_affine_experts").bytes else &.{};
+diff --git a/zig/src/families/ling/block_mla.zig b/zig/src/families/ling/block_mla.zig
+index d084bccab2..2ffc2f8c3e 100644
+--- a/zig/src/families/ling/block_mla.zig
++++ b/zig/src/families/ling/block_mla.zig
+@@ -47,14 +47,17 @@ pub fn block(o: Ops, b: *const state.Buffers, a: weights.Mla, ab: graph.Absorb,
+     for (segs) |sg| {
+         const st = sg.st;
+         const r = sg.row0;
+-        var rp = st.pos_dev; // the rope's first position: the cache's, or past it by a check's rope_base
++        var rp = st.pos_dev; // the rope's first position: the cache's, moved by a check's rope_base or a picture's delta
+         if (st.rope_base != 0) {
+             try o.addI32(st.pos_dev, st.rope_base, b.at + 4);
+             rp = b.at + 4;
++        } else if (st.rope_shift != 0) {
++            try o.addI32By(st.pos_dev, st.rope_shift, b.at + 4);
++            rp = b.at + 4;
+         }
+         const qr: ops.RopeRows = if (wide) .{ .x = b.q + (r * H * qk + nope) * 2, .x_row = H * qk, .x_head = qk, .out = b.q + (r * H * qk + nope) * 2, .o_row = H * qk, .o_head = qk } else .{ .x = b.q + (r * H * qk + nope) * 2, .x_row = H * qk, .x_head = qk, .out = b.qa + (r * H * kw + lw) * 2, .o_row = H * kw, .o_head = kw };
+-        try ops.rope(&o.m.ling, o.s, qr, sg.rows, H, rp, g.freq, g.rope_scale); // scale 1: the plain rope's bits
+-        try ops.rope(&o.m.ling, o.s, .{ .x = b.kv + (r * kvs + lw) * 2, .x_row = kvs, .x_head = 0, .out = b.lat + (r * kw + lw) * 2, .o_row = kw, .o_head = 0 }, sg.rows, 1, rp, g.freq, g.rope_scale);
++        try turn(o, st, qr, sg.rows, H, rp, g); // scale 1: the plain rope's bits
++        try turn(o, st, .{ .x = b.kv + (r * kvs + lw) * 2, .x_row = kvs, .x_head = 0, .out = b.lat + (r * kw + lw) * 2, .o_row = kw, .o_head = 0 }, sg.rows, 1, rp, g);
+         // a split cache is written by pages: this rank's chunks to theirs, other ranks' rows to the spare page
+         const t: latent.Table = if (split != null) .{ .pt = g.table, .ps = latent.chunk * st.row } else .{};
+         const lat = b.lat + r * kw * 2;
+@@ -141,3 +144,9 @@ fn splitAttention(o: Ops, b: *const state.Buffers, g: *const graph.Graph, mi: us
+     }
+ }
+ 
++/// The rope on a segment's rows: at their own time, height and width while a picture prompt runs, else from `rp`.
++fn turn(o: anytype, st: anytype, v: ops.RopeRows, rows: usize, heads: usize, rp: u64, g: anytype) !void {
++    if (st.rope3 != 0)
++        return ops.rope3(&o.m.ling, o.s, v, rows, heads, st.rope3 + st.pos * 4, st.rope3_n, g.freq, g.rope_scale);
++    try ops.rope(&o.m.ling, o.s, v, rows, heads, rp, g.freq, g.rope_scale);
++}
+diff --git a/zig/src/families/ling/cuda.zig b/zig/src/families/ling/cuda.zig
+index 80ebbb2e20..ef2cec5b49 100644
+--- a/zig/src/families/ling/cuda.zig
++++ b/zig/src/families/ling/cuda.zig
+@@ -14,6 +14,7 @@ pub const lanes = @import("lanes.zig");
+ pub const native = @import("native.zig");
+ pub const tp = @import("tp.zig");
+ pub const rope = @import("rope.zig");
++pub const pictures = @import("pictures.zig");
+ pub const fake_driver = @import("fake_driver.zig");
+ 
+ const Config = config.Config;
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index 304b20305c..d48238deca 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -64,8 +64,11 @@ pub const Seq = struct {
+     hd: ?fw.State = null, // the MTP layer's latent cache: every position whose next token it has read
+     hold: ?cuda.DeviceBuffer = null, // the last prompt row's final-norm row (its next token not yet known)
+     rows: u64 = 0, // the final-norm rows the next draft reads: `hold`, or the last verify's
++    media: ?pictures.Media = null, // a picture prompt's rows and positions until its prompt pass ends
+ };
+ 
++const pictures = @import("pictures.zig");
++
+ const kept = @import("kept.zig");
+ const Snap = kept.Snap;
+ 
+@@ -97,6 +100,7 @@ pub const Engine = struct {
+     dropped: std.ArrayList(u64) = .empty, // kept states dropped since the last step: rank 1 drops them first
+     graphs: ?*steps.Graphs = null, // one sequence's verify windows and MTP steps as CUDA graphs
+     mtp: ?head.Head = null, // the MTP layer as the draft head
++    vision: ?*pictures.Vision = null, // --vision: the tower (rank 0) and the rows' splice
+ 
+     /// The checkpoint at `dir` in its own format.
+     pub fn init(gpa: std.mem.Allocator, io: std.Io, d: *const cuda.Driver, ctx: *const cuda.Context, dir: []const u8, o: Options) !*Engine {
+@@ -311,6 +315,7 @@ pub const Engine = struct {
+         q.st.deinit();
+         if (q.hd) |*h| h.deinit();
+         if (q.hold) |*b| b.free();
++        if (q.media) |*m| m.deinit();
+         e.gpa.destroy(q);
+         e.seqs.items[slot] = null;
+     }
+@@ -339,6 +344,7 @@ pub const Engine = struct {
+             sh.top_k = s.top_k;
+         }
+         try e.send(.begin, sh, &.{});
++        pictures.clear(e);
+         try e.cur.st.reset(e.stream);
+         if (e.cur.hd) |*h| try h.reset(e.stream);
+     }
+@@ -389,6 +395,7 @@ pub const Engine = struct {
+         steps.eager(e.graphs, rows, true); // the prompt path's scratch may move: graphs are captured again after it
+         const seg = [_]fw.Seg{.{ .st = &e.cur.st, .row0 = 0, .rows = rows }};
+         try f.embed(@ptrCast(ids[0..rows]));
++        try pictures.splice(e, e.bp.x, at, rows);
+         try f.stack(&seg);
+         try f.final(rows);
+         var first: ?u32 = null;
+@@ -400,6 +407,7 @@ pub const Engine = struct {
+         }
+         try e.absorbPrompt(part[0..rows], at);
+         try f.commit(&e.cur.st, rows);
++        if (stop == len) try pictures.done(e);
+         return .{ .at = stop, .first = first };
+     }
+ 
+diff --git a/zig/src/families/ling/host_test.zig b/zig/src/families/ling/host_test.zig
+index f28502e8d1..2f3d5c3e32 100644
+--- a/zig/src/families/ling/host_test.zig
++++ b/zig/src/families/ling/host_test.zig
+@@ -14,6 +14,7 @@ test {
+     _ = @import("kda.zig");
+     _ = @import("mla.zig");
+     _ = @import("mla_rope_test.zig");
++    _ = @import("vision_rope.zig");
+ }
+ 
+ test "the float64 oracle handles tiny's null SwiGLU lists" {
+diff --git a/zig/src/families/ling/lanes.zig b/zig/src/families/ling/lanes.zig
+index cd19e0159c..345defcb25 100644
+--- a/zig/src/families/ling/lanes.zig
++++ b/zig/src/families/ling/lanes.zig
+@@ -189,11 +189,15 @@ pub const Lanes = struct {
+         l.held_n = 0;
+         try self.e.begin(s.sampling);
+         s.cached = 0;
++        if (s.images.len > 0) { // the tower's rows and the prompt's 3D positions; no kept state holds them
++            try @import("pictures.zig").begin(self.e, @backingInt(@import("tp.zig").Kind.vision), ids, s.images);
++            return null;
++        }
+         return self.resumeFrom(s, ids.len);
+     }
+ 
+     fn marksOf(s: *lanes.Stream) ?engine.Marks {
+-        return if (s.reuse.marks.len == 0) null else .{ .at = s.reuse.marks, .ctx = s, .call = keptAt };
++        return if (s.reuse.marks.len == 0 or s.images.len > 0) null else .{ .at = s.reuse.marks, .ctx = s, .call = keptAt };
+     }
+ 
+     /// The stream's kept state, where its prompt pass starts (null: none, or no longer held).
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 521222c446..95290131db 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -33,8 +33,13 @@ pub const Options = struct {
+     mtp_window: u32 = 0, // TF_LING_MTP_WINDOW
+     draft_vocab: u32 = 0, // TF_LING_DRAFT_VOCAB
+     graphs: bool = true, // TF_LING_GRAPHS
++    vision: ?pictures.Limits = null, // --vision: pictures and video through the tower (pictures.zig)
+ };
+ 
++const pictures = @import("pictures.zig");
++/// The tower's device bytes on rank 0 beside the text weights.
++pub const visionBytes = pictures.visionBytes;
++
+ const mtp_default = @import("mtp.zig").default_drafts;
+ 
+ /// The server's reading of this rank's room after its load (the budget streams are admitted by); null if unreadable.
+@@ -56,6 +61,7 @@ pub const Loaded = struct {
+     lone: ?LoneRun = null,
+     target: *engine.Engine, // the prompt cache keeps this engine's states (snap_*)
+     peer_room: ?Peer = null, // rank 0: the server admits streams by this when it is smaller than its own
++    vision: ?*pictures.Vision = null, // --vision: what the server's image and video requests reach
+ };
+ 
+ /// Positions a sequence holds: `context` plus a verify window, a multiple of 64.
+@@ -64,7 +70,14 @@ pub fn capacity(context: usize) usize {
+ }
+ 
+ /// What a rank owns: the engine, rank 0's lanes, and at TP=2 the group and the steps' link.
+-const Owned = struct { gpa: std.mem.Allocator, e: *engine.Engine, lanes: ling_lanes.Lanes = undefined, group: ?cuda.tp_group.Group = null, link: ?tp.Link = null };
++const Owned = struct {
++    gpa: std.mem.Allocator,
++    e: *engine.Engine,
++    lanes: ling_lanes.Lanes = undefined,
++    group: ?cuda.tp_group.Group = null,
++    link: ?tp.Link = null,
++    vision: ?*pictures.Vision = null,
++};
+ 
+ /// `explain` words this family's open refusals too (where to set the rank, the world and the id).
+ pub const explains_open = true;
+@@ -164,6 +177,9 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         .graphs = o.graphs,
+     });
+     errdefer own.e.deinit();
++    if (o.vision) |lim| own.vision = try pictures.Vision.load(gpa, io, ctx.d, own.e.stream, dir, lim, p.rank);
++    errdefer if (own.vision) |v| v.deinit();
++    own.e.vision = own.vision;
+     var peer: ?Peer = null;
+     if (own.group) |*g| {
+         try tp.roce(g, gpa, io, ctx.d, own.e.stream);
+@@ -193,11 +209,13 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         .backend = own.lanes.backend(),
+         .facts = own.lanes.facts(),
+         .rows = ling_lanes.max_rows,
+-        .stream_bytes = own.e.seqBytes(),
++        .stream_bytes = own.e.seqBytes() +
++            if (o.vision) |l| pictures.seqBytes(l, own.e.c.hidden, capacity(o.context)) else 0,
+         .ctx = own,
+         .deinit = close,
+         .target = own.e,
+         .peer_room = peer,
++        .vision = own.vision,
+     };
+ }
+ 
+@@ -253,6 +271,7 @@ fn close(ptr: *anyopaque) void {
+ 
+ /// What a rank owns, freed by rank 0's close and by a follower before it leaves.
+ fn release(own: *Owned) void {
++    if (own.vision) |v| v.deinit();
+     own.e.deinit();
+     if (own.link) |*l| l.deinit();
+     if (own.group) |*g| g.close();
+diff --git a/zig/src/families/ling/ops.zig b/zig/src/families/ling/ops.zig
+index 4835eed3a3..332c9ab16c 100644
+--- a/zig/src/families/ling/ops.zig
++++ b/zig/src/families/ling/ops.zig
+@@ -19,6 +19,8 @@ pub const Kernels = struct {
+     mla: mla.Mla,
+     moe: cuda.moe_glue.MoeGlue,
+     act: cuda.Module,
++    mrope: cuda.Module, // ling_rope3: Ling-3.2's rope at per-row 3D positions
++    rope3_fn: cuda.Function,
+     swiglu: [2]cuda.Function, // 512 and 64 blocks, min(silu(g), L) * clip(u, -L, L)
+     attn: Attn = .k16w, // TF_LING_ATTN: how decode attention reads the latent cache
+ 
+@@ -31,11 +33,15 @@ pub const Kernels = struct {
+         k.act = try cuda.Module.load(d, cuda.kernels.ling_act);
+         errdefer k.act.unload();
+         k.swiglu = .{ try k.act.function("tf_ling_swiglu_512"), try k.act.function("tf_ling_swiglu_64") };
++        k.mrope = try cuda.Module.load(d, cuda.kernels.ling_rope3);
++        errdefer k.mrope.unload();
++        k.rope3_fn = try k.mrope.function("tf_ling_rope3");
+         k.attn = try attnOf(std.c.getenv(attn_env));
+         return k;
+     }
+ 
+     pub fn unload(k: *Kernels) void {
++        k.mrope.unload();
+         k.act.unload();
+         k.moe.unload();
+         k.mla.unload();
+@@ -94,6 +100,31 @@ pub fn rope(k: *const Kernels, stream: cuda.Stream, v: RopeRows, rows: usize, he
+     try k.mla.rope(stream, v, rows, heads, pos, inv_freq, scale);
+ }
+ 
++/// The rope at each row's own time, height and width (`pos3`: i32 [3][n] from the first row): Ling-3.2's MRoPE.
++pub fn rope3(
++    k: *const Kernels,
++    s: cuda.Stream,
++    v: RopeRows,
++    rows: usize,
++    heads: usize,
++    pos3: u64,
++    n: usize,
++    inv_freq: u64,
++    scale: f32,
++) !void {
++    if (rows == 0 or heads == 0) return;
++    var a: cuda.Args = .{};
++    const hw = @import("vision_rope.zig").hw_pairs;
++    inline for (.{ v.x, w64(v.x_row), w64(v.x_head), v.out, w64(v.o_row), w64(v.o_head) }) |x| a.add(x);
++    inline for (.{ pos3, w64(n), hw, inv_freq, scale }) |x| a.add(x);
++    const grid: cuda.launch.Dim3 = .{ .x = @intCast(rows), .y = @intCast(heads) };
++    try cuda.launch.launch(k.rope3_fn, .{ .grid = grid, .block = .{ .x = rope_width / 2 } }, s, &a);
++}
++
++fn w64(v: usize) i64 {
++    return @intCast(v);
++}
++
+ /// latent.attention with roped keys in the form `k.attn` picks, then the merge eight chunks ahead (GLM's for `tiles`).
+ pub fn attention(
+     k: *const Kernels,
+diff --git a/zig/src/families/ling/pictures.zig b/zig/src/families/ling/pictures.zig
+new file mode 100644
+index 0000000000..31a0a5f3a4
+--- /dev/null
++++ b/zig/src/families/ling/pictures.zig
+@@ -0,0 +1,243 @@
++//! Ling-3.2's pictures and video on the server: the shared Qwen tower on rank 0, its rows sent to the other rank,
++//! the prompt's time, height and width positions for the MLA rope, and the rows spliced into the prompt's embedding.
++const std = @import("std");
++const cuda = @import("cuda");
++const core = @import("core");
++const lanes = @import("lanes");
++const shared = @import("qwen_vision");
++const lv = @import("vision_rope.zig");
++
++const vl = core.qwen_vl;
++pub const Limits = shared.media.Limits;
++pub const Media = shared.media.Media;
++pub const Run = shared.media.Run;
++
++pub const hw_pairs = lv.hw_pairs;
++
++/// The newline id the processor writes after each picture: tokenizer.json's byte-level "\n" ("Ċ").
++pub fn newline(text: []const u8) ?u32 {
++    const at = std.mem.indexOf(u8, text, "\"\u{10a}\":") orelse return null;
++    var it = std.mem.tokenizeAny(u8, text[at + 5 ..], " ,}\n");
++    return std.fmt.parseInt(u32, it.next() orelse return null, 10) catch null;
++}
++
++fn read(a: std.mem.Allocator, io: std.Io, dir: []const u8, name: []const u8) ![]u8 {
++    return std.Io.Dir.cwd().readFileAlloc(io, try std.fs.path.join(a, &.{ dir, name }), a, .limited(1 << 26));
++}
++
++fn id(o: std.json.Value, k: []const u8) !u32 {
++    if (o != .object) return error.UnsupportedQwenVision;
++    const v = o.object.get(k) orelse return error.UnsupportedQwenVision;
++    return if (v == .integer and v.integer >= 0) @intCast(v.integer) else error.UnsupportedQwenVision;
++}
++
++/// The checkpoint's processor (config.json, preprocessor_config.json) and the shared tower's settings for Ling.
++const Settings = struct { vc: vl.Config, tower: shared.Config, root: std.json.Value };
++
++fn settings(ar: std.mem.Allocator, io: std.Io, dir: []const u8) !Settings {
++    const config = try read(ar, io, dir, "config.json");
++    const pre = read(ar, io, dir, "preprocessor_config.json") catch return error.NoVisionTower;
++    const vc = (try vl.Config.parse(ar, config, pre, null)) orelse return error.NoVisionTower;
++    if (vc.patch != shared.patch or vc.temporal != shared.temporal or vc.merge != shared.merge)
++        return error.UnsupportedQwenVision;
++    const root = try std.json.parseFromSliceLeaky(std.json.Value, ar, config, .{});
++    const text = if (root == .object) root.object.get("text_config") orelse root else root;
++    return .{ .vc = vc, .tower = lv.tower(shared.Config, vc, try id(text, "hidden_size")), .root = root };
++}
++
++pub const Vision = struct {
++    pub const template_wraps = true; // the template writes vision_start and vision_end around the image token
++    pub const part_type = "image";
++    pub const video_part_type = "video"; // the template refuses any part type but image, video and text
++    pub const video_time_first = true; // "<t seconds>" before each pair's vision_start
++    pub const video = vl.video;
++    a: std.mem.Allocator,
++    io: std.Io,
++    tower: ?*shared.Tower,
++    module: ?cuda.Module,
++    processor: vl.Config,
++    encoder: shared.media.Encoder,
++    limits: Limits,
++    marks: struct { open: u32, image: u32, close: u32 },
++    mark_ids: [3]u32,
++    video_ids: ?[3]u32, // video_start, video_pad, video_end
++    after_image: ?u32, // the newline after each picture's vision_end
++
++    /// The processor from `dir`'s files, the tower from `dir`/vision on rank 0; other ranks only splice rows.
++    pub fn load(
++        a: std.mem.Allocator,
++        io: std.Io,
++        d: *const cuda.Driver,
++        s: cuda.Stream,
++        dir: []const u8,
++        limits: Limits,
++        rank: usize,
++    ) !*Vision {
++        try shared.media.checkLimits(limits);
++        var arena = std.heap.ArenaAllocator.init(a);
++        defer arena.deinit();
++        const ar = arena.allocator();
++        const t0 = try settings(ar, io, dir);
++        const vc = t0.vc;
++        const c = t0.tower;
++        const vs = try id(t0.root, "video_start_token_id");
++        const ve = try id(t0.root, "video_end_token_id");
++        const nl = newline(try read(ar, io, dir, "tokenizer.json")) orelse return error.UnsupportedQwenVision;
++        const self = try a.create(Vision);
++        errdefer a.destroy(self);
++        const tdir = try std.fs.path.join(ar, &.{ dir, "vision" });
++        const t = if (rank == 0) try shared.Tower.load(a, io, d, s, tdir, c) else null;
++        errdefer if (t) |x| x.deinit();
++        var module: ?cuda.Module = if (t == null) try cuda.Module.load(d, cuda.kernels.qwen_vision) else null;
++        errdefer if (module) |*m| m.unload();
++        const splice_fn = try (if (t) |x| &x.mod else &module.?).function("tf_qv_splice");
++        const vid: ?[3]u32 = if (vc.video_token != null and limits.max_videos > 0) .{ vs, vc.video_token.?, ve } else null;
++        self.* = .{
++            .a = a,
++            .io = io,
++            .tower = t,
++            .module = module,
++            .processor = lv.processor(vc),
++            .limits = limits,
++            .marks = .{ .open = vc.vision_start, .image = vc.image_token, .close = vc.vision_end },
++            .mark_ids = .{ vc.vision_start, vc.image_token, vc.vision_end },
++            .video_ids = vid,
++            .after_image = nl,
++            .encoder = .{ .ctx = self, .config = c, .driver = d, .stream = s, .splice = splice_fn, .encode = encode },
++        };
++        return self;
++    }
++
++    fn encode(ptr: *anyopaque, pixels: []const f32, grids: []const shared.Grid, out: u64) anyerror!void {
++        const self: *Vision = @ptrCast(@alignCast(ptr));
++        try (self.tower orelse return error.FollowerCannotEncode).encode(pixels, grids, out);
++    }
++
++    pub fn deinit(v: *Vision) void {
++        if (v.tower) |t| t.deinit();
++        if (v.module) |*m| m.unload();
++        v.a.destroy(v);
++    }
++
++    pub fn prepare(v: *Vision, a: std.mem.Allocator, bytes: []const u8, max_tokens: u32) !vl.geometry.Prepared {
++        if (max_tokens == 0 or max_tokens > v.limits.image_tokens) return error.BadImageLimits;
++        return vl.geometry.prepare(v.io, a, bytes, v.processor, @min(max_tokens, shared.max_patches / 4));
++    }
++
++    /// A clip's sampled frames as pairs (at most 32 frames), each pair within one tower call's patches.
++    pub fn prepareVideo(v: *const Vision, a: std.mem.Allocator, s: video.Source, max_tokens: u32, max_frames: u32) !video.Prepared {
++        const most = @min(max_frames, lv.video_frames);
++        const pairs = ((try video.sample(a, s, most)).len + 1) / 2;
++        return video.prepare(a, s, v.processor, @intCast(@min(max_tokens, pairs * (shared.max_patches / 4))), most);
++    }
++
++    pub fn explain(err: anyerror) ?[]const u8 {
++        return switch (err) {
++            error.BadImageLimits, error.BadImageCount => "image or video count or rows exceed the configured limits",
++            error.QwenVideoUnsupported => "videos are off on this server",
++            error.BadImageGrid, error.BadImagePatches, error.BadImagePlaceholders => "image rows do not match the prompt",
++            error.NoVisionTower => "--vision: this Ling checkpoint has no vision/ tower or preprocessor_config.json",
++            error.UnsupportedQwenVision => "unsupported Ling vision configuration",
++            else => vl.geometry.problem(err),
++        };
++    }
++};
++
++/// Device bytes a sequence's pictures take at most: the rows, and the plan's source rows and positions.
++pub fn seqBytes(l: Limits, hidden: usize, capacity: usize) u64 {
++    return shared.media.maxRows(l) * hidden * 2 + 16 * capacity;
++}
++
++/// The tower's device bytes on rank 0 (weights and one call's scratch); 0 elsewhere or without a tower.
++pub fn visionBytes(a: std.mem.Allocator, io: std.Io, dir: []const u8, rank: u32, _: u32) !u64 {
++    if (rank != 0) return 0;
++    var arena = std.heap.ArenaAllocator.init(a);
++    defer arena.deinit();
++    const s = settings(arena.allocator(), io, dir) catch |err| return if (err == error.OutOfMemory) err else 0;
++    return shared.Tower.weightBytes(s.tower) + shared.Tower.scratchBytes(s.tower, shared.max_patches);
++}
++
++/// Rank 0 at a prompt's opening: the tower encodes its pictures, the plan and rows go to the other rank.
++pub fn begin(e: anytype, kind: u32, ids: []const u32, images: []const lanes.stream.Image) !void {
++    const v = e.vision orelse return error.BadImageCount;
++    var m = try Media.init(v.a, v.encoder, ids, images, v.limits, 0);
++    errdefer m.deinit();
++    const words = try v.a.alloc(u32, 3 * m.plan.runs.len);
++    defer v.a.free(words);
++    for (m.plan.runs, 0..) |r, i| words[3 * i ..][0..3].* = .{ r.at, r.gh, r.gw };
++    try e.sendOn(e.slot, .{ .kind = kind, .a = ids.len }, words);
++    if (e.link) |l| try l.rows(m.features.ptr, m.plan.rows * m.width * 2);
++    take(e, m);
++}
++
++/// The other rank's side of `begin`: the plan from rank 0's words, its rows from rank 0's broadcast.
++pub fn follow(e: anytype, n: usize, words: []const u32) !void {
++    const v = e.vision orelse return error.BadImageCount;
++    if (words.len == 0 or words.len % 3 != 0) return error.BadImageCount;
++    const runs = try v.a.alloc(Run, words.len / 3);
++    defer v.a.free(runs);
++    for (runs, 0..) |*r, i| r.* = .{ .at = words[3 * i], .gh = words[3 * i + 1], .gw = words[3 * i + 2] };
++    var m = try Media.allocate(try shared.media.Plan.init(v.a, n, runs, v.limits), v.encoder);
++    errdefer m.deinit();
++    if (e.link) |l| try l.rows(m.features.ptr, m.plan.rows * m.width * 2);
++    take(e, m);
++}
++
++/// The sequence takes the plan: its positions while the prompt runs, its delta after (backbone and MTP layer).
++fn take(e: anytype, m: Media) void {
++    clear(e);
++    e.cur.media = m;
++    const p = &e.cur.media.?;
++    for ([_]?*@TypeOf(e.cur.st){ &e.cur.st, if (e.cur.hd) |*h| h else null }) |x| if (x) |st| {
++        st.rope3 = p.rope.ptr;
++        st.rope3_n = p.plan.src.len;
++        st.rope_shift = p.plan.delta;
++    };
++}
++
++/// The prompt's rows into `x` (embedding rows `at` .. `at + rows`), when the sequence holds pictures.
++pub fn splice(e: anytype, x: u64, at: usize, rows: usize) !void {
++    if (e.cur.media) |*m| try m.view().inject(e.stream, x, at, rows, 1);
++}
++
++/// The prompt pass is done: the rows are freed; later tokens keep the delta.
++pub fn done(e: anytype) !void {
++    var m = e.cur.media orelse return;
++    try e.stream.synchronize();
++    m.deinit();
++    e.cur.media = null;
++    e.cur.st.rope3 = 0;
++    if (e.cur.hd) |*h| h.rope3 = 0;
++}
++
++/// A fresh sequence: no pictures, the plain rope.
++pub fn clear(e: anytype) void {
++    if (e.cur.media) |*m| {
++        cuda.completion.drain(e.d, e.stream, "a Ling picture prompt's rows did not drain");
++        m.deinit();
++    }
++    e.cur.media = null;
++    for ([_]?*@TypeOf(e.cur.st){ &e.cur.st, if (e.cur.hd) |*h| h else null }) |x| if (x) |st| {
++        st.rope3 = 0;
++        st.rope_shift = 0;
++    };
++}
++
++test "Ling pictures: the shared plan's positions equal get_rope_index's, and the newline id reads from the vocab" {
++    const a = std.testing.allocator;
++    const img: u32 = 157157;
++    var ids: [5 + 64 + 3]u32 = @splat(7);
++    for (ids[5..69]) |*x| x.* = img;
++    var p: [3][ids.len]i32 = undefined;
++    const delta = try lv.positions(&ids, img, 156909, &.{.{ .h = 16, .w = 16 }}, 2, .{ &p[0], &p[1], &p[2] });
++    var plan = try shared.media.Plan.init(a, ids.len, &.{.{ .at = 5, .gh = 16, .gw = 16 }}, .{});
++    defer plan.deinit();
++    try std.testing.expectEqual(delta, plan.delta);
++    for (0..3) |k| try std.testing.expectEqualSlices(i32, &p[k], plan.pos[k * ids.len ..][0..ids.len]);
++    for (0..32) |i| {
++        const want: u2 = if (i < hw_pairs) 1 + @as(u2, @intCast(i & 1)) else 0; // the kernel's rule
++        try std.testing.expectEqual(want, @backingInt(lv.axis(i, .{ 8, 12, 12 })));
++    }
++    try std.testing.expectEqual(@as(?u32, 198), newline("{\"model\":{\"vocab\":{\"!\":0,\"\u{10a}\": 198,\"x\":1}}}"));
++    try std.testing.expectEqual(@as(?u32, null), newline("{}"));
++}
+diff --git a/zig/src/families/ling/state.zig b/zig/src/families/ling/state.zig
+index df44b6ec85..30b4bb6a30 100644
+--- a/zig/src/families/ling/state.zig
++++ b/zig/src/families/ling/state.zig
+@@ -288,6 +288,9 @@ pub const State = struct {
+     gpa: std.mem.Allocator,
+     capacity: usize,
+     rope_base: u32 = 0, // positions the rope adds past the cache's (a check's long-position probe; 0 when serving)
++    rope_shift: i32 = 0, // a picture prompt's rope delta: positions after its pictures move by it (0: text)
++    rope3: u64 = 0, // i32 [3][rope3_n]: each prompt position's time, height and width while a picture prompt runs
++    rope3_n: usize = 0,
+     pos: usize = 0,
+     pending: usize = 0, // rows of the last forward until its commit
+     prompt: bool = false, // whether those rows were prompt rows (their KDA states already committed)
+diff --git a/zig/src/families/ling/tp.zig b/zig/src/families/ling/tp.zig
+index 291bfc8144..d6db9ba479 100644
+--- a/zig/src/families/ling/tp.zig
++++ b/zig/src/families/ling/tp.zig
+@@ -21,6 +21,7 @@ pub const Kind = enum(u32) {
+     idle,
+     end,
+     draft,
++    vision, // a picture prompt's plan (at, gh, gw a picture or frame pair), then its rows by broadcast
+ };
+ 
+ /// This rank's place: TF_LING_RANK of TF_LING_WORLD (both unset: one GPU).
+@@ -75,7 +76,7 @@ pub fn follow(e: *engine.Engine, io: std.Io) !void {
+     while (true) {
+         const step = try l.receive();
+         const h = step.h;
+-        if (h.kind < 1 or h.kind > @backingInt(Kind.draft)) return error.BadStep;
++        if (h.kind < 1 or h.kind > @backingInt(Kind.vision)) return error.BadStep;
+         const kind: Kind = @fromBackingInt(@intCast(h.kind));
+         switch (kind) {
+             .drop, .idle, .end, .shared, .release => {},
+@@ -109,6 +110,7 @@ pub fn follow(e: *engine.Engine, io: std.Io) !void {
+                 if (h.a > engine.max_drafts) return error.BadStep;
+                 try e.draft(step.ids, @intCast(h.a), out[0..@intCast(h.a)]);
+             },
++            .vision => try @import("pictures.zig").follow(e, @intCast(h.a), step.ids),
+             .keep_state => if (try e.keepState() != h.a) return error.RanksOutOfStep,
+             .drop => for (step.ids) |id| e.dropState(id),
+             .release => e.release(h.slot),
+diff --git a/zig/src/families/ling/vision_rope.zig b/zig/src/families/ling/vision_rope.zig
+new file mode 100644
+index 0000000000..cec504328a
+--- /dev/null
++++ b/zig/src/families/ling/vision_rope.zig
+@@ -0,0 +1,116 @@
++//! Ling-3.2's pictures and video in the text model: the shared Qwen tower's settings for its checkpoint, and the
++//! 3D rope positions transformers' get_rope_index gives a prompt's tokens.
++const std = @import("std");
++
++/// One picture, or one pair of video frames, as the tower saw it: its height and width in 16-pixel patches.
++pub const Grid = struct { h: u32, w: u32 };
++
++pub const Axis = enum(u2) { t, h, w };
++
++/// The checkpoint's video sampling: two frames a second, 4 to 32 frames, 43,008 to 174,080 pixels a frame.
++pub const video_pixels = [2]u64{ 43008, 174080 };
++pub const video_frames: u32 = 32;
++/// The rope pairs that read height and width (mrope_section [8, 12, 12]): the MRoPE kernel's `hw`.
++pub const hw_pairs: c_int = 24;
++
++/// The checkpoint's image processor with Ling's video bounds; an odd frame count repeats the last frame.
++pub fn processor(c: anytype) @TypeOf(c) {
++    var p = c;
++    p.video_min_pixels = video_pixels[0];
++    p.video_max_pixels = video_pixels[1];
++    p.video_pad_frames = true;
++    return p;
++}
++
++/// The position a rope frequency pair reads. Ling's "video rope" gives the first height + width pairs to height and
++/// width in turn, starting with height, and the last pairs to time (mrope_section [8, 12, 12]: 24 then 8).
++pub fn axis(pair: usize, section: [3]u32) Axis {
++    if (pair < section[1] + section[2]) return if (pair % 2 == 0) .h else .w;
++    return .t;
++}
++
++/// The shared Qwen tower's settings for Ling. Its merger has no projection of its own; the checkpoint's
++/// `linear_proj` (merged width to the text width, GELU, text width to text width) runs as the merger's two Linears.
++pub fn tower(comptime Config: type, vc: anytype, text_hidden: usize) Config {
++    return .{
++        .hidden = vc.hidden,
++        .heads = vc.heads,
++        .depth = vc.depth,
++        .intermediate = vc.intermediate,
++        .out_hidden = text_hidden,
++        .merger_mid = text_hidden,
++        .image_token = vc.image_token,
++        .vision_start = vc.vision_start,
++        .vision_end = vc.vision_end,
++        .video_token = vc.video_token,
++    };
++}
++
++/// get_rope_index for one prompt: each token's time, height and width positions into `pos`. Every run of picture
++/// or video tokens holds one grid's merged tokens, in order. Text after a grid moves on by its longer merged side.
++/// Returns the delta later tokens add to their index.
++pub fn positions(ids: []const u32, image: u32, video: u32, grids: []const Grid, merge: u32, pos: [3][]i32) !i64 {
++    for (pos) |p| if (p.len != ids.len) return error.BadVisionSpans;
++    var cur: i64 = 0;
++    var i: usize = 0;
++    var g: usize = 0;
++    while (i < ids.len) {
++        if (ids[i] != image and ids[i] != video) {
++            for (pos) |p| p[i] = @intCast(cur);
++            cur += 1;
++            i += 1;
++            continue;
++        }
++        if (g == grids.len) return error.BadVisionSpans;
++        const gh: usize = grids[g].h / merge;
++        const gw: usize = grids[g].w / merge;
++        if (gh == 0 or gw == 0 or i + gh * gw > ids.len) return error.BadVisionSpans;
++        for (0..gh * gw) |k| {
++            if (ids[i + k] != ids[i]) return error.BadVisionSpans;
++            pos[0][i + k] = @intCast(cur);
++            pos[1][i + k] = @intCast(cur + @as(i64, @intCast(k / gw)));
++            pos[2][i + k] = @intCast(cur + @as(i64, @intCast(k % gw)));
++        }
++        i += gh * gw;
++        if (i < ids.len and ids[i] == ids[i - 1]) return error.BadVisionSpans; // a run longer than its grid
++        cur += @intCast(@max(gh, gw));
++        g += 1;
++    }
++    if (g != grids.len) return error.BadVisionSpans;
++    return cur - @as(i64, @intCast(ids.len));
++}
++
++test "Ling vision: rope pairs split 8 time, 12 height and 12 width, height first" {
++    var n = [_]usize{ 0, 0, 0 };
++    for (0..32) |p| n[@backingInt(axis(p, .{ 8, 12, 12 }))] += 1;
++    try std.testing.expectEqual([_]usize{ 8, 12, 12 }, n);
++    try std.testing.expectEqual(Axis.h, axis(0, .{ 8, 12, 12 }));
++    try std.testing.expectEqual(Axis.w, axis(23, .{ 8, 12, 12 }));
++    try std.testing.expectEqual(Axis.t, axis(24, .{ 8, 12, 12 }));
++}
++
++test "Ling vision: a 256-pixel picture's positions and delta match get_rope_index" {
++    const img: u32 = 157157;
++    var ids: [5 + 64 + 3]u32 = @splat(7);
++    for (ids[5..69]) |*x| x.* = img;
++    var p: [3][ids.len]i32 = undefined;
++    const delta = try positions(&ids, img, 156909, &.{.{ .h = 16, .w = 16 }}, 2, .{ &p[0], &p[1], &p[2] });
++    try std.testing.expectEqual(@as(i64, -56), delta); // the reference's rope delta for red.png
++    try std.testing.expectEqual([3]i32{ 4, 4, 4 }, .{ p[0][4], p[1][4], p[2][4] });
++    try std.testing.expectEqual([3]i32{ 5, 5, 6 }, .{ p[0][6], p[1][6], p[2][6] });
++    try std.testing.expectEqual([3]i32{ 5, 12, 12 }, .{ p[0][68], p[1][68], p[2][68] });
++    try std.testing.expectEqual([3]i32{ 13, 13, 13 }, .{ p[0][69], p[1][69], p[2][69] });
++}
++
++test "Ling vision: video frame pairs split by timestamps each start at the running position" {
++    const vid: u32 = 156909;
++    var ids: [4 * 65]u32 = @splat(vid);
++    for (0..4) |f| ids[f * 65] = 9; // "<0.2 seconds>" and the like
++    var p: [3][ids.len]i32 = undefined;
++    const g: Grid = .{ .h = 16, .w = 16 };
++    const delta = try positions(&ids, 157157, vid, &.{ g, g, g, g }, 2, .{ &p[0], &p[1], &p[2] });
++    try std.testing.expectEqual(@as(i64, -224), delta); // the reference's rope delta for the clip
++    try std.testing.expectEqual(@as(i32, 10), p[0][65 + 1]); // second pair: 1 + 8 + 1
++    const short = positions(&ids, 157157, vid, &.{ g, g, g }, 2, .{ &p[0], &p[1], &p[2] });
++    try std.testing.expectError(error.BadVisionSpans, short);
++}
+diff --git a/zig/src/native/cuda_vision_offer.zig b/zig/src/native/cuda_vision_offer.zig
+index 7f1cce5872..a656ca8316 100644
+--- a/zig/src/native/cuda_vision_offer.zig
++++ b/zig/src/native/cuda_vision_offer.zig
+@@ -25,6 +25,7 @@ pub fn offer(v: anytype, open: ?api.VisionOpen) ?api.Vision {
+     const wrap: ?[2]u32 = if (@hasDecl(T, "template_wraps")) null else .{ x.marks.open, x.marks.close };
+     var out: api.Vision = .{ .ctx = x, .prepare = prepare, .image_token = x.marks.image, .markers = &x.mark_ids, .wrap = wrap, .image_tokens = x.limits.image_tokens, .max_images = x.limits.max_images, .image_share = if (open) |o| o.image_share else .request, .explain = T.explain };
+     if (comptime @hasDecl(T, "part_type")) out.part_type = T.part_type; // the template's name for an image part
++    if (comptime @hasField(T, "after_image")) out.after_image = x.after_image; // Ling-3.2's newline after a picture
+     if (comptime T == nemotron.native.vision.Vision) {
+         // video: the checkpoint's temporal projection, and a reserved token for the template's `<video>`
+         if (x.cfg.video_temporal == 2 and x.marks.video != null) if (open) |o| {
+@@ -47,6 +48,7 @@ pub fn offer(v: anytype, open: ?api.VisionOpen) ?api.Vision {
+         // Qwen's groups: "<t seconds>" before the group's vision_start
+         if (comptime @hasDecl(T, "video_time_first")) out.video.?.time_first = vm[1];
+         if (comptime @hasDecl(T, "video_groups_replace_markers")) out.video.?.groups_replace_markers = true;
++        if (comptime @hasDecl(T, "video_part_type")) out.video.?.part_type = T.video_part_type; // the template's name for a video part
+     };
+     return out;
+ }
+@@ -190,6 +192,7 @@ test "a Qwen tower's video groups write each pair's time before the group, in pl
+     try std.testing.expect(v.groups_replace_markers);
+     try std.testing.expectEqual(@as(u32, 9), v.video_token);
+     try std.testing.expectEqual(@as(u32, 64), v.video_tokens);
++    try std.testing.expectEqualStrings("video_url", v.part_type);
+     q.video_ids = null;
+     try std.testing.expect(offer(@as(?*Qwen, &q), .{}).?.video == null);
+ }
+diff --git a/zig/src/server/images.zig b/zig/src/server/images.zig
+index b51f408fbb..9a781ca067 100644
+--- a/zig/src/server/images.zig
++++ b/zig/src/server/images.zig
+@@ -47,7 +47,7 @@ fn megabytes(a: std.mem.Allocator, bytes: usize) error{OutOfMemory}![]const u8 {
+ const Part = struct { video: bool = false, url: []const u8, low: bool = false };
+ 
+ /// The image and video parts of normalized `messages`, in the order the template meets them.
+-fn parts(cx: *Cx, messages: Value, image_type: []const u8) errors.Refused![]const Part {
++fn parts(cx: *Cx, messages: Value, image_type: []const u8, video_type: []const u8) errors.Refused![]const Part {
+     var out: std.ArrayList(Part) = .empty;
+     if (messages != .array) return out.items;
+     for (messages.array) |m| {
+@@ -60,7 +60,7 @@ fn parts(cx: *Cx, messages: Value, image_type: []const u8) errors.Refused![]cons
+                 const iu = p.get("image_url").?;
+                 const detail = iu.get("detail");
+                 try out.append(cx.a, .{ .url = iu.get("url").?.string, .low = detail != null and std.mem.eql(u8, detail.?.string, "low") });
+-            } else if (std.mem.eql(u8, kind.string, "video_url")) {
++            } else if (std.mem.eql(u8, kind.string, "video_url") or std.mem.eql(u8, kind.string, video_type)) {
+                 try out.append(cx.a, .{ .video = true, .url = p.get("video_url").?.get("url").?.string });
+             }
+         }
+@@ -198,7 +198,7 @@ pub fn expand(vision: ?api.Vision, fetch: ?Fetch, text: model_text.Text, cx: *Cx
+ /// `expand` with the request's own encoded-byte limits in place of chat's, and --vision-image-cache-mib's cache.
+ pub fn expandWith(vision: ?api.Vision, fetch: ?Fetch, text: model_text.Text, cx: *Cx, messages: Value, ids: []const u32, history_len: usize, limits: ByteLimits, cache: ?@import("image_cache.zig").Use) errors.Refused!?Expanded {
+     const v = vision orelse return null;
+-    const ps = try parts(cx, messages, v.part_type);
++    const ps = try parts(cx, messages, v.part_type, if (v.video) |o| o.part_type else "video_url");
+     var n_images: usize = 0;
+     for (ps) |p| n_images += @intFromBool(!p.video);
+     const n_videos = ps.len - n_images;
+@@ -313,6 +313,7 @@ pub fn expandWith(vision: ?api.Vision, fetch: ?Fetch, text: model_text.Text, cx:
+         } else {
+             try out_ids.append(cx.a, t);
+             try key.append(cx.a, if (after != null and image_key.isMarker(v, t)) after.? else t);
++            if (after != null and image_key.isMarker(v, t)) if (v.after_image) |n| try both(cx.a, &out_ids, &key, n);
+         }
+         if (src < history_len) hist += out_ids.items.len - before - 1;
+     }
+@@ -332,8 +333,7 @@ fn appendTime(cx: *Cx, text: model_text.Text, ids: *std.ArrayList(u32), key: *st
+ 
+ /// Appends a token to the prompt and its cache key alike.
+ pub fn both(a: std.mem.Allocator, ids: *std.ArrayList(u32), key: *std.ArrayList(u32), t: u32) !void {
+-    try ids.append(a, t);
+-    try key.append(a, t);
++    for ([_]*std.ArrayList(u32){ ids, key }) |l| try l.append(a, t);
+ }
+ 
+ /// Appends one image's rows, its engine entry and its cache words; `named`: the word before them is its marker's.
+diff --git a/zig/src/server/ling_video_test.zig b/zig/src/server/ling_video_test.zig
+new file mode 100644
+index 0000000000..c918bf53b5
+--- /dev/null
++++ b/zig/src/server/ling_video_test.zig
+@@ -0,0 +1,100 @@
++//! Ling 3.2's video parts through the chat route: OpenAI's video_url parts and plain video parts reach Ling's chat
++//! template as type video, which refuses any other type, and each becomes one video placeholder for the vision offer.
++const std = @import("std");
++const api = @import("engine_api");
++const json = @import("json");
++const messages = @import("messages.zig");
++const images = @import("images.zig");
++const HfText = @import("hf_text.zig").HfText;
++const Fixture = @import("hf_eos_fixture.zig").Fixture;
++const Cx = @import("errors.zig").Cx;
++const t = std.testing;
++
++/// Ling's render_content, as the checkpoint's chat_template.jinja writes it, around each message's content.
++const template =
++    \\{%- macro render_content(content) %}
++    \\    {%- for item in content %}
++    \\        {%- set item_type = item.type if item.type is defined else '' %}
++    \\        {%- if item_type == 'image' or (not item_type and ('image' in item or 'image_url' in item)) %}
++    \\            {{- '<|vision_start|><|image_pad|><|vision_end|>' }}
++    \\        {%- elif item_type == 'video' or (not item_type and 'video' in item) %}
++    \\            {{- '<|video_start|><|video_pad|><|video_end|>' }}
++    \\        {%- elif item_type == 'text' or (not item_type and 'text' in item) %}
++    \\            {{- item.text }}
++    \\        {%- else %}
++    \\            {{- raise_exception('Unexpected item type in content list: each item must have type image/video/text.') }}
++    \\        {%- endif %}
++    \\    {%- endfor %}
++    \\{%- endmacro %}
++    \\{%- for m in messages %}{{ render_content(m.content) }}{%- endfor %}
++;
++const tokenizer =
++    \\{"model":{"type":"BPE","vocab":{"H":0,"<|image_pad|>":9,"<|vision_start|>":10,"<|vision_end|>":11,
++    \\ "<|video_start|>":12,"<|video_pad|>":13,"<|video_end|>":14,"<|endoftext|>":127901,"<|im_end|>":127906},"merges":[]},"decoder":{"type":"Fuse"},"added_tokens":[
++    \\ {"id":9,"content":"<|image_pad|>","special":true},{"id":10,"content":"<|vision_start|>","special":true},
++    \\ {"id":11,"content":"<|vision_end|>","special":true},{"id":12,"content":"<|video_start|>","special":true},
++    \\ {"id":13,"content":"<|video_pad|>","special":true},{"id":14,"content":"<|video_end|>","special":true},
++    \\ {"id":127901,"content":"<|endoftext|>","special":true},{"id":127906,"content":"<|im_end|>","special":true}]}
++;
++const request =
++    \\[{"role": "user", "content": [{"type": "video_url", "video_url": {"url": "data:video/mp4;base64,YQ=="}},
++    \\  {"type": "video", "video": "data:video/mp4;base64,YQ=="}, {"type": "text", "text": "H"}]}]
++;
++
++fn noImage(_: *anyopaque, _: std.mem.Allocator, _: []const u8, _: u32) anyerror!api.PreparedImage {
++    return error.UnexpectedImageDecode;
++}
++fn noVideo(_: *anyopaque, _: std.mem.Allocator, _: api.VideoSource, _: u32, _: u32) anyerror!api.PreparedVideo {
++    return error.UnexpectedVideoDecode;
++}
++
++/// Ling's offer as the server sees it, with room for one video so two stop before any decode.
++fn lingVision(ctx: *anyopaque, part_type: []const u8) api.Vision {
++    return .{ .ctx = ctx, .prepare = noImage, .image_token = 9, .markers = &.{ 10, 9, 11 }, .part_type = "image", .image_tokens = 64, .max_images = 4, .video = .{ .prepare = noVideo, .video_token = 13, .group_open = 12, .group_close = 14, .markers = &.{ 12, 13, 14 }, .part_type = part_type, .video_tokens = 64, .max_videos = 1, .max_frames = 8 } };
++}
++
++test "Ling video: video_url and plain video parts render as Ling's video placeholders" {
++    var arena = std.heap.ArenaAllocator.init(t.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    var f = try Fixture.init(t.allocator, t.io, null);
++    defer f.deinit();
++    try f.tmp.dir.writeFile(t.io, .{ .sub_path = "tokenizer.json", .data = tokenizer });
++    try f.tmp.dir.writeFile(t.io, .{ .sub_path = "chat_template.jinja", .data = template });
++    var problem: []const u8 = "";
++    const hf = try HfText.load(a, t.io, f.path, null, a, &problem);
++    const text = hf.text();
++    var dummy: u8 = 0;
++    const v = lingVision(&dummy, "video");
++    var cx: Cx = .{ .a = a };
++    const normal = try messages.normalizeWith(&cx, (try json.parse(a, request)).ok, "", false, messages.Media.of(v));
++    for (normal.array[0].get("content").?.array[0..2]) |part| {
++        try t.expectEqualStrings("video", part.strField("type").?);
++        try t.expectEqualStrings("data:video/mp4;base64,YQ==", part.get("video_url").?.get("url").?.string);
++    }
++    const rendered = try text.render(a, normal, .{ .add_generation_prompt = false }, &problem);
++    try t.expectEqualStrings("<|video_start|><|video_pad|><|video_end|><|video_start|><|video_pad|><|video_end|>H", rendered.text);
++    // both parts are counted against the template's two placeholders, so the one-video limit is what refuses
++    const ids = try rendered.encode(text, a, &problem);
++    try t.expectEqualSlices(u32, &.{ 12, 13, 14, 12, 13, 14, 0 }, ids);
++    try t.expectError(error.Refused, images.expand(v, null, text, &cx, normal, ids, 0));
++    try t.expectEqualStrings("a request supports at most 1 videos", cx.message);
++}
++
++test "Ling video: a family whose template reads video_url keeps it and refuses a plain video part" {
++    var arena = std.heap.ArenaAllocator.init(t.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    var dummy: u8 = 0;
++    const media = messages.Media.of(lingVision(&dummy, "video_url"));
++    var cx: Cx = .{ .a = a };
++    const one =
++        \\[{"role": "user", "content": [{"type": "video_url", "video_url": {"url": "data:video/mp4;base64,YQ=="}}]}]
++    ;
++    const normal = try messages.normalizeWith(&cx, (try json.parse(a, one)).ok, "", false, media);
++    try t.expectEqualStrings("video_url", normal.array[0].get("content").?.array[0].strField("type").?);
++    const plain =
++        \\[{"role": "user", "content": [{"type": "video", "video": "data:video/mp4;base64,YQ=="}]}]
++    ;
++    try t.expectError(error.Refused, messages.normalizeWith(&cx, (try json.parse(a, plain)).ok, "", false, media));
++}
+diff --git a/zig/src/server/messages.zig b/zig/src/server/messages.zig
+index 4fcd624c71..a1e8fbdeea 100644
+--- a/zig/src/server/messages.zig
++++ b/zig/src/server/messages.zig
+@@ -37,6 +37,7 @@ pub const Media = struct {
+     pdfs: bool = false,
+     audio: bool = false,
+     image_type: []const u8 = "image_url", // the part type the template reads (Vision.part_type)
++    video_type: []const u8 = "video_url", // the same for a video (VideoOffer.part_type)
+     max_images: u32 = 50,
+ 
+     pub fn of(v: ?api.Vision) Media {
+@@ -44,20 +45,21 @@ pub const Media = struct {
+     }
+ 
+     pub fn ofVision(v: ?api.Vision, pdfs: bool) Media {
+-        return .{ .images = v != null, .videos = v != null and v.?.video != null, .pdfs = v != null and pdfs, .image_type = if (v) |x| x.part_type else "image_url", .max_images = if (v) |x| x.max_images else 50 };
++        return .{ .images = v != null, .videos = v != null and v.?.video != null, .pdfs = v != null and pdfs, .image_type = if (v) |x| x.part_type else "image_url", .video_type = if (v) |x| if (x.video) |o| o.part_type else "video_url" else "video_url", .max_images = if (v) |x| x.max_images else 50 };
+     }
+ };
+ 
+-/// One video part as the template and video path read it: {"type": "video_url", "video_url": {"url"}, "video": null}.
+-fn videoPart(cx: *Cx, part: Value) errors.Refused!Value {
+-    const vu = part.get("video_url") orelse return cx.refuse("video_url must contain a non-empty url string");
+-    const u = if (vu == .object) vu.get("url") else null;
++/// One video part as the template and video path read it: {"type": `kind`, "video_url": {"url"}, "video": null}.
++/// A "video" part, where the template reads that, may give its URL as a "video" string instead.
++fn videoPart(cx: *Cx, part: Value, kind: []const u8) errors.Refused!Value {
++    const plain = part.get("video_url") == null and std.mem.eql(u8, kind, "video") and part.typeIs("video");
++    const u = if (plain) part.get("video") else if (part.get("video_url")) |vu| (if (vu == .object) vu.get("url") else null) else null;
+     if (u == null or u.? != .string or u.?.string.len == 0) return cx.refuse("video_url must contain a non-empty url string");
+-    for ([_][]const u8{ "image", "images", "image_url", "input_image", "audio", "input_audio", "video" }) |k| if (json.truthyField(part, k)) return cx.refuse("video_url parts cannot contain other media");
++    for ([_][]const u8{ "image", "images", "image_url", "input_image", "audio", "input_audio", "video" }) |k| if ((!plain or !std.mem.eql(u8, k, "video")) and json.truthyField(part, k)) return cx.refuse("video_url parts cannot contain other media");
+     const inner = try json.newObject(cx.a);
+     try inner.put(cx.a, "url", u.?);
+     const out = try json.newObject(cx.a);
+-    try out.put(cx.a, "type", .{ .string = "video_url" });
++    try out.put(cx.a, "type", .{ .string = kind });
+     try out.put(cx.a, "video_url", .{ .object = inner });
+     try out.put(cx.a, "video", .null); // Qwen's template tests `'video' in item`, GLM's the type; null is no medium
+     return .{ .object = out };
+@@ -142,9 +144,9 @@ pub fn normalizeWith(cx: *Cx, messages: ?Value, late_system: []const u8, needs_u
+                     has_image = true;
+                     continue;
+                 }
+-                if (media.videos and std.mem.eql(u8, kind, "video_url")) {
++                if (media.videos and (std.mem.eql(u8, kind, "video_url") or std.mem.eql(u8, kind, media.video_type))) {
+                     if (!std.mem.eql(u8, role.?.string, "user")) return cx.refuse("video_url parts are supported only in user messages");
+-                    try parts.append(cx.a, try videoPart(cx, part));
++                    try parts.append(cx.a, try videoPart(cx, part, media.video_type));
+                     has_image = true;
+                     continue;
+                 }
+diff --git a/zig/src/server/root.zig b/zig/src/server/root.zig
+index d6b0c63e7a..607b83720c 100644
+--- a/zig/src/server/root.zig
++++ b/zig/src/server/root.zig
+@@ -250,6 +250,7 @@ test {
+     _ = @import("stream_scan_bench.zig");
+     _ = @import("stream_memory_wire_test.zig");
+     _ = @import("warm_reasoning_test.zig");
++    _ = @import("ling_video_test.zig");
+     _ = @import("warm_hidden_tools_test.zig");
+     _ = @import("warm_structured_test.zig");
+     _ = @import("warm_tool_turn_test.zig");
+diff --git a/zig/src/vision/qwen_cuda.zig b/zig/src/vision/qwen_cuda.zig
+index 44f8fc2af8..75aa97ab30 100644
+--- a/zig/src/vision/qwen_cuda.zig
++++ b/zig/src/vision/qwen_cuda.zig
+@@ -33,6 +33,7 @@ pub const Config = struct {
+     vision_start: u32,
+     vision_end: u32,
+     video_token: ?u32 = null, // a prompt holding it is refused where video is not served
++    merger_mid: usize = 0, // the merger's first Linear's width: 0 is the merged width (Ling's projector: 4,096)
+ 
+     pub fn headDim(c: Config) usize {
+         return c.hidden / c.heads;
+@@ -43,6 +44,11 @@ pub const Config = struct {
+         return c.hidden * merge * merge;
+     }
+ 
++    /// The merger's first Linear's output width.
++    pub fn mid(c: Config) usize {
++        return if (c.merger_mid == 0) c.merged() else c.merger_mid;
++    }
++
+     /// `vc` as this tower runs it; config.json's text M-RoPE must be qwen35.cu's (interleaved 11, 11, 10).
+     pub fn of(gpa: std.mem.Allocator, vc: vl.Config, config_json: []const u8) !Config {
+         const geometry = vc.patch == patch and vc.temporal == temporal and vc.merge == merge;
+@@ -266,7 +272,8 @@ pub const Tower = struct {
+         const out_hidden = c.out_hidden;
+         var n: usize = a(hidden * patch_width * 2) + a(hidden * 2) + a(grid_side * grid_side * hidden * 2);
+         n += c.depth * (4 * a(hidden * 2) + a(3 * hidden * hidden * 2) + a(3 * hidden * 2) + a(hidden * hidden * 2) + a(hidden * 2) + a(intermediate * hidden * 2) + a(intermediate * 2) + a(hidden * intermediate * 2) + a(hidden * 2));
+-        n += 2 * a(hidden * 2) + a(merged * merged * 2) + a(merged * 2) + a(out_hidden * merged * 2) + a(out_hidden * 2);
++        const mid = c.mid();
++        n += 2 * a(hidden * 2) + a(mid * merged * 2) + a(mid * 2) + a(out_hidden * mid * 2) + a(out_hidden * 2);
+         return n + a(c.headDim() / 4 * 4);
+     }
+ 
+@@ -416,9 +423,9 @@ pub const Tower = struct {
+         }
+         // merger: LayerNorm over 1152, four merge-ordered rows read as one of 4608
+         try t.go(t.f.layernorm, n, 1, 256, .{ x, t.merger_norm_w, t.merger_norm_b, h, int(hidden), eps });
+-        try mm.run(m4, merged, merged, h, t.fc1_w, acc, ws, ws_len, t.s);
+-        try t.go(t.f.bias_gelu, m4, 1, 256, .{ acc, t.fc1_b, mid, int(merged), int(0) });
+-        try mm.run(m4, out_hidden, merged, mid, t.fc2_w, acc, ws, ws_len, t.s);
++        try mm.run(m4, c.mid(), merged, h, t.fc1_w, acc, ws, ws_len, t.s);
++        try t.go(t.f.bias_gelu, m4, 1, 256, .{ acc, t.fc1_b, mid, int(c.mid()), int(0) });
++        try mm.run(m4, out_hidden, c.mid(), mid, t.fc2_w, acc, ws, ws_len, t.s);
+         try t.go(t.f.bias_cast, m4, 1, 256, .{ acc, t.fc2_b, out, int(out_hidden) });
+         try t.s.synchronize(); // the host's patch rows and tables are freed on return
+     }
+diff --git a/zig/src/vision/qwen_cuda_weights.zig b/zig/src/vision/qwen_cuda_weights.zig
+index 4036022db9..32b8462b82 100644
+--- a/zig/src/vision/qwen_cuda_weights.zig
++++ b/zig/src/vision/qwen_cuda_weights.zig
+@@ -120,9 +120,9 @@ const Reader = struct {
+         }
+         sink.merger_norm_w = try r.get(sink, "merger.norm.weight", &.{hidden});
+         sink.merger_norm_b = try r.get(sink, "merger.norm.bias", &.{hidden});
+-        sink.fc1_w = try r.linear(gpa, sink, "merger.linear_fc1.weight", .{ merged, merged });
+-        sink.fc1_b = try r.get(sink, "merger.linear_fc1.bias", &.{merged});
+-        sink.fc2_w = try r.linear(gpa, sink, "merger.linear_fc2.weight", .{ c.out_hidden, merged });
++        sink.fc1_w = try r.linear(gpa, sink, "merger.linear_fc1.weight", .{ c.mid(), merged });
++        sink.fc1_b = try r.get(sink, "merger.linear_fc1.bias", &.{c.mid()});
++        sink.fc2_w = try r.linear(gpa, sink, "merger.linear_fc2.weight", .{ c.out_hidden, c.mid() });
+         sink.fc2_b = try r.get(sink, "merger.linear_fc2.bias", &.{c.out_hidden});
+         if (r.ck.unused() != 0) return error.UnusedVisionTensors;
+     }
+diff --git a/zig/tests/ling_vision_main.zig b/zig/tests/ling_vision_main.zig
+new file mode 100644
+index 0000000000..8e07826720
+--- /dev/null
++++ b/zig/tests/ling_vision_main.zig
+@@ -0,0 +1,205 @@
++//! `tf-ling-vision <vision dir> <pack dir> <reference dir>`: Ling-3.2's tower, picture preprocessing and 3D rope
++//! positions against tools/vision_ref.py's outputs from the checkpoint's own code. The tower gate is a cosine of at
++//! least 0.999 against the fp32 reference on every case.
++const std = @import("std");
++const cuda = @import("cuda");
++const core = @import("core");
++const qv = @import("qwen_vision");
++const lv = @import("ling_vision");
++const more = @import("ling_vision_more.zig");
++
++const vl = core.qwen_vl;
++const cases = [_][]const u8{ "red", "doc", "video" };
++
++pub fn main(init: std.process.Init) !u8 {
++    const a = init.arena.allocator();
++    f32_arena = a;
++    const io = init.io;
++    const args = try init.minimal.args.toSlice(a);
++    if (args.len != 4) {
++        std.debug.print("usage: tf-ling-vision <vision dir> <pack dir> <reference dir>\n", .{});
++        return 2;
++    }
++    const ref = args[3];
++    const config = try readFile(a, io, args[2], "config.json");
++    const vc = (try vl.Config.parse(a, config, try readFile(a, io, args[2], "preprocessor_config.json"), null)) orelse
++        return error.NoVisionConfig;
++    if (vc.patch != qv.patch or vc.temporal != qv.temporal or vc.merge != qv.merge) return error.UnsupportedVision;
++    const root = try std.json.parseFromSliceLeaky(std.json.Value, a, config, .{});
++    const text_hidden: usize = @intCast(root.object.get("text_config").?.object.get("hidden_size").?.integer);
++    const c = lv.tower(qv.Config, vc, text_hidden);
++    var fail = false;
++
++    // pictures: the engine's decode, resize and patch order against the processor's pixel_values
++    for ([_][]const u8{ "red", "doc" }) |name| {
++        const png = try readFile(a, io, ref, try std.fmt.allocPrint(a, "{s}.png", .{name}));
++        const p = try vl.geometry.prepare(io, a, png, vc, qv.max_patches / 4);
++        const grid = try readNpy(a, io, ref, try std.fmt.allocPrint(a, "{s}_grid.npy", .{name}));
++        const g = i32Slice(grid.data);
++        const want = f32Slice((try readNpy(a, io, ref, try std.fmt.allocPrint(a, "{s}_pixels.npy", .{name}))).data);
++        const same = p.gh == g[1] and p.gw == g[2] and p.pixels.len == want.len;
++        std.debug.print("{s} preprocessing: grid {d}x{d} (reference {d}x{d})\n", .{ name, p.gh, p.gw, g[1], g[2] });
++        if (!same) {
++            fail = true;
++            continue;
++        }
++        const st = compare(want, p.pixels, qv.patch_width);
++        report("  pixels", st);
++        if (st.max_abs > 0.03) fail = true; // two 8-bit levels after normalising
++    }
++
++    // 3D rope positions from the reference's token ids and grids
++    for (cases) |name| {
++        const ids_raw = i32Slice((try readNpy(a, io, ref, try std.fmt.allocPrint(a, "{s}_ids.npy", .{name}))).data);
++        const want = i32Slice((try readNpy(a, io, ref, try std.fmt.allocPrint(a, "{s}_pos.npy", .{name}))).data);
++        const grids = try gridsOf(a, io, ref, name);
++        const ids = try a.alloc(u32, ids_raw.len);
++        for (ids, ids_raw) |*o, x| o.* = @intCast(x);
++        const n = ids.len;
++        const got = try a.alloc(i32, 3 * n);
++        const lg = try a.alloc(lv.Grid, grids.len);
++        for (lg, grids) |*o, g| o.* = .{ .h = g.h, .w = g.w };
++        const delta = try lv.positions(ids, vc.image_token, vc.video_token.?, lg, vc.merge, .{
++            got[0..n], got[n .. 2 * n], got[2 * n ..],
++        });
++        const same = std.mem.eql(i32, got, want);
++        const verdict = if (same) "equal" else "DIFFER";
++        std.debug.print("{s} positions: {d} tokens, delta {d}, {s}\n", .{ name, n, delta, verdict });
++        if (!same) fail = true;
++        if (!try more.layout(a, ids, grids, .{ vc.image_token, vc.video_token.? }, want)) fail = true;
++    }
++
++    var driver = try cuda.Driver.open();
++    defer driver.close();
++    var ctx = try cuda.Context.init(&driver, 0);
++    defer ctx.deinit();
++    var stream = try cuda.Stream.init(ctx.d, true);
++    defer stream.deinit();
++    const clip = f32Slice((try readNpy(a, io, ref, "video_pixels.npy")).data);
++    if (!try more.video(a, io, ref, vc, clip)) fail = true;
++    if (!try more.rope(a, ctx.d, stream)) fail = true;
++    const tower = try qv.Tower.load(init.gpa, io, ctx.d, stream, args[1], c);
++    defer tower.deinit();
++    for (cases) |name| {
++        const px = f32Slice((try readNpy(a, io, ref, try std.fmt.allocPrint(a, "{s}_pixels.npy", .{name}))).data);
++        const grids = try gridsOf(a, io, ref, name);
++        const tokens = px.len / qv.patch_width / 4;
++        var out = try cuda.DeviceBuffer.alloc(ctx.d, tokens * c.out_hidden * 2);
++        defer out.free();
++        const t0 = now(io);
++        try tower.encode(px, grids, out.ptr);
++        try ctx.synchronize();
++        const took = ms(io, t0);
++        const got16 = try a.alloc(u16, tokens * c.out_hidden);
++        try out.download(0, std.mem.sliceAsBytes(got16));
++        const got = try a.alloc(f32, got16.len);
++        for (got, got16) |*o, h| o.* = @bitCast(@as(u32, h) << 16);
++        std.debug.print("{s} tower: {d} tokens in {d:.1} ms\n", .{ name, tokens, took });
++        const f32_name = try std.fmt.allocPrint(a, "{s}_out_fp32.npy", .{name});
++        const s32 = compare(f32Slice((try readNpy(a, io, ref, f32_name)).data), got, c.out_hidden);
++        report("  against fp32", s32);
++        const bf16_name = try std.fmt.allocPrint(a, "{s}_out_bf16.npy", .{name});
++        report("  against bf16", compare(f32Slice((try readNpy(a, io, ref, bf16_name)).data), got, c.out_hidden));
++        if (s32.cosine < 0.999) fail = true;
++    }
++    std.debug.print("{s}\n", .{if (fail) "FAIL" else "PASS"});
++    return if (fail) 1 else 0;
++}
++
++fn gridsOf(a: std.mem.Allocator, io: std.Io, ref: []const u8, name: []const u8) ![]qv.Grid {
++    const g = i32Slice((try readNpy(a, io, ref, try std.fmt.allocPrint(a, "{s}_grid.npy", .{name}))).data);
++    const out = try a.alloc(qv.Grid, g.len / 3);
++    for (out, 0..) |*o, i| {
++        if (g[i * 3] != 1) return error.BadFixture; // the processor splits video into one pair a grid
++        o.* = .{ .h = @intCast(g[i * 3 + 1]), .w = @intCast(g[i * 3 + 2]) };
++    }
++    return out;
++}
++
++fn readFile(a: std.mem.Allocator, io: std.Io, dir: []const u8, name: []const u8) ![]u8 {
++    return std.Io.Dir.cwd().readFileAlloc(io, try std.fs.path.join(a, &.{ dir, name }), a, .limited(1 << 26));
++}
++
++const Stats = struct { max_abs: f64, rel: f64, cosine: f64, row_min: f64, rows: usize };
++
++/// `got` against `want`, both row-major with rows of `width`.
++fn compare(want: []const f32, got: []const f32, width: usize) Stats {
++    std.debug.assert(want.len == got.len);
++    var s: Stats = .{ .max_abs = 0, .rel = 0, .cosine = 0, .row_min = 1, .rows = got.len / width };
++    var dot: f64 = 0;
++    var nw: f64 = 0;
++    var ng: f64 = 0;
++    var dd: f64 = 0;
++    for (0..s.rows) |r| {
++        var rd: f64 = 0;
++        var rw: f64 = 0;
++        var rg: f64 = 0;
++        for (want[r * width ..][0..width], got[r * width ..][0..width]) |w0, g0| {
++            const w: f64 = w0;
++            const g: f64 = g0;
++            s.max_abs = @max(s.max_abs, @abs(w - g));
++            rd += w * g;
++            rw += w * w;
++            rg += g * g;
++            dd += (w - g) * (w - g);
++        }
++        dot += rd;
++        nw += rw;
++        ng += rg;
++        if (rw > 0 and rg > 0) s.row_min = @min(s.row_min, rd / @sqrt(rw * rg));
++    }
++    s.cosine = dot / @sqrt(nw * ng);
++    s.rel = @sqrt(dd / nw);
++    return s;
++}
++
++fn report(name: []const u8, s: Stats) void {
++    std.debug.print("{s}: {d} rows, max|d| {e:.3}, rel {e:.3}, cosine {d:.6}, worst row {d:.6}\n", .{
++        name, s.rows, s.max_abs, s.rel, s.cosine, s.row_min,
++    });
++}
++
++const Npy = struct { descr: []const u8, shape: []usize, data: []const u8 };
++
++/// A little-endian C-order .npy (version 1 or 2 header).
++fn readNpy(a: std.mem.Allocator, io: std.Io, dir: []const u8, name: []const u8) !Npy {
++    const path = try std.fs.path.join(a, &.{ dir, name });
++    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(1 << 31));
++    if (bytes.len < 10 or !std.mem.eql(u8, bytes[0..6], "\x93NUMPY")) return error.BadNpy;
++    const v2 = bytes[6] >= 2;
++    const hl: usize = if (v2) std.mem.readInt(u32, bytes[8..12], .little) else std.mem.readInt(u16, bytes[8..10], .little);
++    const start: usize = if (v2) 12 else 10;
++    const header = bytes[start..][0..hl];
++    if (std.mem.indexOf(u8, header, "'fortran_order': True") != null) return error.BadNpy;
++    const d0 = (std.mem.indexOf(u8, header, "'descr': '") orelse return error.BadNpy) + 10;
++    const d1 = std.mem.indexOfScalarPos(u8, header, d0, '\'') orelse return error.BadNpy;
++    const s0 = (std.mem.indexOf(u8, header, "'shape': (") orelse return error.BadNpy) + 10;
++    const s1 = std.mem.indexOfScalarPos(u8, header, s0, ')') orelse return error.BadNpy;
++    var shape: std.ArrayList(usize) = .empty;
++    var it = std.mem.tokenizeAny(u8, header[s0..s1], ", ");
++    while (it.next()) |tok| try shape.append(a, try std.fmt.parseInt(usize, tok, 10));
++    return .{ .descr = header[d0..d1], .shape = shape.items, .data = bytes[start + hl ..] };
++}
++
++var f32_arena: std.mem.Allocator = undefined;
++
++/// The npy payload as f32 (copied: the file's bytes need not be 4-aligned in memory).
++fn f32Slice(b: []const u8) []const f32 {
++    const out = f32_arena.alloc(f32, b.len / 4) catch @panic("out of memory");
++    @memcpy(std.mem.sliceAsBytes(out), b[0 .. out.len * 4]);
++    return out;
++}
++
++fn i32Slice(b: []const u8) []const i32 {
++    const out = f32_arena.alloc(i32, b.len / 4) catch @panic("out of memory");
++    @memcpy(std.mem.sliceAsBytes(out), b[0 .. out.len * 4]);
++    return out;
++}
++
++fn now(io: std.Io) i96 {
++    return std.Io.Clock.awake.now(io).toNanoseconds();
++}
++
++fn ms(io: std.Io, t0: i96) f64 {
++    return @as(f64, @floatFromInt(now(io) - t0)) / 1e6;
++}
+diff --git a/zig/tests/ling_vision_more.zig b/zig/tests/ling_vision_more.zig
+new file mode 100644
+index 0000000000..6fc55a2e45
+--- /dev/null
++++ b/zig/tests/ling_vision_more.zig
+@@ -0,0 +1,140 @@
++//! tf-ling-vision's further checks: the shared plan's positions, the clip's frames, and the MRoPE kernel.
++const std = @import("std");
++const cuda = @import("cuda");
++const core = @import("core");
++const qv = @import("qwen_vision");
++const lv = @import("ling_vision");
++
++const vl = core.qwen_vl;
++
++/// The shared plan's positions (a run a picture or frame pair) against get_rope_index's.
++pub fn layout(a: std.mem.Allocator, ids: []const u32, grids: []const qv.Grid, marks: [2]u32, want: []const i32) !bool {
++    const runs = try a.alloc(qv.media.Run, grids.len);
++    var g: usize = 0;
++    for (ids, 0..) |t, i| if ((t == marks[0] or t == marks[1]) and (i == 0 or ids[i - 1] != t)) {
++        if (g == grids.len) return false;
++        runs[g] = .{ .at = @intCast(i), .gh = grids[g].h, .gw = grids[g].w };
++        g += 1;
++    };
++    if (g != grids.len) return false;
++    const src = try a.alloc(i32, ids.len);
++    const pos = try a.alloc(i32, 3 * ids.len);
++    const delta = qv.media.layout(ids.len, runs, src, pos);
++    const same = std.mem.eql(i32, pos, want);
++    std.debug.print("  shared plan positions: delta {d}, {s}\n", .{ delta, if (same) "equal" else "DIFFER" });
++    return same;
++}
++
++const Frames = struct { rgb: [8]core.picture.Rgb };
++
++fn decode(ctx: *anyopaque, indices: []const u32, sink: *vl.video.Sink) anyerror!void {
++    const f: *Frames = @ptrCast(@alignCast(ctx));
++    for (indices, 0..) |i, k| {
++        const r = f.rgb[i];
++        try sink.take(k, r.pixels, @intCast(r.width), @intCast(r.height), r.width * 3);
++    }
++}
++
++/// The clip's eight frames (2 fps) through Ling's video sampling, against the processor's pixels.
++pub fn video(a: std.mem.Allocator, io: std.Io, ref: []const u8, c: vl.Config, want: []const f32) !bool {
++    var f: Frames = undefined;
++    for (&f.rgb, 0..) |*r, i| {
++        const path = try std.fmt.allocPrint(a, "{s}/frame{d}.png", .{ ref, i });
++        r.* = try core.picture.decode(io, a, try std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(1 << 24)));
++    }
++    const w: u32 = @intCast(f.rgb[0].width);
++    const h: u32 = @intCast(f.rgb[0].height);
++    const src: vl.video.Source = .{ .frames = 8, .rate_num = 2, .rate_den = 1, .width = w, .height = h, .ctx = &f, .decode = decode };
++    const p = try vl.video.prepare(a, src, lv.processor(c), 16384, lv.video_frames);
++    var got: std.ArrayList(f32) = .empty;
++    for (p.groups, p.times) |g, t| {
++        std.debug.print("  pair: grid {d}x{d}, {d} tokens, at {d:.2} s\n", .{ g.gh, g.gw, g.tokens, t });
++        try got.appendSlice(a, g.pixels);
++    }
++    var max: f32 = 0;
++    if (got.items.len == want.len) for (got.items, want) |x, y| {
++        max = @max(max, @abs(x - y));
++    };
++    std.debug.print("video preprocessing: {d} pairs, {d} values (reference {d}), max diff {e:.3}\n", .{ p.groups.len, got.items.len, want.len, max });
++    return got.items.len == want.len and max <= 0.03;
++}
++
++/// tf_ling_rope3 at equal positions against tf_mla_rope (the same bits), and at 3D positions against float64.
++pub fn rope(a: std.mem.Allocator, d: *const cuda.Driver, s: cuda.Stream) !bool {
++    const rows = 96;
++    const heads = 2;
++    const width = heads * 64;
++    var rng = std.Random.DefaultPrng.init(7);
++    const x = try a.alloc(u16, rows * width);
++    for (x) |*v| v.* = @truncate(@as(u32, @bitCast(rng.random().floatNorm(f32))) >> 16);
++    var inv: [32]f32 = undefined;
++    for (&inv, 0..) |*v, i| v.* = @floatCast(1.0 / std.math.pow(f64, 6e6, @as(f64, @floatFromInt(2 * i)) / 64));
++    var pos3: [3 * rows]i32 = undefined;
++    for (0..rows) |r| for (0..3) |k| {
++        pos3[k * rows + r] = 1000 + @as(i32, @intCast(r));
++    };
++    var buf = try cuda.DeviceBuffer.alloc(d, 3 * rows * width * 2 + 4 * 3 * rows + 4 + 128);
++    defer buf.free();
++    const xo = buf.ptr;
++    const o1 = xo + rows * width * 2;
++    const o2 = o1 + rows * width * 2;
++    const pp = o2 + rows * width * 2;
++    const p0 = pp + 4 * 3 * rows;
++    const fq = p0 + 4;
++    try buf.upload(0, std.mem.sliceAsBytes(x));
++    try buf.upload(pp - xo, std.mem.sliceAsBytes(&pos3));
++    try buf.upload(p0 - xo, std.mem.asBytes(&@as(i32, 1000)));
++    try buf.upload(fq - xo, std.mem.sliceAsBytes(&inv));
++    var mla = try cuda.Module.load(d, cuda.kernels.mla);
++    defer mla.unload();
++    var own = try cuda.Module.load(d, cuda.kernels.ling_rope3);
++    defer own.unload();
++    const grid: cuda.launch.Dim3 = .{ .x = rows, .y = heads };
++    const sz: i64 = width;
++    var a1: cuda.Args = .{};
++    inline for (.{ xo, sz, @as(i64, 64), o1, sz, @as(i64, 64), p0, fq, @as(f32, 1) }) |v| a1.add(v);
++    try cuda.launch.launch(try mla.function("tf_mla_rope"), .{ .grid = grid, .block = .{ .x = 32 } }, s, &a1);
++    const run3 = struct {
++        fn f(fun: cuda.Function, st: cuda.Stream, xx: u64, out: u64, p: u64, q: u64, g: cuda.launch.Dim3) !void {
++            var args: cuda.Args = .{};
++            inline for (.{ xx, @as(i64, width), @as(i64, 64), out, @as(i64, width), @as(i64, 64) }) |v| args.add(v);
++            inline for (.{ p, @as(i64, rows), lv.hw_pairs, q, @as(f32, 1) }) |v| args.add(v);
++            try cuda.launch.launch(fun, .{ .grid = g, .block = .{ .x = 32 } }, st, &args);
++        }
++    }.f;
++    const fun = try own.function("tf_ling_rope3");
++    try run3(fun, s, xo, o2, pp, fq, grid);
++    try s.synchronize();
++    const g1 = try a.alloc(u16, rows * width);
++    const g2 = try a.alloc(u16, rows * width);
++    try buf.download(o1 - xo, std.mem.sliceAsBytes(g1));
++    try buf.download(o2 - xo, std.mem.sliceAsBytes(g2));
++    const same = std.mem.eql(u16, g1, g2);
++    // 3D positions: time r / 4, height 7 + r % 5, width 300 + r
++    for (0..rows) |r| {
++        pos3[r] = @intCast(r / 4);
++        pos3[rows + r] = @intCast(7 + r % 5);
++        pos3[2 * rows + r] = @intCast(300 + r);
++    }
++    try buf.upload(pp - xo, std.mem.sliceAsBytes(&pos3));
++    try run3(fun, s, xo, o2, pp, fq, grid);
++    try s.synchronize();
++    try buf.download(o2 - xo, std.mem.sliceAsBytes(g2));
++    var worst: f64 = 0;
++    for (0..rows) |r| for (0..heads) |hh| for (0..32) |i| {
++        const ax: usize = @backingInt(lv.axis(i, .{ 8, 12, 12 }));
++        const ang = @as(f64, @floatFromInt(pos3[ax * rows + r])) * @as(f64, inv[i]);
++        const at = r * width + hh * 64 + 2 * i;
++        const x0 = bf(x[at]);
++        const x1 = bf(x[at + 1]);
++        const w0 = x0 * @cos(ang) - x1 * @sin(ang);
++        const w1 = x1 * @cos(ang) + x0 * @sin(ang);
++        worst = @max(worst, @abs(bf(g2[at]) - w0) / @max(1, @abs(w0)), @abs(bf(g2[at + 1]) - w1) / @max(1, @abs(w1)));
++    };
++    std.debug.print("mrope kernel: equal positions {s} tf_mla_rope; 3D positions worst diff {e:.3}\n", .{ if (same) "byte-equal to" else "DIFFER from", worst });
++    return same and worst < 1.0 / 64.0;
++}
++
++fn bf(h: u16) f64 {
++    return @as(f32, @bitCast(@as(u32, h) << 16));
++}

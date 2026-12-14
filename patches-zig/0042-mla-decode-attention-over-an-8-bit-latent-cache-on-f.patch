@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <anders@jensenwaud.com>
 Date: Sat, 12 Dec 2026 13:47:23 +1100
-Subject: [PATCH 42/58] mla: decode attention over an 8-bit latent cache on
+Subject: [PATCH 42/62] mla: decode attention over an 8-bit latent cache on
  fp16 tensor cores
 
 The E4M3 codes go straight from shared memory into fp16 MMA fragments,

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 14:54:57 +1100
-Subject: [PATCH 11/58] ling: find and load the MTP layer Ling-3.2 leaves out
+Subject: [PATCH 11/62] ling: find and load the MTP layer Ling-3.2 leaves out
  of its config
 
 Ling-3.2-flash declares no num_nextn_predict_layers but ships layer 72.

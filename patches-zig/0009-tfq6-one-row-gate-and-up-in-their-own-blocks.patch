@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 11:50:21 +1100
-Subject: [PATCH 09/58] tfq6: one-row gate and up in their own blocks
+Subject: [PATCH 09/62] tfq6: one-row gate and up in their own blocks
 
 A 640-wide expert at one row launched 40 blocks on GB10's 48 SMs.
 Gate and up now take a block each and a small kernel applies the

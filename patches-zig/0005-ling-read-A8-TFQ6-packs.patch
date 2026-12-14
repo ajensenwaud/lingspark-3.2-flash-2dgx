@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 11:12:27 +1100
-Subject: [PATCH 05/58] ling: read A8 TFQ6 packs
+Subject: [PATCH 05/62] ling: read A8 TFQ6 packs
 
 An A8 pack holds the same weight bytes as an A16 one; the flag only
 says its activations may go through int8. The loader now takes A8

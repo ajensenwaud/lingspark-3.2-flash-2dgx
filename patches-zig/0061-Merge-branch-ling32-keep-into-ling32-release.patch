@@ -1,0 +1,1438 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Mon, 14 Dec 2026 17:14:23 +1100
+Subject: [PATCH 61/62] Merge branch 'ling32-keep' into ling32-release
+
+- tfq6: group several streams' experts by expert through a plan
+- tests: ling-multi-bench times a shared round's experts by streams
+- ling: run shared rounds' experts on the plan under TF_LING_MULTI
+- ling: draft for every stream in one MTP pass under TF_LING_MULTI=draft
+- ling: keep a stream's cache rows in its slot under TF_LING_KEEP_ROWS
+- ling: keep a slot made while a kept state needs its rows
+---
+ zig/kernels/cuda/tfq6.cu                     |   1 +
+ zig/kernels/cuda/tfq6_moe_plan.cuh           | 120 ++++++++++
+ zig/src/cuda/tfq6.zig                        |  10 +
+ zig/src/cuda/tfq6_moe_plan.zig               | 100 ++++++++
+ zig/src/families/ling/block_ffn.zig          |  11 +-
+ zig/src/families/ling/draft_shared.zig       |  82 +++++++
+ zig/src/families/ling/engine.zig             |  43 +++-
+ zig/src/families/ling/forward.zig            |   1 +
+ zig/src/families/ling/graph.zig              |   5 +
+ zig/src/families/ling/kept.zig               |  78 ++++++-
+ zig/src/families/ling/lanes.zig              | 110 ++++++++-
+ zig/src/families/ling/mtp.zig                |  47 +++-
+ zig/src/families/ling/native.zig             |  15 +-
+ zig/src/families/ling/tp.zig                 |  20 +-
+ zig/src/platform/environment_ling_rules.zig  |   3 +
+ zig/src/platform/environment_valid_cases.zig |   2 +
+ zig/tests/cuda/ling_lanes_bytes.zig          |  45 ++++
+ zig/tests/cuda/ling_lanes_rig.zig            |   2 +-
+ zig/tests/cuda/ling_multi_bench.zig          | 229 +++++++++++++++++++
+ zig/tests/cuda/main.zig                      |   1 +
+ zig/tests/cuda/main_usage.zig                |   1 +
+ 21 files changed, 884 insertions(+), 42 deletions(-)
+ create mode 100644 zig/kernels/cuda/tfq6_moe_plan.cuh
+ create mode 100644 zig/src/cuda/tfq6_moe_plan.zig
+ create mode 100644 zig/src/families/ling/draft_shared.zig
+ create mode 100644 zig/tests/cuda/ling_multi_bench.zig
+
+diff --git a/zig/kernels/cuda/tfq6.cu b/zig/kernels/cuda/tfq6.cu
+index a6eaa85c7b..71902bf3b5 100644
+--- a/zig/kernels/cuda/tfq6.cu
++++ b/zig/kernels/cuda/tfq6.cu
+@@ -2,6 +2,7 @@
+ #include "tfq6_dense.cuh"
+ #include "tfq6_moe.cuh"
+ #include "tfq6_moe_group.cuh"
++#include "tfq6_moe_plan.cuh"
+ #include "tfq6_rows.cuh"
+ 
+ #define DEFINE_TFQ6_RATE_KERNELS(R) \
+diff --git a/zig/kernels/cuda/tfq6_moe_plan.cuh b/zig/kernels/cuda/tfq6_moe_plan.cuh
+new file mode 100644
+index 0000000000..9624bffde9
+--- /dev/null
++++ b/zig/kernels/cuda/tfq6_moe_plan.cuh
+@@ -0,0 +1,120 @@
++// Several streams' decode rows with their routed experts grouped by expert: the groups tfq6g_find makes for a window,
++// listed once by a planning block, so a window may hold up to 512 slots (64 rows of 8 picks). Each row keeps the
++// one-row kernels' sums in their order (tfq6g_gu_body, tfq6g_down_body), so its bytes are its one-row launch's.
++
++constexpr uint32_t TFQ6P_SLOTS = 512u;
++
++// One group: the expert (-1: an empty slot), its rows' count and slots (unused entries repeat the first).
++struct Tfq6Group {
++    int32_t eid;
++    uint32_t n;
++    uint32_t slot[TFQ6G_MAX];
++};
++
++// One block of TFQ6P_SLOTS threads. Slot i heads a group when the slots before it with its expert number a multiple
++// of TFQ6G_MAX; the group takes the head and the next slots with its expert, up to TFQ6G_MAX. Groups go in the order
++// of their heads; count[0] is the number of groups.
++extern "C" __global__ __launch_bounds__(512) void tf_tfq6_moe_plan(
++    const int32_t* __restrict__ picks, uint32_t slots, uint32_t top_k, uint32_t pick_stride, uint32_t experts,
++    Tfq6Group* __restrict__ plan, uint32_t* __restrict__ count
++) {
++    __shared__ int32_t es[TFQ6P_SLOTS];
++    __shared__ uint32_t hs[TFQ6P_SLOTS];
++    uint32_t i = threadIdx.x;
++    int32_t e = -1 - static_cast<int32_t>(i);
++    if (i < slots) {
++        uint32_t r = i / top_k, s = i - r * top_k;
++        int32_t v = picks[static_cast<uint64_t>(r) * pick_stride + s];
++        if (v >= 0 && static_cast<uint32_t>(v) < experts) e = v;
++    }
++    es[i] = e;
++    __syncthreads();
++    uint32_t rank = 0u;
++    for (uint32_t j = 0u; j < i; ++j) rank += es[j] == e ? 1u : 0u;
++    bool head = i < slots && rank % TFQ6G_MAX == 0u;
++    hs[i] = head ? 1u : 0u;
++    uint32_t total = static_cast<uint32_t>(__syncthreads_count(head));
++    if (head) {
++        uint32_t g = 0u;
++        for (uint32_t j = 0u; j < i; ++j) g += hs[j];
++        Tfq6Group grp;
++        grp.eid = e < 0 ? -1 : e;
++        grp.n = 1u;
++        #pragma unroll
++        for (uint32_t k = 0u; k < TFQ6G_MAX; ++k) grp.slot[k] = i;
++        for (uint32_t j = i + 1u; j < slots && grp.n < TFQ6G_MAX; ++j) {
++            if (es[j] == e) grp.slot[grp.n++] = j;
++        }
++        plan[g] = grp;
++    }
++    if (i == 0u) count[0] = total;
++}
++
++// tf_tfq6_moe_gu_group on a plan's groups: grid (inter / 128, slots, 2); blocks past the last group return.
++extern "C" __global__ __launch_bounds__(256, 2) void tf_tfq6_moe_gu_plan(
++    const uint32_t* __restrict__ words, const uint16_t* __restrict__ scales,
++    const uint16_t* __restrict__ su_sv, const Tfq6ExpertMeta* __restrict__ metas,
++    const void* __restrict__ x, const Tfq6Group* __restrict__ plan, const uint32_t* __restrict__ count,
++    float* __restrict__ pre, uint32_t dims, uint32_t inter, uint32_t top_k, uint32_t x_stride, uint32_t flags
++) {
++    if (blockIdx.y >= count[0]) return;
++    const Tfq6Group grp = plan[blockIdx.y];
++    if (grp.eid < 0) return;
++    __shared__ alignas(16) float sx[8u * TFQ6G_MAX][128];
++    __shared__ float sy[TFQ6G_MAX * 128u];
++    __shared__ Tfq6ExpertMeta s_em;
++    if (threadIdx.x == 0u) s_em = metas[grp.eid];
++    __syncthreads();
++    uint32_t slot[TFQ6G_MAX];
++    #pragma unroll
++    for (uint32_t k = 0u; k < TFQ6G_MAX; ++k) slot[k] = grp.slot[k];
++    uint32_t br = blockIdx.x, pass = blockIdx.z;
++    switch (grp.n) {
++    case 1u: tfq6g_gu_body<1u>(
++        words, scales, su_sv, s_em, x, pre, slot, dims, inter, top_k, x_stride, flags, br, pass, sx, sy); break;
++    case 2u: tfq6g_gu_body<2u>(
++        words, scales, su_sv, s_em, x, pre, slot, dims, inter, top_k, x_stride, flags, br, pass, sx, sy); break;
++    case 3u: tfq6g_gu_body<3u>(
++        words, scales, su_sv, s_em, x, pre, slot, dims, inter, top_k, x_stride, flags, br, pass, sx, sy); break;
++    default: tfq6g_gu_body<4u>(
++        words, scales, su_sv, s_em, x, pre, slot, dims, inter, top_k, x_stride, flags, br, pass, sx, sy); break;
++    }
++}
++
++// tf_tfq6_moe_down_group on a plan's groups: grid (dims / 128, slots). An empty slot writes zero.
++extern "C" __global__ __launch_bounds__(256, 2) void tf_tfq6_moe_down_plan(
++    const uint32_t* __restrict__ words, const uint16_t* __restrict__ scales,
++    const uint16_t* __restrict__ su_sv, const Tfq6ExpertMeta* __restrict__ metas,
++    const void* __restrict__ act_in, const Tfq6Group* __restrict__ plan, const uint32_t* __restrict__ count,
++    void* __restrict__ ey, uint32_t dims, uint32_t inter, uint32_t top_k, uint32_t out_slot_stride, uint32_t flags
++) {
++    if (blockIdx.y >= count[0]) return;
++    const Tfq6Group grp = plan[blockIdx.y];
++    uint32_t br = blockIdx.x;
++    uint32_t slot[TFQ6G_MAX];
++    #pragma unroll
++    for (uint32_t k = 0u; k < TFQ6G_MAX; ++k) slot[k] = grp.slot[k];
++    if (grp.eid < 0) {
++        if (threadIdx.x < 32u) {
++            uint32_t row = slot[0] / top_k, s = slot[0] - row * top_k, col = br * 128u + threadIdx.x * 4u;
++            tfq6_store4_y(ey, (static_cast<uint64_t>(row) * out_slot_stride + s) * dims, col, dims,
++                          make_float4(0.0f, 0.0f, 0.0f, 0.0f), (flags >> 1) & 1u);
++        }
++        return;
++    }
++    __shared__ alignas(16) float sx[8u * TFQ6G_MAX][128];
++    __shared__ float sy[TFQ6G_MAX * 128u];
++    __shared__ Tfq6ExpertMeta s_em;
++    if (threadIdx.x == 0u) s_em = metas[grp.eid];
++    __syncthreads();
++    switch (grp.n) {
++    case 1u: tfq6g_down_body<1u>(
++        words, scales, su_sv, s_em, act_in, ey, slot, dims, inter, top_k, out_slot_stride, flags, br, sx, sy); break;
++    case 2u: tfq6g_down_body<2u>(
++        words, scales, su_sv, s_em, act_in, ey, slot, dims, inter, top_k, out_slot_stride, flags, br, sx, sy); break;
++    case 3u: tfq6g_down_body<3u>(
++        words, scales, su_sv, s_em, act_in, ey, slot, dims, inter, top_k, out_slot_stride, flags, br, sx, sy); break;
++    default: tfq6g_down_body<4u>(
++        words, scales, su_sv, s_em, act_in, ey, slot, dims, inter, top_k, out_slot_stride, flags, br, sx, sy); break;
++    }
++}
+diff --git a/zig/src/cuda/tfq6.zig b/zig/src/cuda/tfq6.zig
+index f8fc959eba..b5f4ffb484 100644
+--- a/zig/src/cuda/tfq6.zig
++++ b/zig/src/cuda/tfq6.zig
+@@ -11,6 +11,10 @@ const kernels = @import("kernels.zig");
+ const memory = @import("memory.zig");
+ pub const moe_rt = @import("tfq6_moe.zig");
+ pub const moe_group = @import("tfq6_moe_group.zig");
++pub const moe_plan = @import("tfq6_moe_plan.zig");
++
++/// The plan kernels of tfq6_moe_plan.cuh.
++pub const PlanFns = struct { plan: Function, gu: Function, down: Function };
+ 
+ pub const MoeLayer = moe_rt.MoeLayer;
+ pub const OwnedMoeLayer = moe_rt.OwnedMoeLayer;
+@@ -190,6 +194,7 @@ pub const Kernels = struct {
+     moe_down: Function,
+     moe_gu_group: Function, // a window's experts grouped by expert (tfq6_moe_group.zig)
+     moe_down_group: Function,
++    moe_plan: ?PlanFns = null, // several streams' rows grouped by expert (tfq6_moe_plan.zig)
+     moe_ergo_up_relu2: Function,
+     moe_ergo_finalize: Function,
+     moe_gu_mid_m: Function,
+@@ -247,6 +252,11 @@ pub const Kernels = struct {
+             .moe_down = try mod.function("tf_tfq6_moe_down"),
+             .moe_gu_group = try mod.function("tf_tfq6_moe_gu_group"),
+             .moe_down_group = try mod.function("tf_tfq6_moe_down_group"),
++            .moe_plan = .{
++                .plan = try mod.function("tf_tfq6_moe_plan"),
++                .gu = try mod.function("tf_tfq6_moe_gu_plan"),
++                .down = try mod.function("tf_tfq6_moe_down_plan"),
++            },
+             .moe_ergo_up_relu2 = try mod.function("tf_tfq6_moe_ergo_up_relu2"),
+             .moe_ergo_finalize = try mod.function("tf_tfq6_moe_ergo_finalize"),
+             .moe_gu_mid_m = try mod.function("tf_tfq6_moe_gu_swiglu_mid_m"),
+diff --git a/zig/src/cuda/tfq6_moe_plan.zig b/zig/src/cuda/tfq6_moe_plan.zig
+new file mode 100644
+index 0000000000..d610043ec6
+--- /dev/null
++++ b/zig/src/cuda/tfq6_moe_plan.zig
+@@ -0,0 +1,100 @@
++//! Several streams' decode rows with their routed experts grouped by expert (`tfq6_moe_plan.cuh`). A planning block
++//! lists the groups tfq6_moe_group makes, for windows of up to 512 slots, so the rows that pick one expert share one
++//! decode of its weights. Each row's sums stay the one-row kernels', so every row is byte-equal to its own one-row
++//! launch whatever its window holds.
++const std = @import("std");
++const fmt = @import("tfq3_format.zig");
++const tfq6 = fmt.tfq6;
++const launch_ = @import("launch.zig");
++const Stream = @import("stream.zig").Stream;
++const base = @import("tfq6.zig");
++const MoeLayer = @import("tfq6_moe.zig").MoeLayer;
++const ActivationWorkspace = @import("tfq6_moe_launch.zig").ActivationWorkspace;
++
++/// Slots a plan lists (the planning block's threads).
++pub const max_slots = 512;
++/// Bytes a group takes in the plan (Tfq6Group).
++const group_bytes = 24;
++
++pub fn fits(rows: usize, top_k: u32) bool {
++    return rows >= 1 and top_k >= 1 and rows * top_k <= max_slots;
++}
++
++/// Activation floats a window of `slots` slots needs: the SwiGLU rows, gate and up, then the plan and its count.
++pub fn floats(slots: usize, inter: usize) usize {
++    const pre_off = std.mem.alignForward(usize, slots * inter * 4, 256);
++    const plan_off = std.mem.alignForward(usize, pre_off + slots * 2 * inter * 4, 256);
++    return (plan_off + max_slots * group_bytes + 16) / 4;
++}
++
++/// moe_group.launch's arguments: the plan, gate and up, the SwiGLU finish, down, all in the activation workspace.
++pub fn launch(
++    k: *const base.Kernels,
++    stream: Stream,
++    l: MoeLayer,
++    x: u64,
++    x_stride: usize,
++    picks: u64,
++    pick_stride: u32,
++    ey: u64,
++    out_slot_stride: u32,
++    rows: usize,
++    top_k: u32,
++    mode: tfq6.MoeActMode,
++    param0: f32,
++    param1: f32,
++    workspace: ?ActivationWorkspace,
++) !void {
++    const bad_shape = l.dims == 0 or l.inter == 0 or l.dims % 128 != 0 or l.inter % 128 != 0;
++    const bad_layer = l.prefers_a8 or !l.has_gate or bad_shape;
++    const bad_rows = !fits(rows, top_k) or x_stride < l.dims or pick_stride < top_k or out_slot_stride < top_k;
++    if (bad_layer or bad_rows) return error.InvalidTfq6Geometry;
++    const fs = k.moe_plan orelse return error.Tfq6PlanNotLoaded;
++    const act = workspace orelse ActivationWorkspace{
++        .ptr = (k.moe_act orelse return error.Tfq6ScratchNotReserved).ptr,
++        .elements = k.moe_act_floats,
++        .fp32 = true,
++    };
++    const slots: u32 = @intCast(rows * top_k);
++    if (!act.fp32 or act.ptr == 0 or floats(slots, l.inter) > act.elements) return error.Tfq6ScratchNotReserved;
++    const pre_off = std.mem.alignForward(usize, @as(usize, slots) * l.inter * 4, 256);
++    const plan_off = std.mem.alignForward(usize, pre_off + @as(usize, slots) * 2 * l.inter * 4, 256);
++    const pre = act.ptr + pre_off;
++    const plan = act.ptr + plan_off;
++    const count = plan + max_slots * group_bytes;
++    const flags: u32 = 1 << 2; // bf16 rows in and out, fp32 activations
++    {
++        var a: launch_.Args = .{};
++        inline for (.{ picks, slots, top_k, pick_stride, l.experts, plan, count }) |v| a.add(v);
++        try launch_.launch(fs.plan, .{ .grid = .{ .x = 1 }, .block = .{ .x = max_slots } }, stream, &a);
++    }
++    const xs: u32 = @intCast(x_stride);
++    {
++        var a: launch_.Args = .{};
++        inline for (.{ l.words, l.scales, l.su_sv, l.metas, x, plan, count, pre }) |v| a.add(v);
++        inline for (.{ l.dims, l.inter, top_k, xs, flags }) |v| a.add(v);
++        const grid: launch_.Dim3 = .{ .x = l.inter >> 7, .y = slots, .z = 2 };
++        try launch_.launch(fs.gu, .{ .grid = grid, .block = .{ .x = 256 } }, stream, &a);
++    }
++    {
++        var a: launch_.Args = .{};
++        inline for (.{ l.su_sv, l.metas, picks, pre, act.ptr }) |v| a.add(v);
++        inline for (.{ l.inter, l.experts, top_k, pick_stride, @backingInt(mode) }) |v| a.add(v);
++        a.add(param0);
++        a.add(param1);
++        a.add(flags);
++        const grid: launch_.Dim3 = .{ .x = l.inter >> 7, .y = slots };
++        try launch_.launch(k.moe_gu_finish, .{ .grid = grid, .block = .{ .x = 32 } }, stream, &a);
++    }
++    var a: launch_.Args = .{};
++    inline for (.{ l.words, l.scales, l.su_sv, l.metas, act.ptr, plan, count, ey }) |v| a.add(v);
++    inline for (.{ l.dims, l.inter, top_k, out_slot_stride, flags }) |v| a.add(v);
++    const grid: launch_.Dim3 = .{ .x = l.dims >> 7, .y = slots };
++    try launch_.launch(fs.down, .{ .grid = grid, .block = .{ .x = 256 } }, stream, &a);
++}
++
++test "a plan fits 64 rows of 8 picks and its workspace holds the plan past the activations" {
++    try std.testing.expect(fits(64, 8) and !fits(65, 8) and fits(4, 8));
++    const f = floats(512, 640);
++    try std.testing.expect(f * 4 >= 512 * 640 * 12 + 512 * group_bytes);
++}
+diff --git a/zig/src/families/ling/block_ffn.zig b/zig/src/families/ling/block_ffn.zig
+index 665f3bcadf..9d12f3a52b 100644
+--- a/zig/src/families/ling/block_ffn.zig
++++ b/zig/src/families/ling/block_ffn.zig
+@@ -62,12 +62,15 @@ fn tfq(o: Ops, b: *const state.Buffers, a8: cuda.tfq6.MoeLayer, rows: usize, slo
+     l.solo = !o.prompt and rows <= 16 and (how == .wide or how == .fused or how == .group) and !l.prefers_a8;
+     l.split_gu = how == .wide or how == .group;
+     const grp = cuda.tfq6.moe_group;
+-    if (how == .group and l.solo and rows >= 2 and grp.fits(rows, @intCast(top))) {
+-        const mode: cuda.tfq6_format.MoeActMode = if (lim > 0) .swiglu_clamp else .swiglu_plain;
+-        const s: u32 = @intCast(slots);
+-        const t: u32 = @intCast(top);
++    const plan = cuda.tfq6.moe_plan;
++    const multi = o.m.multi != .off and !o.prompt and !l.prefers_a8 and rows >= 2 and plan.fits(rows, @intCast(top));
++    const mode: cuda.tfq6_format.MoeActMode = if (lim > 0) .swiglu_clamp else .swiglu_plain;
++    const s: u32 = @intCast(slots);
++    const t: u32 = @intCast(top);
++    if (how == .group and (l.solo or multi) and rows >= 2 and grp.fits(rows, @intCast(top))) {
+         return grp.launch(o.m.tq, o.s, l, b.normed, l.dims, b.pick, s, b.ey, s, rows, t, mode, lim, 0, false, false, null);
+     }
++    if (multi) return plan.launch(o.m.tq, o.s, l, b.normed, l.dims, b.pick, s, b.ey, s, rows, t, mode, lim, 0, null);
+     if (o.prompt or rows > 16 or how == .batched or l.solo) return tfqRows(o, l, b.normed, b.pick, b.ey, rows, slots, top, lim);
+     const D: usize = l.dims;
+     for (0..rows) |r| try tfqRows(o, l, b.normed + r * D * 2, b.pick + r * slots * 4, b.ey + r * slots * D * 2, 1, slots, top, lim);
+diff --git a/zig/src/families/ling/draft_shared.zig b/zig/src/families/ling/draft_shared.zig
+new file mode 100644
+index 0000000000..a21bc96281
+--- /dev/null
++++ b/zig/src/families/ling/draft_shared.zig
+@@ -0,0 +1,82 @@
++//! Several streams' MTP drafts in one pass a step: every stream's kept rows go through the MTP layer together, then
++//! each step's head reads one row a stream in one launch and the next step's rows go through the layer together.
++//! Drafts never change a reply (the verify draws every token), so the pass only has to keep each stream's MTP cache.
++const std = @import("std");
++const engine = @import("engine.zig");
++const fw = @import("forward.zig");
++const tp = @import("tp.zig");
++
++/// A stream's request: its slot, the token after each kept row (the pending one last), drafts wanted, where they go.
++pub const Part = struct { slot: u32, follow: []const u32, depth: usize, out: []u32 };
++
++pub fn run(e: *engine.Engine, parts: []const Part) !void {
++    const h = if (e.mtp) |*x| x else return error.NoDraftHead;
++    const k = parts.len;
++    const D: usize = e.c.hidden;
++    const R = engine.shared_rows;
++    if (k == 0 or k > engine.max_shared or e.w.draft_head != null) return error.BadDraft;
++    if (h.cat.len < (R * 6 + fw.window_rows * 2) * D) return error.BadDraft; // cat rows, then the hidden rows here
++    if (e.lead) {
++        var buf: [3 * engine.max_shared + R]u32 = undefined;
++        var n: usize = 3 * k;
++        for (parts, 0..) |p, i| {
++            if (n + p.follow.len > buf.len) return error.BadDraft;
++            buf[3 * i] = p.slot;
++            buf[3 * i + 1] = @intCast(p.follow.len);
++            buf[3 * i + 2] = @intCast(p.depth);
++            @memcpy(buf[n..][0..p.follow.len], p.follow);
++            n += p.follow.len;
++        }
++        const hh: tp.Header = .{ .kind = @backingInt(tp.Kind.draft_shared), .depth = @intCast(k) };
++        try e.sendOn(e.slot, hh, buf[0..n]);
++    }
++    const b = &e.bs;
++    const hid = h.cat.ptr + R * 4 * D; // past the R rows of [embedding | hidden] the layer norms into
++    var segs: [engine.max_shared]fw.Seg = undefined;
++    var ids: [R]u32 = undefined;
++    var rows: usize = 0;
++    var most: usize = 0;
++    for (parts, 0..) |p, i| {
++        try e.bind(p.slot);
++        const q = e.cur;
++        const n = p.follow.len;
++        const bad_rows = n == 0 or n > engine.window_rows or n > q.st.pos or rows + n > R;
++        if (bad_rows or p.depth > engine.max_drafts or p.out.len < p.depth) return error.BadDraft;
++        const hd = &q.hd.?;
++        try hd.setPos(e.stream, q.st.pos - n);
++        try e.copy(hid + rows * D * 2, q.rows, n * D * 2);
++        @memcpy(ids[rows..][0..n], p.follow);
++        segs[i] = .{ .st = hd, .row0 = rows, .rows = n };
++        rows += n;
++        most = @max(most, p.depth);
++    }
++    try h.absorbSegs(e.graphs, &e.m, e.stream, b, segs[0..k], ids[0..rows], hid);
++    var at: [engine.max_shared]usize = undefined; // each stream's newest row in b.normed
++    for (segs[0..k], 0..) |sg, i| at[i] = sg.row0 + sg.rows - 1;
++    const f = h.forward(&e.m, e.stream, b);
++    for (0..most) |j| {
++        var live: [engine.max_shared]usize = undefined;
++        var m: usize = 0;
++        for (parts, 0..) |p, i| if (p.depth > j) {
++            live[m] = i;
++            m += 1;
++        };
++        // the live rows to the front in stream order: a row only moves down, past rows already read
++        for (live[0..m], 0..) |i, r| if (at[i] != r) try e.copy(b.normed + r * D * 2, b.normed + at[i] * D * 2, D * 2);
++        try f.logitsOf(0, m);
++        var n: usize = 0;
++        for (live[0..m], 0..) |i, r| {
++            const p = parts[i];
++            try e.bind(p.slot);
++            try e.draw(b.logits + r * e.c.vocab * 2, 1, e.cur.st.pos + 1 + j, p.out[j..][0..1]);
++            if (p.depth == j + 1) continue;
++            try e.copy(hid + n * D * 2, b.normed + r * D * 2, D * 2);
++            ids[n] = p.out[j];
++            segs[n] = .{ .st = &e.cur.hd.?, .row0 = n, .rows = 1 };
++            at[i] = n;
++            n += 1;
++        }
++        if (n == 0) break;
++        try h.absorbSegs(e.graphs, &e.m, e.stream, b, segs[0..n], ids[0..n], hid);
++    }
++}
+diff --git a/zig/src/families/ling/engine.zig b/zig/src/families/ling/engine.zig
+index d48238deca..816f7379aa 100644
+--- a/zig/src/families/ling/engine.zig
++++ b/zig/src/families/ling/engine.zig
+@@ -21,6 +21,7 @@ pub const window_rows = fw.window_rows;
+ /// A shared verify's most rows and streams.
+ pub const shared_rows = 64;
+ pub const max_shared = 8;
++pub const DraftPart = @import("draft_shared.zig").Part;
+ /// The native window (max_position_embeddings) of Ling-3.1 and 3.2; past it YaRN (rope.zig) reaches 4x, the card's 1M.
+ pub const native_window = rope.default_native;
+ /// The MTP layer's chain at most.
+@@ -37,11 +38,13 @@ pub const Options = struct {
+     kv8: bool = false, // TF_LING_KV8: the latent caches as E4M3 rows, half the bytes
+     kvb_lane: bool = false, // TF_LING_MLA_PROMPT=lane: prompt keys through kv_b on the decode lane
+     context: ?usize = null, // the served context auto compares (null: the capacity)
++    multi: fw.Multi = .off, // TF_LING_MULTI: shared rounds' experts by plan, every stream drafting
+     tfq6: fw.Tfq6Acts = .{}, // TF_LING_TFQ6_PROMPT and TF_LING_TFQ6_DECODE: an A8 pack's int8 kernels by pass
+     mtp: bool = false, // load the MTP layer, if the checkpoint has one, and draft with it
+     draft_vocab: usize = 0, // TF_LING_DRAFT_VOCAB: greedy drafts pick from the first n token ids; 0: all
+     mtp_window: usize = 0, // TF_LING_MTP_WINDOW: the MTP layer's decode attention over its newest keys; 0: all
+     graphs: bool = true, // TF_LING_GRAPHS: verify windows and MTP steps as CUDA graphs (replays equal eager steps)
++    keep_rows: bool = false, // TF_LING_KEEP_ROWS=slot: kept states leave their cache rows in their slot
+ };
+ 
+ /// Rank 0's word on its request (cancelled or not), asked before each chunk.
+@@ -65,6 +68,7 @@ pub const Seq = struct {
+     hold: ?cuda.DeviceBuffer = null, // the last prompt row's final-norm row (its next token not yet known)
+     rows: u64 = 0, // the final-norm rows the next draft reads: `hold`, or the last verify's
+     media: ?pictures.Media = null, // a picture prompt's rows and positions until its prompt pass ends
++    claimed: u64 = 0, // when a stream last took the slot (Lanes' draw count): the oldest free slot goes first
+ };
+ 
+ const pictures = @import("pictures.zig");
+@@ -101,6 +105,7 @@ pub const Engine = struct {
+     graphs: ?*steps.Graphs = null, // one sequence's verify windows and MTP steps as CUDA graphs
+     mtp: ?head.Head = null, // the MTP layer as the draft head
+     vision: ?*pictures.Vision = null, // --vision: the tower (rank 0) and the rows' splice
++    slot_rows: bool = false, // TF_LING_KEEP_ROWS=slot: a kept state copies its KDA part, its rows stay in the slot
+ 
+     /// The checkpoint at `dir` in its own format.
+     pub fn init(gpa: std.mem.Allocator, io: std.Io, d: *const cuda.Driver, ctx: *const cuda.Context, dir: []const u8, o: Options) !*Engine {
+@@ -123,6 +128,9 @@ pub const Engine = struct {
+         e.m = try fw.Modules.load(d, ctx);
+         errdefer e.m.deinit();
+         e.m.tfq6 = o.tfq6;
++        e.m.multi = o.multi;
++        e.slot_rows = o.keep_rows;
++        if (o.keep_rows) std.log.info("ling: kept states leave their cache rows in their slot", .{});
+         e.stream = try cuda.Stream.init(d, false);
+         errdefer e.stream.deinit();
+         const main = try backbone(gpa, &c, o.layers);
+@@ -295,10 +303,10 @@ pub const Engine = struct {
+         try e.send(.end, .{ .kind = 0 }, &.{});
+     }
+ 
+-    /// Frees slot `slot`'s sequence (slot 0 stays) and binds slot 0.
++    /// Frees slot `slot`'s sequence (slot 0 stays, and so does a slot whose rows a kept state needs) and binds slot 0.
+     pub fn release(e: *Engine, slot: u32) void {
+         e.sendOn(slot, .{ .kind = @backingInt(tp.Kind.release) }, &.{}) catch |err| std.log.err("release step to the other ranks: {s}", .{@errorName(err)});
+-        if (slot != 0) e.free(slot);
++        if (slot != 0 and !e.slotNeeded(slot)) e.free(slot);
+         e.cur = e.seqs.items[0].?;
+         e.slot = 0;
+     }
+@@ -312,6 +320,7 @@ pub const Engine = struct {
+     /// Slot `slot`'s sequence gone, its arena freed (the stream has drained).
+     fn dropSeq(e: *Engine, slot: usize) void {
+         const q = e.seqs.items[slot] orelse return;
++        kept.gone(e, @intCast(slot));
+         q.st.deinit();
+         if (q.hd) |*h| h.deinit();
+         if (q.hold) |*b| b.free();
+@@ -389,6 +398,7 @@ pub const Engine = struct {
+     /// prefillChunk's forward of rows at .. stop of a `len`-token prompt, `part` its ids from `at`.
+     pub fn chunkRun(e: *Engine, part: []const u32, at: usize, stop: usize, len: usize) !Step {
+         if (stop <= at or stop > len or part.len < stop - at or at != e.cur.st.pos) return error.BadChunk;
++        kept.written(e, at); // on every rank: the chunk writes rows from `at`, so states needing rows past it are gone
+         const ids = part;
+         const rows = stop - at;
+         const f = e.forward(&e.bp);
+@@ -470,6 +480,11 @@ pub const Engine = struct {
+         }
+     }
+ 
++    /// Several streams' MTP drafts in one pass a step (draft_shared.zig).
++    pub fn draftShared(e: *Engine, parts: []const DraftPart) !void {
++        return @import("draft_shared.zig").run(e, parts);
++    }
++
+     /// The last window's first `n` rows committed (the KDA states replayed when fewer than it ran).
+     pub fn keep(e: *Engine, n: usize) !void {
+         try e.send(.keep, .{ .kind = 0, .a = n }, &.{});
+@@ -530,7 +545,7 @@ pub const Engine = struct {
+ 
+     /// Bytes a state kept at `at` takes: the KDA part and the MLA rows below `at`.
+     pub fn stateBytes(e: *const Engine, at: usize) u64 {
+-        return kept.bytes(e.cur, at);
++        return kept.bytes(e.cur, at, e.slot_rows);
+     }
+ 
+     /// The bound sequence's state kept under a new id (the pass standing at a mark): kept.keep.
+@@ -544,7 +559,27 @@ pub const Engine = struct {
+     }
+ 
+     pub fn holds(e: *const Engine, id: u64) bool {
+-        return e.snaps.contains(id);
++        const s = e.snaps.get(id) orelse return false;
++        return !s.stale;
++    }
++
++    /// The slot whose cache rows kept state `id` needs (null: none, or it holds its own copy).
++    pub fn rowsSlot(e: *const Engine, id: u64) ?u32 {
++        const s = e.snaps.get(id) orelse return null;
++        return if (s.stale) null else s.slot;
++    }
++
++    /// Whether a kept state still needs slot `slot`'s cache rows.
++    pub fn slotNeeded(e: *const Engine, slot: u32) bool {
++        var it = e.snaps.valueIterator();
++        while (it.next()) |s| if (!s.stale and s.slot == slot) return true;
++        return false;
++    }
++
++    /// When a stream last took slot `slot` (0: never, or the slot is not made yet).
++    pub fn claimedAt(e: *const Engine, slot: u32) u64 {
++        if (slot >= e.seqs.items.len) return 0;
++        return if (e.seqs.items[slot]) |q| q.claimed else 0;
+     }
+ 
+     pub fn dropState(e: *Engine, id: u64) void {
+diff --git a/zig/src/families/ling/forward.zig b/zig/src/families/ling/forward.zig
+index 44ceb14cfe..0ee43670ec 100644
+--- a/zig/src/families/ling/forward.zig
++++ b/zig/src/families/ling/forward.zig
+@@ -12,6 +12,7 @@ const glue = graph.glue;
+ pub const Seg = block_kda.Seg;
+ pub const Modules = graph.Modules;
+ pub const Tfq6Acts = graph.Tfq6Acts;
++pub const Multi = graph.Multi;
+ pub const Graph = graph.Graph;
+ pub const Buffers = state.Buffers;
+ pub const Att = state.Att;
+diff --git a/zig/src/families/ling/graph.zig b/zig/src/families/ling/graph.zig
+index 2a47dce29c..6061b964e2 100644
+--- a/zig/src/families/ling/graph.zig
++++ b/zig/src/families/ling/graph.zig
+@@ -14,6 +14,10 @@ const rope = @import("rope.zig");
+ const Split = @import("kv_split.zig").Split;
+ 
+ /// Every module the graph launches from: GLM's glue, KDA and ops, the lane formats, the grouped experts, our glue.
++/// TF_LING_MULTI. off: as before. rows: a shared round's experts grouped by expert over every stream's rows, each
++/// row on one-row bits. draft: rows, and every stream of a shared round drafts, in one MTP pass for them all.
++pub const Multi = enum(u8) { off, rows, draft };
++
+ pub const Modules = struct {
+     mods: [5]cuda.Module, // glm_glue, glm_kda, glm_ops, experts (the plan kernels), ling_glue
+     glue: glue.Kernels,
+@@ -31,6 +35,7 @@ pub const Modules = struct {
+     x3: *Exl3,
+     tq: *cuda.tfq6.Kernels, // TFQ6 projections and experts, heap-held like x3
+     tfq6: Tfq6Acts = .{}, // which passes run an A8 pack's int8 kernels (engine.Options.tfq6)
++    multi: Multi = .off, // TF_LING_MULTI: how several streams' rounds run
+ 
+     /// main's shared EXL3 kernels, heap-held (the grouped view points at its kernels): dense rows, grouped experts.
+     pub const Exl3 = struct {
+diff --git a/zig/src/families/ling/kept.zig b/zig/src/families/ling/kept.zig
+index 9b6fd5cf7b..dca83cd4ce 100644
+--- a/zig/src/families/ling/kept.zig
++++ b/zig/src/families/ling/kept.zig
+@@ -1,4 +1,7 @@
+ //! Ling's kept prompt states: a copy of the sequence's state (KDA part, then each MLA layer's rows below its position).
++//! With TF_LING_KEEP_ROWS=slot a state copies its KDA part and held row only: its cache rows stay in the slot it was
++//! kept in, which no later write below its position may touch (`written` marks it stale when one does). A restore into
++//! another slot copies the rows across first. Rows a slot keeps are unchanged bytes, so a restore equals a copy's.
+ const std = @import("std");
+ const cuda = @import("cuda");
+ const engine = @import("engine.zig");
+@@ -8,16 +11,58 @@ const weights = @import("weights.zig");
+ const Engine = engine.Engine;
+ 
+ /// A kept state: its KDA part and cache rows in `buf`, and the host fields beside it.
+-pub const Snap = struct { buf: cuda.DeviceBuffer, pos: usize, cur: []u1 };
++pub const Snap = struct {
++    buf: cuda.DeviceBuffer,
++    pos: usize,
++    cur: []u1,
++    slot: ?u32 = null, // the slot whose cache rows below `pos` this state needs (null: `buf` holds them)
++    stale: bool = false, // that slot's rows below `pos` were written since: never restored, dropped by the store
++};
+ 
+ /// Bytes a sequence kept at `at` holds: conv windows, each KDA layer's committed state, the rows below `at`
+ /// (State.below); with the MTP layer, its rows below `at` and its held row.
+-pub fn bytes(q: *const engine.Seq, at: usize) usize {
++/// In a slot (`slot_rows`): the KDA part and the held row alone.
++pub fn bytes(q: *const engine.Seq, at: usize, slot_rows: bool) usize {
+     const st = &q.st;
+-    const mtp = if (q.hd) |h| h.below(at) * h.row + (q.hold.?.len) else 0;
++    const hold = if (q.hold) |h| h.len else 0;
++    if (slot_rows) return st.keptHead() + hold;
++    const mtp = if (q.hd) |h| h.below(at) * h.row + hold else 0;
+     return st.keptHead() + st.mla_layers * st.below(at) * st.row + mtp;
+ }
+ 
++/// The held row between the sequence and a kept buffer, after the KDA part (a state whose rows stay in its slot).
++fn holdCopy(e: *const Engine, q: *const engine.Seq, kept: u64, out: bool) !void {
++    const hold = q.hold orelse return;
++    const at = kept + q.st.keptHead();
++    try (if (out) e.copy(at, hold.ptr, hold.len) else e.copy(hold.ptr, at, hold.len));
++}
++
++/// Cache rows below `at` from one slot's sequence to another's: each MLA layer's, then the MTP layer's.
++fn slotRows(e: *const Engine, from: *const engine.Seq, to: *const engine.Seq, at: usize) !void {
++    const rows = from.st.below(at) * from.st.row;
++    if (rows > 0) for (0..from.st.mla_layers) |mi| try e.copy(to.st.cacheAt(mi), from.st.cacheAt(mi), rows);
++    const h = from.hd orelse return;
++    const n = h.below(at) * h.row;
++    if (n > 0) try e.copy(to.hd.?.cacheAt(0), h.cacheAt(0), n);
++}
++
++/// The bound slot's rows are written from `at` on: states needing its rows past `at` are stale.
++pub fn written(e: *Engine, at: usize) void {
++    if (!e.slot_rows) return;
++    var it = e.snaps.valueIterator();
++    while (it.next()) |s| if (s.slot == e.slot and s.pos > at) {
++        s.stale = true;
++    };
++}
++
++/// Slot `slot`'s sequence is freed: every state needing its rows is stale.
++pub fn gone(e: *Engine, slot: u32) void {
++    var it = e.snaps.valueIterator();
++    while (it.next()) |s| if (s.slot == slot) {
++        s.stale = true;
++    };
++}
++
+ /// The MTP layer's rows below `at` and its held row between the sequence and a kept buffer, after the backbone's.
+ fn mtpCopy(e: *const Engine, q: *const engine.Seq, kept: u64, at: usize, out: bool) !void {
+     const h = q.hd orelse return;
+@@ -57,15 +102,20 @@ pub fn keep(e: *Engine) !u64 {
+     if (e.lead) try e.dropped.ensureTotalCapacity(e.gpa, e.dropped.items.len + e.snaps.count() + 1); // dropState's room
+     const cur = try e.gpa.dupe(u1, q.st.cur);
+     errdefer e.gpa.free(cur);
+-    var buf = try cuda.DeviceBuffer.alloc(e.d, bytes(q, q.st.pos));
++    var buf = try cuda.DeviceBuffer.alloc(e.d, bytes(q, q.st.pos, e.slot_rows));
+     errdefer if (weights.drains(e.stream)) buf.free(); // else leaked: the copy into it may be queued
+     try headCopy(e, &q.st, buf.ptr, q.st.cur, true);
+-    try rowsCopy(e, &q.st, buf.ptr, q.st.pos, true);
+-    try mtpCopy(e, q, buf.ptr, q.st.pos, true);
++    if (e.slot_rows) {
++        try holdCopy(e, q, buf.ptr, true);
++    } else {
++        try rowsCopy(e, &q.st, buf.ptr, q.st.pos, true);
++        try mtpCopy(e, q, buf.ptr, q.st.pos, true);
++    }
+     try e.stream.synchronize();
+     try e.sendOn(e.slot, .{ .kind = @backingInt(@import("tp.zig").Kind.keep_state), .a = e.next_snap }, &.{});
+     const id = e.next_snap;
+-    e.snaps.putAssumeCapacityNoClobber(id, .{ .buf = buf, .pos = q.st.pos, .cur = cur });
++    const slot: ?u32 = if (e.slot_rows) e.slot else null;
++    e.snaps.putAssumeCapacityNoClobber(id, .{ .buf = buf, .pos = q.st.pos, .cur = cur, .slot = slot });
+     e.next_snap += 1;
+     return id;
+ }
+@@ -73,10 +123,20 @@ pub fn keep(e: *Engine) !u64 {
+ /// The bound sequence made kept state `id`'s: its KDA part and rows copied back.
+ pub fn restore(e: *Engine, id: u64) !void {
+     const s = e.snaps.getPtr(id) orelse return error.NoKeptState;
++    if (s.stale) return error.NoKeptState;
+     const q = e.cur;
+     try headCopy(e, &q.st, s.buf.ptr, s.cur, false);
+-    try rowsCopy(e, &q.st, s.buf.ptr, s.pos, false);
+-    try mtpCopy(e, q, s.buf.ptr, s.pos, false);
++    if (s.slot) |from| {
++        if (from != e.slot) {
++            const src = (if (from < e.seqs.items.len) e.seqs.items[from] else null) orelse return error.NoKeptState;
++            written(e, 0); // this slot's rows are replaced: every state needing them is stale
++            try slotRows(e, src, q, s.pos);
++        }
++        try holdCopy(e, q, s.buf.ptr, false);
++    } else {
++        try rowsCopy(e, &q.st, s.buf.ptr, s.pos, false);
++        try mtpCopy(e, q, s.buf.ptr, s.pos, false);
++    }
+     if (q.hd) |*h| {
+         try h.setPos(e.stream, s.pos - 1); // the held row's position: the next chunk reads it with its first token
+         q.rows = q.hold.?.ptr;
+diff --git a/zig/src/families/ling/lanes.zig b/zig/src/families/ling/lanes.zig
+index 345defcb25..60111b032f 100644
+--- a/zig/src/families/ling/lanes.zig
++++ b/zig/src/families/ling/lanes.zig
+@@ -20,6 +20,14 @@ const window_costs = costs: {
+     break :costs c;
+ };
+ 
++/// A shared forward's ms by its rows across streams, until measured (TF_LING_MULTI): the one-row forward, then each
++/// row's experts (about 6.5 ms at the TFQ6 pack's bytes) and its share of the per-stream attention and copies.
++const shared_costs = costs: {
++    var c: [engine.shared_rows]lanes.config.Cost = undefined;
++    for (&c, 1..) |*x, w| x.* = .{ .width = w, .ms = 41.5 + 9.0 * @as(f64, @floatFromInt(w - 1)) };
++    break :costs c;
++};
++
+ /// A stream's place: its sequence's slot, the rows its last verify left uncommitted, where its prompt pass stands.
+ const Lane = struct {
+     slot: u32,
+@@ -34,6 +42,27 @@ const Lane = struct {
+ 
+ const Ms = struct { n: u32 = 0, ns: u64 = 0 };
+ 
++/// A free slot as `slotFor` weighs it: whether a kept state needs its rows, when a stream last took it.
++const Free = struct { slot: u32, needed: bool, claimed: u64 };
++
++/// The first free slot no kept state needs, else the one taken longest ago (`free` is in slot order, not empty).
++fn pick(free: []const Free) u32 {
++    var best = free[0];
++    for (free[1..]) |f| {
++        if (best.needed and !f.needed) best = f else if (best.needed == f.needed and f.claimed < best.claimed) best = f;
++    }
++    return best.slot;
++}
++
++test "a new stream takes a slot no kept state needs, else the one taken longest ago" {
++    const a = [_]Free{ .{ .slot = 0, .needed = true, .claimed = 5 }, .{ .slot = 3, .needed = false, .claimed = 9 } };
++    try std.testing.expectEqual(@as(u32, 3), pick(&a));
++    const b = [_]Free{ .{ .slot = 1, .needed = true, .claimed = 7 }, .{ .slot = 2, .needed = true, .claimed = 4 } };
++    try std.testing.expectEqual(@as(u32, 2), pick(&b));
++    const c = [_]Free{ .{ .slot = 4, .needed = false, .claimed = 0 }, .{ .slot = 6, .needed = false, .claimed = 0 } };
++    try std.testing.expectEqual(@as(u32, 4), pick(&c));
++}
++
+ fn now() u64 {
+     return @intCast(std.Io.Clock.awake.now(std.Options.debug_io).nanoseconds);
+ }
+@@ -43,6 +72,7 @@ pub const Lanes = struct {
+     whole: bool = false, // prompt passes run whole: no other stream's round between chunks (checks compare)
+     drafts: u32 = 0, // the MTP layer's chain a round at most (TF_LING_MTP_DRAFTS); 0: no draft head
+     shared: u64 = 0, // forwards that held several streams' windows (checks read it)
++    slot_rows: bool = false, // the engine's TF_LING_KEEP_ROWS=slot: a new stream's slot weighs kept rows (slotFor)
+     lanes: std.AutoHashMapUnmanaged(*const lanes.Stream, Lane) = .empty,
+     drawn: [ring]u32 = undefined,
+     next: u64 = 0,
+@@ -74,6 +104,8 @@ pub const Lanes = struct {
+     /// Round loop facts: exact windows of max_rows, several streams' windows in one forward; the MTP layer's chain.
+     pub fn facts(self: *const Lanes) lanes.Model {
+         const mtp = self.drafts > 0;
++        const multi = self.e.m.multi;
++        const every = mtp and multi == .draft and self.e.w.draft_head == null; // every stream drafts, one pass
+         return .{
+             .exact_width = max_rows,
+             .gpu_tokens = false,
+@@ -82,7 +114,9 @@ pub const Lanes = struct {
+             .drafts = @max(1, self.drafts),
+             .window_costs = if (mtp) &window_costs else &.{},
+             .mtp_step_ms = if (mtp) 2.2 else 0, // a chained step: the layer, its norm and the head's half, then a draw
+-            .shared_heads = false, // chains run a stream at a time: two streams' shared rounds were slower drafted
++            .shared_heads = every, // off: chains run a stream at a time, so shared rounds were slower drafted
++            .draft_step_ms = if (every) 0.6 else 0, // a further stream in the shared pass: its head row, its block
++            .shared_costs = if (mtp and multi != .off) &shared_costs else &.{},
+             .speculate_early = false,
+             .hidden_rows = true,
+             .batch_rows = engine.shared_rows,
+@@ -101,22 +135,45 @@ pub const Lanes = struct {
+         return h;
+     }
+ 
++    fn taken(self: *const Lanes, slot: u32) bool {
++        var it = self.lanes.valueIterator();
++        while (it.next()) |l| if (l.slot == slot) return true;
++        return false;
++    }
++
+     /// The lowest slot no stream holds.
+     fn freeSlot(self: *const Lanes) u32 {
+         var slot: u32 = 0;
+-        while (true) : (slot += 1) {
+-            var it = self.lanes.valueIterator();
+-            const taken = while (it.next()) |l| {
+-                if (l.slot == slot) break true;
+-            } else false;
+-            if (!taken) return slot;
++        while (self.taken(slot)) slot += 1;
++        return slot;
++    }
++
++    /// A new stream's slot. With kept rows in slots (TF_LING_KEEP_ROWS=slot): the slot holding its kept state's rows
++    /// when free, else a free slot whose rows no kept state needs, else the free slot taken longest ago. Only made
++    /// slots and the lowest free one compete, so no more slots are made than streams run at once.
++    fn slotFor(self: *const Lanes, s: *const lanes.Stream) u32 {
++        const lowest = self.freeSlot();
++        if (!self.slot_rows) return lowest;
++        if (s.reuse.saved) |saved| {
++            const k: *const engine.Kept = @ptrCast(@alignCast(saved));
++            if (self.e.rowsSlot(k.id)) |want| if (!self.taken(want)) return want;
+         }
++        const made: u32 = @intCast(@max(self.e.seqs.items.len, lowest + 1));
++        var free: [64]Free = undefined; // more free slots than this: the rest are not weighed
++        var n: usize = 0;
++        for (0..made) |i| {
++            const slot: u32 = @intCast(i);
++            if (self.taken(slot) or n == free.len) continue;
++            free[n] = .{ .slot = slot, .needed = self.e.slotNeeded(slot), .claimed = self.e.claimedAt(slot) };
++            n += 1;
++        }
++        return if (n == 0) lowest else pick(free[0..n]);
+     }
+ 
+-    /// The stream's lane; a new one takes the lowest free slot, chosen before the map holds its (unset) entry.
++    /// The stream's lane; a new one takes `slotFor`'s slot, chosen before the map holds its (unset) entry.
+     pub fn claim(self: *Lanes, gpa: std.mem.Allocator, s: *const lanes.Stream) !*Lane {
+         if (self.lanes.getPtr(s)) |l| return l;
+-        const slot = self.freeSlot();
++        const slot = self.slotFor(s);
+         try self.lanes.put(gpa, s, .{ .slot = slot });
+         return self.lanes.getPtr(s).?;
+     }
+@@ -129,6 +186,7 @@ pub const Lanes = struct {
+             if (!known) _ = self.lanes.remove(s); // so the release after a failed admission names no unmade slot
+             return err;
+         };
++        if (!known) self.e.cur.claimed = self.next + 1; // draws so far: a clock that only moves on
+         return l;
+     }
+ 
+@@ -303,6 +361,7 @@ pub const Lanes = struct {
+     fn draftFn(ptr: *anyopaque, requests: []const be.DraftRequest) anyerror!void {
+         const self = of(ptr);
+         if (self.drafts == 0) return error.NoDraftHead;
++        if (requests.len > 1 and self.facts().shared_heads) return self.draftShared(requests);
+         for (requests) |r| {
+             if (r.lanes != null) return error.TreesNotBuilt;
+             const l = try self.bind(r.stream, if (r.rows) |rows| rows.len else null);
+@@ -327,6 +386,39 @@ pub const Lanes = struct {
+         }
+     }
+ 
++    /// Every stream's drafts in one pass a step (Engine.draftShared), each stream's kept rows committed first.
++    fn draftShared(self: *Lanes, requests: []const be.DraftRequest) !void {
++        if (requests.len > engine.max_shared) return error.WindowTooWide;
++        var parts: [engine.max_shared]engine.DraftPart = undefined;
++        var lane: [engine.max_shared]*Lane = undefined;
++        var first: [engine.max_shared][1]u32 = undefined;
++        for (requests, 0..) |r, k| {
++            if (r.lanes != null) return error.TreesNotBuilt;
++            const l = try self.bind(r.stream, if (r.rows) |rows| rows.len else null);
++            if (r.position != self.e.pos() + 1) return error.PositionMismatch;
++            const follow = if (r.rows) |rows| f: {
++                for (rows, 0..) |row, i| if (row != i) return error.TreesNotBuilt;
++                break :f r.follow[0..rows.len];
++            } else f: {
++                first[k][0] = switch (r.first orelse return error.NoFirstToken) {
++                    .handle => |h| self.drawn[h % ring],
++                    .value => |v| v,
++                };
++                break :f &first[k];
++            };
++            lane[k] = l;
++            parts[k] = .{ .slot = l.slot, .follow = follow, .depth = @min(r.depth, self.drafts), .out = &l.held };
++        }
++        const t0 = now();
++        try self.e.draftShared(parts[0..requests.len]);
++        const ns = now() - t0;
++        for (lane[0..requests.len], parts[0..requests.len]) |l, p| {
++            l.ms[1][p.depth].n += 1;
++            l.ms[1][p.depth].ns += ns;
++            l.held_n = p.depth;
++        }
++    }
++
+     /// The stream left the rounds: its sequence freed (slot 0 stays for the next stream).
+     fn releaseFn(ptr: *anyopaque, s: *lanes.Stream) void {
+         const self = of(ptr);
+diff --git a/zig/src/families/ling/mtp.zig b/zig/src/families/ling/mtp.zig
+index d45c12784d..ec45a2885a 100644
+--- a/zig/src/families/ling/mtp.zig
++++ b/zig/src/families/ling/mtp.zig
+@@ -104,6 +104,41 @@ pub const Head = struct {
+         try done(f, hd, rows);
+     }
+ 
++    /// Several streams' rows through the layer in one eager pass: `segs` over their own MTP states, `next` and
++    /// `hidden` (bf16 [rows][hidden]) by rows in segment order. Each state commits its rows.
++    pub fn absorbSegs(
++        h: *const Head,
++        graphs: ?*steps.Graphs,
++        m: *const fw.Modules,
++        s: cuda.Stream,
++        b: *const fw.Buffers,
++        segs: []const fw.Seg,
++        next: []const u32,
++        hidden: u64,
++    ) !void {
++        const f = h.forward(m, s, b);
++        const rows = try f.rowsOf(segs);
++        if (next.len != rows) return error.TooManyRows;
++        steps.eager(graphs, rows, false);
++        try f.upload(@ptrCast(next));
++        try pass(h, &f, segs, rows, hidden);
++        for (segs) |sg| try done(f, sg.st, sg.rows);
++    }
++
++    /// The layer on `segs`: embedding and hidden rows normed side by side, eh, the block, the final norm.
++    fn pass(h: *const Head, f: *const fw.Forward, segs: []const fw.Seg, rows: usize, hidden: u64) !void {
++        const o = f.ops();
++        const c = &h.view.config;
++        const D: usize = c.hidden;
++        const cat = h.cat.ptr;
++        try f.embedRows(rows);
++        try glue.rmsnorm(o.set(), o.s, f.b.x, D, h.mtp.enorm, cat, 2 * D, null, c.eps, rows, D);
++        try glue.rmsnorm(o.set(), o.s, hidden, D, h.mtp.hnorm, cat + D * 2, 2 * D, null, c.eps, rows, D);
++        try o.mm(h.mtp.eh, cat, 2 * D, rows, f.b.x);
++        try f.layer(segs, 0, rows, null);
++        try f.final(rows);
++    }
++
+     fn eager(h: *const Head, f: fw.Forward, next: []const u32, body: *Body) !void {
+         _ = h;
+         try f.upload(@ptrCast(next));
+@@ -131,17 +166,7 @@ pub const Head = struct {
+         fn run(ctx: *anyopaque, s: cuda.Stream) anyerror!void {
+             const x: *const Body = @ptrCast(@alignCast(ctx));
+             _ = s; // the forward's own stream is the one captured
+-            const f = x.f;
+-            const o = f.ops();
+-            const c = &x.h.view.config;
+-            const D: usize = c.hidden;
+-            const cat = x.h.cat.ptr;
+-            try f.embedRows(x.rows);
+-            try glue.rmsnorm(o.set(), o.s, f.b.x, D, x.h.mtp.enorm, cat, 2 * D, null, c.eps, x.rows, D);
+-            try glue.rmsnorm(o.set(), o.s, x.hidden, D, x.h.mtp.hnorm, cat + D * 2, 2 * D, null, c.eps, x.rows, D);
+-            try o.mm(x.h.mtp.eh, cat, 2 * D, x.rows, f.b.x);
+-            try f.layer(&.{.{ .st = x.hd, .row0 = 0, .rows = x.rows }}, 0, x.rows, null);
+-            try f.final(x.rows);
++            try pass(x.h, x.f, &.{.{ .st = x.hd, .row0 = 0, .rows = x.rows }}, x.rows, x.hidden);
+         }
+     };
+ };
+diff --git a/zig/src/families/ling/native.zig b/zig/src/families/ling/native.zig
+index 95290131db..d2cd6cac6a 100644
+--- a/zig/src/families/ling/native.zig
++++ b/zig/src/families/ling/native.zig
+@@ -34,6 +34,8 @@ pub const Options = struct {
+     draft_vocab: u32 = 0, // TF_LING_DRAFT_VOCAB
+     graphs: bool = true, // TF_LING_GRAPHS
+     vision: ?pictures.Limits = null, // --vision: pictures and video through the tower (pictures.zig)
++    multi: @import("graph.zig").Multi = .off, // TF_LING_MULTI
++    keep_rows: bool = false, // TF_LING_KEEP_ROWS=slot
+ };
+ 
+ const pictures = @import("pictures.zig");
+@@ -132,7 +134,11 @@ pub fn modes(o: Options) !Options {
+         return error.BadMtpWindow;
+     m.draft_vocab = env.value(u32, "TF_LING_DRAFT_VOCAB", tp.env("TF_LING_DRAFT_VOCAB"), 0) catch
+         return error.BadDraftVocab;
++    const multi = env.value(u8, "TF_LING_MULTI", tp.env("TF_LING_MULTI"), 0) catch return error.BadMulti;
++    m.multi = @fromBackingInt(@intCast(multi));
+     m.graphs = 0 != env.value(u32, "TF_LING_GRAPHS", tp.env("TF_LING_GRAPHS"), 1) catch return error.BadGraphs;
++    m.keep_rows = 1 == env.value(u8, "TF_LING_KEEP_ROWS", tp.env("TF_LING_KEEP_ROWS"), 0) catch
++        return error.BadKeepRows;
+     return m;
+ }
+ 
+@@ -175,6 +181,8 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         .mtp_window = o.mtp_window,
+         .draft_vocab = o.draft_vocab,
+         .graphs = o.graphs,
++        .multi = o.multi,
++        .keep_rows = o.keep_rows,
+     });
+     errdefer own.e.deinit();
+     if (o.vision) |lim| own.vision = try pictures.Vision.load(gpa, io, ctx.d, own.e.stream, dir, lim, p.rank);
+@@ -204,7 +212,7 @@ fn openRank(gpa: std.mem.Allocator, io: std.Io, ctx: *const cuda.Context, dir: [
+         }
+         own.e.asleep = cuda.tp_watch.open(); // the other ranks begin asleep: the first step wakes them
+     }
+-    own.lanes = .{ .e = own.e, .drafts = if (own.e.mtp != null) o.mtp_drafts.? else 0 };
++    own.lanes = .{ .e = own.e, .drafts = if (own.e.mtp != null) o.mtp_drafts.? else 0, .slot_rows = own.e.slot_rows };
+     return .{
+         .backend = own.lanes.backend(),
+         .facts = own.lanes.facts(),
+@@ -231,7 +239,8 @@ fn digest(gpa: std.mem.Allocator, io: std.Io, dir: []const u8, o: Options, bytes
+     h.update(std.mem.asBytes(&[_]u64{ o.context, @backingInt(o.yarn), @backingInt(o.kv_split), @intFromBool(o.kv8) }));
+     const mtp = o.drafts and (o.mtp_drafts orelse 1) > 0; // the MTP layer loaded
+     h.update(&[_]u8{ @backingInt(t.prompt), @backingInt(t.decode), @intFromBool(mtp), @intFromBool(o.kvb_lane) });
+-    h.update(std.mem.asBytes(&[_]u32{ o.mtp_window, o.draft_vocab })); // both ranks draft the same way
++    h.update(std.mem.asBytes(&[_]u32{ o.mtp_window, o.draft_vocab, @backingInt(o.multi) })); // both ranks draft alike
++    h.update(std.mem.asBytes(&[_]u32{@intFromBool(o.keep_rows)})); // and keep states alike
+     h.update(&try core.checkpoint_identity.identity(gpa, io, dir)); // the index, each shard's name, size and header
+     h.update(&bytes);
+     return h.finalResult();
+@@ -328,6 +337,8 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+         error.NoDraftHead => "this Ling checkpoint has no MTP layer, or it is not loaded: drafts come from the context",
+         error.BadGraphs => "TF_LING_GRAPHS: 1 (the default) runs decode steps as CUDA graphs, 0 eager",
+         error.BadMtpDrafts => "--mtp-drafts or TF_LING_MTP_DRAFTS: the MTP layer's drafts a round, 1 to 6",
++        error.BadMulti => "TF_LING_MULTI: off (the default), rows or draft",
++        error.BadKeepRows => "TF_LING_KEEP_ROWS: copy (the default) or slot",
+         error.BadMtpWindow => "TF_LING_MTP_WINDOW: the newest keys the MTP layer attends to, 0 (the default) for all",
+         error.BadDraftVocab => "TF_LING_DRAFT_VOCAB: 0 (the default) or a multiple of 128 up to the vocabulary",
+         error.InfiniteBiasPair => "a MoE layer's expert_bias puts +inf and -inf in one routing group (it scores NaN): the log names it",
+diff --git a/zig/src/families/ling/tp.zig b/zig/src/families/ling/tp.zig
+index d6db9ba479..d7cfc6abb1 100644
+--- a/zig/src/families/ling/tp.zig
++++ b/zig/src/families/ling/tp.zig
+@@ -22,6 +22,7 @@ pub const Kind = enum(u32) {
+     end,
+     draft,
+     vision, // a picture prompt's plan (at, gh, gw a picture or frame pair), then its rows by broadcast
++    draft_shared,
+ };
+ 
+ /// This rank's place: TF_LING_RANK of TF_LING_WORLD (both unset: one GPU).
+@@ -76,10 +77,10 @@ pub fn follow(e: *engine.Engine, io: std.Io) !void {
+     while (true) {
+         const step = try l.receive();
+         const h = step.h;
+-        if (h.kind < 1 or h.kind > @backingInt(Kind.vision)) return error.BadStep;
++        if (h.kind < 1 or h.kind > @backingInt(Kind.draft_shared)) return error.BadStep;
+         const kind: Kind = @fromBackingInt(@intCast(h.kind));
+         switch (kind) {
+-            .drop, .idle, .end, .shared, .release => {},
++            .drop, .idle, .end, .shared, .draft_shared, .release => {},
+             else => try e.bind(h.slot),
+         }
+         switch (kind) {
+@@ -111,6 +112,21 @@ pub fn follow(e: *engine.Engine, io: std.Io) !void {
+                 try e.draft(step.ids, @intCast(h.a), out[0..@intCast(h.a)]);
+             },
+             .vision => try @import("pictures.zig").follow(e, @intCast(h.a), step.ids),
++            .draft_shared => {
++                const k = h.depth;
++                if (k == 0 or k > engine.max_shared or step.ids.len < 3 * k) return error.BadStep;
++                var parts: [engine.max_shared]engine.DraftPart = undefined;
++                var outs: [engine.max_shared][engine.max_drafts]u32 = undefined;
++                var at: usize = 3 * k;
++                for (parts[0..k], 0..) |*p, i| {
++                    const n = step.ids[3 * i + 1];
++                    const depth = step.ids[3 * i + 2];
++                    if (at + n > step.ids.len or depth > engine.max_drafts) return error.BadStep;
++                    p.* = .{ .slot = step.ids[3 * i], .follow = step.ids[at..][0..n], .depth = depth, .out = &outs[i] };
++                    at += n;
++                }
++                try e.draftShared(parts[0..k]);
++            },
+             .keep_state => if (try e.keepState() != h.a) return error.RanksOutOfStep,
+             .drop => for (step.ids) |id| e.dropState(id),
+             .release => e.release(h.slot),
+diff --git a/zig/src/platform/environment_ling_rules.zig b/zig/src/platform/environment_ling_rules.zig
+index 7e0a00bfd4..17121e797f 100644
+--- a/zig/src/platform/environment_ling_rules.zig
++++ b/zig/src/platform/environment_ling_rules.zig
+@@ -14,6 +14,9 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_LING_TFQ6_DECODE", .scope = .cuda, .kind = .word, .words = &.{ "a16", "a8", "dense", "experts" }, .forms = "a16 (default), a8, dense or experts" },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .scope = .cuda, .kind = .word, .words = &.{ "wide", "rows", "batched", "fused", "group" },
+         .forms = "wide (default), rows, batched, fused or group" },
++    .{ .name = "TF_LING_MULTI", .scope = .cuda, .kind = .word, .words = &.{ "off", "rows", "draft" }, .forms = "off (default), rows or draft" },
++    .{ .name = "TF_LING_KEEP_ROWS", .scope = .cuda, .kind = .word, .words = &.{ "copy", "slot" },
++        .forms = "copy (default: kept states copy their cache rows) or slot (the rows stay in the stream's slot)" },
+     .{ .name = "TF_LING_GRAPHS", .scope = .cuda, .kind = .u32, .max = 1, .forms = "1 (default: graphs) or 0" },
+     .{ .name = "TF_LING_MTP_DRAFTS", .scope = .cuda, .kind = .u32, .max = 6, .forms = "0 to 6 (2)" },
+     .{ .name = "TF_LING_MTP_WINDOW", .scope = .cuda, .kind = .u32, .max = 1 << 20, .forms = "0 (all, default) or keys" },
+diff --git a/zig/src/platform/environment_valid_cases.zig b/zig/src/platform/environment_valid_cases.zig
+index 4f87ea2661..835193aba2 100644
+--- a/zig/src/platform/environment_valid_cases.zig
++++ b/zig/src/platform/environment_valid_cases.zig
+@@ -280,9 +280,11 @@ pub const valid = [_]Case{
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "fused", .n = 3 },
+     .{ .name = "TF_LING_TFQ6_WINDOW", .raw = "group", .n = 4 },
+     .{ .name = "TF_LING_MTP_DRAFTS", .raw = "4", .n = 4 },
++    .{ .name = "TF_LING_MULTI", .raw = "draft", .n = 2 },
+     .{ .name = "TF_LING_MTP_WINDOW", .raw = "8192", .n = 8192 },
+     .{ .name = "TF_LING_DRAFT_VOCAB", .raw = "32768", .n = 32768 },
+     .{ .name = "TF_LING_GRAPHS", .raw = "0", .n = 0 },
++    .{ .name = "TF_LING_KEEP_ROWS", .raw = "slot", .n = 1 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "0", .n = 0 },
+     .{ .name = "TF_FLASHNEXT_WINDOW_CHECK", .raw = "1", .n = 1 },
+     .{ .name = "TF_GEMMA4_CHUNK_SOLO", .raw = "2048", .n = 2048 },
+diff --git a/zig/tests/cuda/ling_lanes_bytes.zig b/zig/tests/cuda/ling_lanes_bytes.zig
+index 5675eec21b..bb8336753c 100644
+--- a/zig/tests/cuda/ling_lanes_bytes.zig
++++ b/zig/tests/cuda/ling_lanes_bytes.zig
+@@ -87,9 +87,54 @@ pub fn engineChecks(c: *Cover, e: *Engine, prompt: []const u32, w: []const u32)
+     try sharedChecks(c, e, prompt, w);
+     try capacityRefusal(c, e, prompt, w);
+     try scratchRefusal(c, e, prompt, w);
++    try keptSlotChecks(c, e, prompt);
+     for ([_]u32{ 10, 11, 12, 13, 14 }) |s| e.release(s);
+ }
+ 
++/// TF_LING_KEEP_ROWS=slot: states kept on slot 2, which its stream then leaves, while other streams use the cache.
++/// Each state then resumes on another slot and on its own: token, logits and sequence equal a fresh pass's.
++fn keptSlotChecks(c: *Cover, e: *Engine, prompt: []const u32) !void {
++    const a = c.a;
++    const was = e.slot_rows;
++    e.slot_rows = true;
++    defer e.slot_rows = was;
++    const t0 = try pass(e, 3, prompt, 37, null, null);
++    const ref = try logitsRows(e, a, e.bp.logits, 1);
++    var mk: Marked = .{ .e = e };
++    const marks = [_]u32{ 101, 263 };
++    _ = try pass(e, 2, prompt, 37, null, .{ .at = &marks, .ctx = &mk, .call = Marked.at });
++    try c.expect(mk.n == marks.len, "slot rows: a pass on slot 2 kept {d} states at marks 101, 263", .{mk.n});
++    e.release(2);
++    // other streams: another prompt on two new slots, then four decode rows on one of them
++    const other = try a.dupe(u32, prompt);
++    std.mem.reverse(u32, other);
++    var g: [5]u32 = undefined;
++    g[0] = try pass(e, 4, other, 37, null, null);
++    _ = try pass(e, 5, other, 48, null, null);
++    try e.bind(4);
++    for (0..4) |r| {
++        try e.verify(g[r .. r + 1], g[r + 1 .. r + 2]);
++        try e.keep(1);
++    }
++    e.release(4);
++    e.release(5);
++    const tries = [_][2]u32{ .{ 6, 1 }, .{ 2, 1 }, .{ 2, 0 } }; // slot, mark
++    for (tries) |x| {
++        const at = marks[x[1]];
++        const id = mk.ids[x[1]];
++        const held = e.holds(id);
++        const t = pass(e, x[0], prompt, 37, .{ .id = id, .at = at }, null) catch |err| {
++            try c.expect(false, "slot rows: resumed at {d} on slot {d}: {s}", .{ at, x[0], @errorName(err) });
++            continue;
++        };
++        const same = std.mem.eql(u8, try logitsRows(e, a, e.bp.logits, 1), ref);
++        try c.expect(held and t == t0 and same, "slot rows: resumed at {d} on slot {d}: held {}, token {d} against {d}, same logits {}", .{ at, x[0], held, t, t0, same });
++        try rig.sameSeq(c, e, try std.fmt.allocPrint(a, "slot rows: resumed at {d} on slot {d} == fresh", .{ at, x[0] }), x[0], 3);
++    }
++    for (mk.ids[0..mk.n]) |id| e.dropState(id);
++    for ([_]u32{ 2, 3, 6 }) |s| e.release(s);
++}
++
+ /// A sequence's arena as it stands: the layers' caches and states.
+ fn arenas(c: *Cover, e: *Engine, slot: u32) ![]u8 {
+     const st = &e.seqs.items[slot].?.st.arena.buf;
+diff --git a/zig/tests/cuda/ling_lanes_rig.zig b/zig/tests/cuda/ling_lanes_rig.zig
+index c8377d52b9..16e7cc62f3 100644
+--- a/zig/tests/cuda/ling_lanes_rig.zig
++++ b/zig/tests/cuda/ling_lanes_rig.zig
+@@ -211,7 +211,7 @@ pub fn sameSeq(c: *Cover, e: *Engine, what: []const u8, x: u32, y: u32) !void {
+         if (!std.mem.eql(u8, try back(e, c.a, p.recAt(p.cur[li], li), p.rec_layer), try back(e, c.a, q.recAt(q.cur[li], li), q.rec_layer))) bad = "a KDA state";
+         if (!std.mem.eql(u8, try back(e, c.a, p.convAt(li), 3 * p.convWidth() * 2), try back(e, c.a, q.convAt(li), 3 * q.convWidth() * 2))) bad = "a conv window";
+     }
+-    for (0..p.mla_layers) |mi| if (!std.mem.eql(u8, try back(e, c.a, p.cacheAt(mi), p.pos * ling.forward.cache_width * 2), try back(e, c.a, q.cacheAt(mi), p.pos * ling.forward.cache_width * 2))) {
++    for (0..p.mla_layers) |mi| if (!std.mem.eql(u8, try back(e, c.a, p.cacheAt(mi), p.pos * p.row), try back(e, c.a, q.cacheAt(mi), p.pos * q.row))) {
+         bad = "MLA cache rows";
+     };
+     try c.expect(bad == null, "{s}: slots {d} and {d} at {d}, byte for byte{s}{s}", .{ what, x, y, p.pos, if (bad != null) ", but differ in " else "", bad orelse "" });
+diff --git a/zig/tests/cuda/ling_multi_bench.zig b/zig/tests/cuda/ling_multi_bench.zig
+new file mode 100644
+index 0000000000..802bd5405a
+--- /dev/null
++++ b/zig/tests/cuda/ling_multi_bench.zig
+@@ -0,0 +1,229 @@
++//! `ling-multi-bench`: one decode round's routed experts at Ling-3.2-flash's TP=2 rank shapes on one GB10, for 1, 2,
++//! 4 and 8 streams of 1 row (plain) or 3 rows (two drafts). Each stream's rows share 3 of their 8 picks with the row
++//! before; streams pick independently. Arms: every row on the one-row kernels in one launch (wide, what a shared
++//! window runs today), and grouped by expert through a plan (tfq6_moe_plan). Every planned row must equal its own
++//! one-row launch byte for byte. Then the KDA projection on the rows kernel at the same row counts.
++const std = @import("std");
++const cuda = @import("cuda");
++const check = @import("check.zig");
++
++const tf6 = cuda.tfq6;
++const fmt = cuda.tfq3_format.tfq6;
++const ExpertMeta = cuda.tfq6_format.ExpertMeta;
++const Layer = tf6.MoeLayer;
++const Ws = tf6.moe_rt.ActivationWorkspace;
++
++const experts = 512;
++const dims = 4096;
++const inter = 640;
++const top = 8;
++const rate = 5; // 2.5 bits; the pack's experts average 2.53
++const proj_words = (inter / 128) * (dims / 128) * 256 * rate;
++const expert_bytes: f64 = 3 * proj_words * 4 + 3 * 160 * 2;
++const windows = 32; // pick sets a cell cycles through
++const max_rows = 64;
++const streams = [_]usize{ 1, 2, 4, 8 };
++const widths = [_]usize{ 1, 3 };
++const reps = 7;
++const floor_gbs = 210.0;
++
++pub fn run(gpu: check.Gpu) !void {
++    var arena = std.heap.ArenaAllocator.init(gpu.gpa);
++    defer arena.deinit();
++    const a = arena.allocator();
++    var s = try cuda.Stream.init(gpu.d, false);
++    defer s.deinit();
++    var k6 = try tf6.Kernels.load(gpu.d);
++    defer k6.unload();
++    try k6.reserve(8 * 4096, 64 * 32768);
++    var prng = std.Random.DefaultPrng.init(0x4d75);
++    const rng = prng.random();
++    var bad: usize = 0;
++    var bufs: std.ArrayList(cuda.DeviceBuffer) = .empty;
++    defer for (bufs.items) |*b| b.free();
++
++    const words = try a.alloc(u32, experts * 3 * proj_words);
++    rng.bytes(std.mem.sliceAsBytes(words));
++    const scales = try a.alloc(u16, experts * 3 * 160);
++    for (scales) |*v| v.* = @bitCast(@as(f16, @floatCast(0.01 + rng.float(f32) * 0.02)));
++    const susv = try a.alloc(u16, 2 * (dims + inter) + inter + dims);
++    for (susv) |*v| v.* = @bitCast(@as(f16, @floatCast(0.5 + rng.float(f32))));
++    const metas = try a.alloc(ExpertMeta, experts);
++    for (metas, 0..) |*m, e| {
++        m.* = std.mem.zeroes(ExpertMeta);
++        m.gate_word_off = e * 3 * proj_words;
++        m.up_word_off = m.gate_word_off + proj_words;
++        m.down_word_off = m.up_word_off + proj_words;
++        m.gate_sc_off = @intCast(e * 480);
++        m.up_sc_off = m.gate_sc_off + 160;
++        m.down_sc_off = m.up_sc_off + 160;
++        m.gate_sv_off = dims;
++        m.up_su_off = dims + inter;
++        m.up_sv_off = 2 * dims + inter;
++        m.down_su_off = 2 * (dims + inter);
++        m.down_sv_off = 2 * (dims + inter) + inter;
++        m.gate_rate_x2 = rate;
++        m.up_rate_x2 = rate;
++        m.down_rate_x2 = rate;
++        m.flags = 63;
++    }
++    var l: Layer = .{
++        .words = try up(gpu, a, &bufs, std.mem.sliceAsBytes(words)),
++        .scales = try up(gpu, a, &bufs, std.mem.sliceAsBytes(scales)),
++        .su_sv = try up(gpu, a, &bufs, std.mem.sliceAsBytes(susv)),
++        .metas = try up(gpu, a, &bufs, std.mem.sliceAsBytes(metas)),
++        .dims = dims,
++        .inter = inter,
++        .experts = experts,
++        .total_experts = experts,
++    };
++    l.solo = true;
++    l.split_gu = true;
++    const x = try a.alloc(u16, max_rows * dims);
++    for (x) |*v| v.* = @truncate(@as(u32, @bitCast(rng.float(f32) * 2 - 1)) >> 16);
++    const xd = try cuda.DeviceBuffer.fromHost(gpu.d, std.mem.sliceAsBytes(x));
++    try bufs.append(a, xd);
++    const ey_len = max_rows * top * dims * 2;
++    const ey = try cuda.DeviceBuffer.alloc(gpu.d, ey_len);
++    try bufs.append(a, ey);
++    const act_floats = tf6.moe_plan.floats(max_rows * top, inter) + 1024;
++    const act = try cuda.DeviceBuffer.alloc(gpu.d, act_floats * 4);
++    try bufs.append(a, act);
++    const ws: Ws = .{ .ptr = act.ptr, .elements = act_floats, .fp32 = true };
++    const pd = try cuda.DeviceBuffer.alloc(gpu.d, windows * max_rows * top * 4);
++    try bufs.append(a, pd);
++    const picks = try a.alloc(i32, windows * max_rows * top);
++    const one = try a.alloc(u8, ey_len);
++    const got = try a.alloc(u8, ey_len);
++
++    for (widths) |w| for (streams) |ns| {
++        const rows = ns * w;
++        var uniq: usize = 0;
++        for (0..windows) |wi| uniq += drawRound(rng, picks[wi * rows * top ..][0 .. rows * top], ns, w);
++        try pd.upload(0, std.mem.sliceAsBytes(picks[0 .. windows * rows * top]));
++        for (0..rows) |r| {
++            try wide(&k6, s, l, xd.ptr + r * dims * 2, pd.ptr + r * top * 4, ey.ptr + r * top * dims * 2, 1, ws);
++        }
++        try s.synchronize();
++        try ey.download(0, one[0 .. rows * top * dims * 2]);
++        try plan(&k6, s, l, xd.ptr, pd.ptr, ey.ptr, rows, ws);
++        try s.synchronize();
++        try ey.download(0, got[0 .. rows * top * dims * 2]);
++        const same = std.mem.eql(u8, one[0 .. rows * top * dims * 2], got[0 .. rows * top * dims * 2]);
++        bad += @intFromBool(!same);
++        var t: [2][reps]f64 = undefined;
++        for (0..reps * 2) |ra| {
++            const arm = ra % 2;
++            const iters = 2 * windows;
++            for (0..windows) |wi| try launchArm(&k6, s, l, arm, xd.ptr, pd.ptr + wi * rows * top * 4, ey.ptr, rows, ws);
++            try s.synchronize();
++            const t0 = check.now(gpu.io);
++            for (0..iters) |i| {
++                try launchArm(&k6, s, l, arm, xd.ptr, pd.ptr + (i % windows) * rows * top * 4, ey.ptr, rows, ws);
++            }
++            try s.synchronize();
++            t[arm][ra / 2] = @as(f64, @floatFromInt(check.now(gpu.io) - t0)) / 1e3 / @as(f64, @floatFromInt(iters));
++        }
++        var us: [2]f64 = undefined;
++        for (0..2) |arm| {
++            std.mem.sort(f64, &t[arm], {}, std.sort.asc(f64));
++            us[arm] = t[arm][reps / 2];
++        }
++        const u = @as(f64, @floatFromInt(uniq)) / windows;
++        const mb = u * expert_bytes / 1e6;
++        std.debug.print("BENCH multi experts streams {d} rows a stream {d} ({d} rows): distinct {d:.1} ({d:.1} MB, " ++
++            "floor {d:.1} us), wide {d:.1} us, plan {d:.1} us; plan == one row: {any}\n", .{
++            ns, w, rows, u, mb, mb / floor_gbs * 1e3, us[0], us[1], same,
++        });
++    };
++
++    // the KDA projection (4096 x 4096, 3 bits) on the rows kernel: 8 rows a weight read
++    const n: u32 = 4096;
++    const kk: u32 = 4096;
++    const r6: u8 = 6;
++    const copies = 32;
++    const wn = try a.alloc(u32, @intCast(try fmt.tensorU32Words(n, kk, r6)));
++    rng.bytes(std.mem.sliceAsBytes(wn));
++    const sc = try a.alloc(u16, @intCast(fmt.matScales(n, kk)));
++    for (sc) |*v| v.* = @bitCast(@as(f16, @floatCast(0.01 + rng.float(f32) * 0.02)));
++    const sv = try a.alloc(u16, n + kk);
++    for (sv) |*v| v.* = @bitCast(@as(f16, @floatCast(0.5 + rng.float(f32))));
++    const scd = try up(gpu, a, &bufs, std.mem.sliceAsBytes(sc));
++    const svd = try up(gpu, a, &bufs, std.mem.sliceAsBytes(sv));
++    var ws_: [copies]tf6.DenseWeight = undefined;
++    for (&ws_) |*c| {
++        const wd = try up(gpu, a, &bufs, std.mem.sliceAsBytes(wn));
++        c.* = .{ .words = wd, .scales = scd, .su = svd, .sv = svd + kk * 2, .n = n, .k = kk, .rate_x2 = r6 };
++    }
++    const out = try cuda.DeviceBuffer.alloc(gpu.d, max_rows * @as(usize, n) * 2);
++    try bufs.append(a, out);
++    for ([_]usize{ 1, 2, 4, 8, 16, 24, 32, 64 }) |rows| {
++        const iters: usize = 128;
++        for (0..copies) |i| try denseRows(&k6, s, ws_[i], xd.ptr, out.ptr, rows);
++        try s.synchronize();
++        const t0 = check.now(gpu.io);
++        for (0..iters) |i| try denseRows(&k6, s, ws_[i % copies], xd.ptr, out.ptr, rows);
++        try s.synchronize();
++        const us = @as(f64, @floatFromInt(check.now(gpu.io) - t0)) / 1e3 / @as(f64, @floatFromInt(iters));
++        std.debug.print("BENCH multi dense KDA projection 4096x4096 r6 rows {d}: {d:.1} us\n", .{ rows, us });
++    }
++    try check.expect(bad == 0, "ling-multi-bench: {d} cells where a planned row differs from one row", .{bad});
++    check.pass("ling-multi-bench: every planned row equals its one-row launch", .{});
++}
++
++fn up(gpu: check.Gpu, a: std.mem.Allocator, bufs: *std.ArrayList(cuda.DeviceBuffer), bytes: []const u8) !u64 {
++    const d = try cuda.DeviceBuffer.fromHost(gpu.d, bytes);
++    try bufs.append(a, d);
++    return d.ptr;
++}
++
++/// A round's picks: each stream's rows as a verify window (row 0 draws 8 experts, each later row keeps 3 of the row
++/// before's); streams draw independently. Returns the round's distinct experts.
++fn drawRound(rng: std.Random, out: []i32, ns: usize, w: usize) usize {
++    for (0..ns) |k| {
++        const win = out[k * w * top ..][0 .. w * top];
++        for (0..w) |r| {
++            const row = win[r * top ..][0..top];
++            var nn: usize = 0;
++            if (r > 0) {
++                var prev: [top]i32 = undefined;
++                @memcpy(&prev, win[(r - 1) * top ..][0..top]);
++                rng.shuffle(i32, &prev);
++                while (nn < 3) : (nn += 1) row[nn] = prev[nn];
++            }
++            while (nn < top) {
++                const e: i32 = @intCast(rng.uintLessThan(u32, experts));
++                if (std.mem.indexOfScalar(i32, row[0..nn], e) != null) continue;
++                if (r > 0 and std.mem.indexOfScalar(i32, win[(r - 1) * top ..][0..top], e) != null) continue;
++                row[nn] = e;
++                nn += 1;
++            }
++            rng.shuffle(i32, row);
++        }
++    }
++    var seen: [experts]bool = @splat(false);
++    var uniq: usize = 0;
++    for (out) |e| {
++        if (!seen[@intCast(e)]) uniq += 1;
++        seen[@intCast(e)] = true;
++    }
++    return uniq;
++}
++
++fn launchArm(k6: *tf6.Kernels, s: cuda.Stream, l: Layer, arm: usize, x: u64, p: u64, ey: u64, n: usize, ws: Ws) !void {
++    if (arm == 0) return wide(k6, s, l, x, p, ey, n, ws);
++    return plan(k6, s, l, x, p, ey, n, ws);
++}
++
++fn wide(k6: *tf6.Kernels, s: cuda.Stream, l: Layer, x: u64, p: u64, ey: u64, rows: usize, ws: Ws) !void {
++    try tf6.moe_rt.launchMoe(k6, s, l, x, dims, p, top, ey, top, rows, top, .swiglu_plain, 0, 0, false, false, ws);
++}
++
++fn plan(k6: *tf6.Kernels, s: cuda.Stream, l: Layer, x: u64, p: u64, ey: u64, rows: usize, ws: Ws) !void {
++    try tf6.moe_plan.launch(k6, s, l, x, dims, p, top, ey, top, rows, top, .swiglu_plain, 0, 0, ws);
++}
++
++fn denseRows(k6: *tf6.Kernels, s: cuda.Stream, w: tf6.DenseWeight, x: u64, out: u64, rows: usize) !void {
++    if (rows == 1) return k6.matvecDecodeA16(s, w, x, w.k, out, w.n, 1, tf6.pickSplitK(w.n, w.k, 1), false, false);
++    try k6.matvecDecodeA16Rows(s, w, x, w.k, out, w.n, rows, 0, false, false);
++}
+diff --git a/zig/tests/cuda/main.zig b/zig/tests/cuda/main.zig
+index 5bcd69557e..c6b86fe9e4 100644
+--- a/zig/tests/cuda/main.zig
++++ b/zig/tests/cuda/main.zig
+@@ -423,6 +423,7 @@ fn run(gpu: check.Gpu, cmd: []const u8, rest: []const [:0]const u8) !void {
+     if (std.mem.eql(u8, cmd, "tfq6-rows-contract")) return @import("contract_tfq6_rows.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "tfq6-rows-bench")) return @import("tfq6_rows_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "ling-vrow-bench")) return @import("ling_vrow_bench.zig").run(gpu);
++    if (std.mem.eql(u8, cmd, "ling-multi-bench")) return @import("ling_multi_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "ling-prefill-bench")) return @import("ling_prefill_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "mla-rows-bench")) return @import("mla_rows_bench.zig").run(gpu);
+     if (std.mem.eql(u8, cmd, "kernel-contract")) return contract_tests.run(gpu, rest);
+diff --git a/zig/tests/cuda/main_usage.zig b/zig/tests/cuda/main_usage.zig
+index c34c3485fa..9bf9ffc5c4 100644
+--- a/zig/tests/cuda/main_usage.zig
++++ b/zig/tests/cuda/main_usage.zig
+@@ -168,6 +168,7 @@ pub const usage =
+     \\  tfq6-rows-contract        TFQ6 A16 dense decode: each row bit-equal to its single-row launch, gates 1-4, the row-split control red
+     \\  tfq6-rows-bench           TFQ6 dense and expert kernels at Ling-3.2's rank shapes, 1-8 rows: microseconds and row equality
+     \\  ling-vrow-bench           Ling-3.2 window rows on one GPU: experts wide and grouped by expert, shared projections
++    \\  ling-multi-bench          Ling-3.2 shared rounds on one GPU: 1-8 streams' experts wide and grouped by a plan
+     \\  ling-prefill-bench        Ling-3.2 MLA prompt chunk on one GPU: kv_b on the lane or tf_ling_kvb, 4K to 256K
+     \\  mla-rows-bench            MLA decode attention forms timed against main's tiles, each row equal to its one row, 2K-256K
+     \\  exl3-tp2 <rank> <host:port> [dir]  EXL3 tensor parallel: rank shards vs the Python engine's, all-gathered (dir none skips them)

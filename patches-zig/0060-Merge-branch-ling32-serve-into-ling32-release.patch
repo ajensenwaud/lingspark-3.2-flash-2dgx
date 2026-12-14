@@ -1,0 +1,302 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Mon, 14 Dec 2026 17:14:06 +1100
+Subject: [PATCH 60/62] Merge branch 'ling32-serve' into ling32-release
+
+- server: host tests for Ling 3.2 reasoning and tool calls
+---
+ zig/build/server.zig               |  17 ++-
+ zig/src/server/ling_reply_test.zig | 233 +++++++++++++++++++++++++++++
+ zig/src/server/root.zig            |   1 +
+ 3 files changed, 247 insertions(+), 4 deletions(-)
+ create mode 100644 zig/src/server/ling_reply_test.zig
+
+diff --git a/zig/build/server.zig b/zig/build/server.zig
+index 96bcd55192..d645f6c963 100644
+--- a/zig/build/server.zig
++++ b/zig/build/server.zig
+@@ -167,10 +167,10 @@ pub fn testImports(b: *std.Build, m: *std.Build.Module, target: std.Build.Resolv
+     m.addImport("nemotron_limits", b.createModule(.{ .root_source_file = b.path("zig/src/families/nemotron/limits.zig"), .target = target, .optimize = optimize }));
+ }
+ 
+-/// Ling 3.2's video chat tests in a module of their own: they compile without the rest of the server's tests.
+-fn lingVideo(b: *std.Build, server: *std.Build.Module) *std.Build.Module {
++/// Ling 3.2's chat and video tests, each in a module of its own: they compile without the rest of the server's tests.
++fn lingTests(b: *std.Build, server: *std.Build.Module, root: []const u8) *std.Build.Module {
+     const m = b.createModule(.{
+-        .root_source_file = b.path("zig/src/server/ling_video_test.zig"),
++        .root_source_file = b.path(root),
+         .target = server.resolved_target,
+         .optimize = server.optimize,
+         .link_libc = true,
+@@ -212,9 +212,18 @@ pub fn toolHostTests(b: *std.Build, parser: *std.Build.Module, server: *std.Buil
+     b.step("test-keepalive-host", "Silent-stream keepalives: comments, pings and the opt-in empty content delta").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"keepalive"} })).step);
+     b.step("test-token-stream-host", "Native token streams, semantic anchors and cancellation without devices").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"token stream:"} })).step);
+     b.step("test-thinking-tail-host", "Finished calls before a think close, whole and streamed without devices").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"thinking tail:"} })).step);
+-    const ling_video = b.addTest(.{ .root_module = lingVideo(b, server), .filters = &.{"Ling video:"} });
++    const ling_video = b.addTest(.{
++        .root_module = lingTests(b, server, "zig/src/server/ling_video_test.zig"),
++        .filters = &.{"Ling video:"},
++    });
+     b.step("test-ling-video-host", "Ling 3.2's video_url and video parts through its chat template, no devices")
+         .dependOn(&b.addRunArtifact(ling_video).step);
++    const ling_chat = b.addTest(.{
++        .root_module = lingTests(b, server, "zig/src/server/ling_reply_test.zig"),
++        .filters = &.{"Ling chat:"},
++    });
++    b.step("test-ling-chat-host", "Ling 3.2 reasoning and tool calls through the chat route, no devices")
++        .dependOn(&b.addRunArtifact(ling_chat).step);
+     b.step("test-ernie5_5-chat-host", "ERNIE 5.5's built-in chat template against the release's encoder, no devices").dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"ERNIE 5.5 chat:"} })).step);
+     const background = b.addRunArtifact(b.addTest(.{ .root_module = server, .filters = &.{"background Responses:"} }));
+     b.step("test-responses-background-host", "Background response completion, cancellation and ownership without sockets").dependOn(&background.step);
+diff --git a/zig/src/server/ling_reply_test.zig b/zig/src/server/ling_reply_test.zig
+new file mode 100644
+index 0000000000..f6873e1509
+--- /dev/null
++++ b/zig/src/server/ling_reply_test.zig
+@@ -0,0 +1,233 @@
++//! Ling 3.2's replies through the chat route: its reasoning before `</think>` lands in reasoning_content, and its
++//! `<tool_call>NAME` calls with `<arg_key>` and `<arg_value>` pairs come back as OpenAI tool_calls, whole and streamed.
++const std = @import("std");
++const api = @import("engine_api");
++const server = @import("root.zig");
++const json = server.json;
++const openai = @import("openai.zig");
++const pre = @import("stream_preflight_test.zig");
++const Conn = @import("http_conn.zig").Conn;
++const Value = json.Value;
++const Allocator = std.mem.Allocator;
++
++/// Bytes as tokens, one a round, as a reasoning engine sends them.
++const LingEngine = struct {
++    tokens: []const u32,
++
++    const vtable: api.Engine.VTable = .{
++        .info = info,
++        .submit = submit,
++        .cancel = cancel,
++        .status = status,
++        .memory = memory,
++    };
++
++    fn engine(e: *@This()) api.Engine {
++        return .{ .ctx = e, .vtable = &vtable };
++    }
++
++    fn info(_: *anyopaque) api.Info {
++        return .{ .context_window = 4096, .reasoning = true };
++    }
++
++    fn submit(ctx: *anyopaque, id: api.Id, _: *const api.Request, sink: api.Sink) api.SubmitError!void {
++        const e: *LingEngine = @ptrCast(@alignCast(ctx));
++        sink.event(sink.ctx, id, &.{ .prefilled = 0 });
++        for (0..e.tokens.len) |i| sink.event(sink.ctx, id, &.{ .tokens = e.tokens[i..][0..1] });
++        sink.event(sink.ctx, id, &.{ .finished = .{ .reason = .stop } });
++    }
++
++    fn cancel(_: *anyopaque, _: api.Id) void {}
++
++    fn status(_: *anyopaque, out: *api.Status, _: []u32) void {
++        out.* = .{};
++    }
++
++    fn memory(_: *anyopaque, _: bool) ?api.Memory {
++        return null;
++    }
++};
++
++/// What a client reads from a whole reply or joins from a stream's deltas.
++const Got = struct {
++    a: Allocator,
++    status: ?u16 = null,
++    reasoning: std.ArrayList(u8) = .empty,
++    content: std.ArrayList(u8) = .empty,
++    names: std.ArrayList(u8) = .empty, // each call's name and a semicolon
++    args: std.ArrayList(u8) = .empty, // every call's arguments joined
++    ids: usize = 0,
++    finish: []const u8 = "",
++
++    fn out(g: *Got) openai.Out {
++        return .{ .ctx = g, .vt = &.{ .open = open, .event = event, .reply = reply } };
++    }
++
++    fn open(_: *anyopaque, _: usize) error{Closed}!void {}
++
++    fn take(g: *Got, part: Value) void {
++        if (part.strField("reasoning_content")) |r| g.reasoning.appendSlice(g.a, r) catch unreachable;
++        if (part.strField("content")) |c| g.content.appendSlice(g.a, c) catch unreachable;
++        const calls = part.get("tool_calls") orelse return;
++        if (calls != .array) return;
++        for (calls.array) |call| {
++            if (call.get("id") != null) g.ids += 1;
++            const f = call.get("function") orelse continue;
++            if (f.strField("name")) |n| g.names.print(g.a, "{s};", .{n}) catch unreachable;
++            if (f.strField("arguments")) |s| g.args.appendSlice(g.a, s) catch unreachable;
++        }
++    }
++
++    fn choice(g: *Got, payload: Value, field: []const u8) void {
++        const ch = payload.get("choices") orelse return;
++        if (ch != .array or ch.array.len == 0) return;
++        if (ch.array[0].strField("finish_reason")) |f| g.finish = g.a.dupe(u8, f) catch unreachable;
++        if (ch.array[0].get(field)) |part| g.take(part);
++    }
++
++    fn event(ctx: *anyopaque, payload: ?Value) error{Closed}!void {
++        const g: *Got = @ptrCast(@alignCast(ctx));
++        if (payload) |p| g.choice(p, "delta");
++    }
++
++    fn reply(ctx: *anyopaque, status_code: u16, payload: Value) void {
++        const g: *Got = @ptrCast(@alignCast(ctx));
++        g.status = status_code;
++        g.choice(payload, "message");
++    }
++};
++
++const tools = "\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\"," ++
++    "\"parameters\":{\"type\":\"object\"," ++
++    "\"properties\":{\"city\":{\"type\":\"string\"},\"days\":{\"type\":\"integer\"}},\"required\":[\"city\"]}}}]";
++
++fn boolText(b: bool) []const u8 {
++    return if (b) "true" else "false";
++}
++
++/// The reply to one chat request, thinking on or off, with tools offered or not, whole or streamed.
++fn send(a: Allocator, reply: []const u8, thinking: bool, offer: bool, stream: bool) !Got {
++    var backend: LingEngine = .{ .tokens = try pre.TestText.encode(undefined, a, reply, false) };
++    var text: pre.TestText = .{};
++    var srv = try server.Server.init(std.testing.allocator, std.testing.io, backend.engine(), text.text(), .{
++        .served_name = "ling",
++        .model_ids = &.{"ling"},
++        .enable_thinking = true,
++        .use_drafts = false,
++    }, null);
++    defer srv.deinit();
++    const body = try std.fmt.allocPrint(a, "{{\"model\":\"ling\"," ++
++        "\"messages\":[{{\"role\":\"user\",\"content\":\"x\"}}]," ++
++        "\"max_tokens\":2000,\"stream\":{s},\"chat_template_kwargs\":{{\"enable_thinking\":{s}}}{s}{s}}}", .{
++        boolText(stream), boolText(thinking), if (offer) "," else "", if (offer) tools else "",
++    });
++    var conn: Conn = .{ .fd = -1, .peer = "", .buf = &.{}, .gpa = a };
++    var got: Got = .{ .a = a };
++    openai.run(srv, a, got.out(), .{ .conn = &conn }, true, (try json.parse(a, body)).ok);
++    return got;
++}
++
++const Want = struct {
++    reasoning: []const u8,
++    content: []const u8,
++    names: []const u8 = "",
++    cities: []const []const u8 = &.{},
++    days: ?[]const u8 = null, // as the JSON number is written
++    finish: []const u8,
++};
++
++/// Each call's arguments object, read back from the joined arguments text.
++fn argObjects(a: Allocator, joined: []const u8) ![]Value {
++    var out: std.ArrayList(Value) = .empty;
++    var it = std.mem.splitSequence(u8, joined, "}{");
++    var parts: std.ArrayList([]const u8) = .empty;
++    while (it.next()) |p| try parts.append(a, p);
++    for (parts.items, 0..) |p, i| {
++        const lead = if (i > 0) "{" else "";
++        const tail = if (i + 1 < parts.items.len) "}" else "";
++        try out.append(a, (try json.parse(a, try std.mem.concat(a, u8, &.{ lead, p, tail }))).ok);
++    }
++    return out.items;
++}
++
++fn expectReply(a: Allocator, reply: []const u8, thinking: bool, offer: bool, want: Want) !void {
++    for ([_]bool{ false, true }) |stream| {
++        const got = try send(a, reply, thinking, offer, stream);
++        if (!stream) try std.testing.expectEqual(@as(?u16, 200), got.status);
++        try std.testing.expectEqualStrings(want.reasoning, std.mem.trim(u8, got.reasoning.items, " \n"));
++        try std.testing.expectEqualStrings(want.content, std.mem.trim(u8, got.content.items, " \n"));
++        try std.testing.expectEqualStrings(want.names, got.names.items);
++        try std.testing.expectEqualStrings(want.finish, got.finish);
++        try std.testing.expectEqual(want.cities.len, got.ids);
++        if (want.cities.len == 0) continue;
++        const objects = try argObjects(a, got.args.items);
++        try std.testing.expectEqual(want.cities.len, objects.len);
++        for (want.cities, objects) |city, o| try std.testing.expectEqualStrings(city, o.strField("city").?);
++        if (want.days) |d| {
++            const v = objects[0].get("days").?;
++            try std.testing.expect(v == .int and std.mem.eql(u8, v.int, d));
++        }
++        // no markup reaches the client's text
++        try std.testing.expect(std.mem.indexOf(u8, got.content.items, "<arg_") == null);
++        try std.testing.expect(std.mem.indexOf(u8, got.reasoning.items, "</think>") == null);
++    }
++}
++
++test "Ling chat: thinking, then prose and one call with a typed integer, whole and streamed" {
++    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    const reply = "The user wants the weather in Paris.\n</think>\n\nI'll check.\n<tool_call>get_weather\n" ++
++        "<arg_key>city</arg_key>\n<arg_value>Paris</arg_value>\n<arg_key>days</arg_key>\n<arg_value>3</arg_value>\n" ++
++        "</tool_call>";
++    try expectReply(a, reply, true, true, .{
++        .reasoning = "The user wants the weather in Paris.",
++        .content = "I'll check.",
++        .names = "get_weather;",
++        .cities = &.{"Paris"},
++        .days = "3",
++        .finish = "tool_calls",
++    });
++}
++
++test "Ling chat: two parallel calls after thinking keep their own ids and arguments" {
++    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    const reply = "Two cities, two calls.\n</think>\n\n<tool_call>get_weather\n<arg_key>city</arg_key>\n" ++
++        "<arg_value>Paris</arg_value>\n</tool_call>\n<tool_call>get_weather\n<arg_key>city</arg_key>\n" ++
++        "<arg_value>Oslo</arg_value>\n</tool_call>";
++    try expectReply(a, reply, true, true, .{
++        .reasoning = "Two cities, two calls.",
++        .content = "",
++        .names = "get_weather;get_weather;",
++        .cities = &.{ "Paris", "Oslo" },
++        .finish = "tool_calls",
++    });
++}
++
++test "Ling chat: thinking off gives a call and no reasoning" {
++    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    const reply = "<tool_call>get_weather\n<arg_key>city</arg_key>\n<arg_value>Oslo</arg_value>\n</tool_call>";
++    try expectReply(a, reply, false, true, .{
++        .reasoning = "",
++        .content = "",
++        .names = "get_weather;",
++        .cities = &.{"Oslo"},
++        .finish = "tool_calls",
++    });
++}
++
++test "Ling chat: a plain answer splits its reasoning from the answer" {
++    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    try expectReply(a, "Two plus two is four.\n</think>\n\n4", true, false, .{
++        .reasoning = "Two plus two is four.",
++        .content = "4",
++        .finish = "stop",
++    });
++    try expectReply(a, "4", false, false, .{ .reasoning = "", .content = "4", .finish = "stop" });
++}
+diff --git a/zig/src/server/root.zig b/zig/src/server/root.zig
+index 607b83720c..752a7d23b4 100644
+--- a/zig/src/server/root.zig
++++ b/zig/src/server/root.zig
+@@ -251,6 +251,7 @@ test {
+     _ = @import("stream_memory_wire_test.zig");
+     _ = @import("warm_reasoning_test.zig");
+     _ = @import("ling_video_test.zig");
++    _ = @import("ling_reply_test.zig");
+     _ = @import("warm_hidden_tools_test.zig");
+     _ = @import("warm_structured_test.zig");
+     _ = @import("warm_tool_turn_test.zig");

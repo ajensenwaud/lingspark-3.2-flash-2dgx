@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <anders@jensenwaud.com>
 Date: Sun, 13 Dec 2026 07:13:22 +1100
-Subject: [PATCH 50/58] ling: TF_LING_MTP_WINDOW reads the MTP layer's newest
+Subject: [PATCH 50/62] ling: TF_LING_MTP_WINDOW reads the MTP layer's newest
  keys only
 
 The MTP layer's attention read its whole latent cache on every draft, so a
