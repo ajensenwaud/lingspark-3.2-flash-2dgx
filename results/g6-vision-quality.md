@@ -71,3 +71,10 @@ two and a half hours.
 | OmniDocBench, page text edit distance (lower is better) | to fill |
 | OmniDocBench, (1 - edit) x 100 | to fill |
 | MVBench accuracy, 100 clips | to fill |
+
+## Run 1 (15 Dec 02:05-02:19): stopped by the memory guard
+
+At SHAPE=1m with --vision, gx10's free memory sat near 4.4 GiB from the first page and fell to 4,063 MiB on page 27,
+so the guard removed both ranks. 26 pages were answered (text edit distance 0.240 over 26, English 0.109, simplified
+Chinese 0.360); the other 73 pages and the clips met a stopped serve. Not a quality result. The tower's working memory
+on rank 0 is not counted when the engine sizes its caches; being fixed (results/s13-vision-memory.md).
