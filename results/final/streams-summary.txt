@@ -1,0 +1,15 @@
+01:07:51 start SHAPE=8x128k (lingspark32:401e05f0379f-video)
+01:26:32 probe rc=0
+x1 plain: aggregate  25.87 tok/s (groups [26.2, 26.0, 26.0, 25.9, 26.2, 26.1, 25.7, 24.8]), per stream 25.82
+x1 mtp  : aggregate  42.34 tok/s (groups [38.6, 46.5, 47.6, 39.4, 44.2, 38.8, 47.9, 35.6]), per stream 42.26
+x2 plain: aggregate  39.16 tok/s (groups [39.0, 39.0, 39.5, 39.2]), per stream 19.70
+x2 mtp  : aggregate  47.92 tok/s (groups [48.1, 50.0, 46.7, 46.9]), per stream 28.79
+x4 plain: aggregate  54.81 tok/s (groups [54.5, 55.1]), per stream 13.94
+x4 mtp  : aggregate  57.14 tok/s (groups [58.7, 55.6]), per stream 17.46
+x6 plain: aggregate  50.93 tok/s (groups [63.0, 38.8]), per stream 12.94
+x6 mtp  : aggregate  52.80 tok/s (groups [60.9, 44.7]), per stream 16.14
+x8 plain: aggregate  68.62 tok/s (groups [68.6]), per stream  8.77
+x8 mtp  : aggregate  62.61 tok/s (groups [62.6]), per stream  9.40
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+01:26:35 SPEED8-DONE

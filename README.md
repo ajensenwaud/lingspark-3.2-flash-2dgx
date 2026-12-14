@@ -62,15 +62,15 @@ Settings: the shipped image, 1M window, one conversation, short prompts, 512-tok
 |---|---|---|
 | Decode, mean of 6 prompts | 25.7 tok/s | 42.8 tok/s (40.1-46.1) |
 
-Settings: build `ling32-prefill` with the shipped pack, a 262,144-token serve, one conversation, 512-token replies,
-greedy unless noted; short rows over 7 prompts, depth rows the mean of 3 requests; 14 Dec 2026.
+Settings: the shipped image, 1M window, one conversation, 512-token replies, greedy unless noted; short rows over 7
+prompts, depth rows the mean of 3 requests; 15 Dec 2026 (results/final/drafts-summary.txt).
 
 | Context | Plain | With the drafter | Reading the prompt |
 |---|---|---|---|
-| Short | 26.1 tok/s | 41.3 tok/s | |
-| Short, temperature 1.0, top-k 20, top-p 0.95 | | 39.2 tok/s | |
-| 128K | 23.7 tok/s | 35.9 tok/s | 317 s cold (414 tok/s) |
-| 256K | 22.1 tok/s | 28.3 tok/s | 422 s for the next 126K (299 tok/s) |
+| Short | 25.9 tok/s | 43.2 tok/s | |
+| Short, temperature 1.0, top-k 20, top-p 0.95 | 26.0 tok/s | 41.2 tok/s | |
+| 128K | 23.7 tok/s | 33.3 tok/s | 319 s cold (412 tok/s) |
+| 256K | 22.1 tok/s | 29.0 tok/s | 426 s for the next 126K (296 tok/s) |
 
 Settings: build `ling32-prefill` with the shipped pack, 1M window, one conversation, release settings, 512-token
 replies, 14 Dec 2026.
@@ -91,16 +91,16 @@ Settings: build `ling32-prefill` with the shipped pack before its MTP layer was 
 | 4.6K | 9.3 s | 498 tok/s |
 | 34K | 72.0 s | 478 tok/s |
 
-Settings: build `ling32-graphs`, the release settings without kept rows in their slot, an 8-slot serve at 131,072
-tokens, short prompts, 512-token replies, greedy, total tok/s over all streams, 14 Dec 2026.
+Settings: the shipped image, SHAPE=8x128k, short prompts, 512-token replies, greedy, total tok/s over all streams;
+every reply equals its solo reply and drafted equals plain; 15 Dec 2026 (results/final/streams-summary.txt).
 
 | Streams | Plain | With the drafter |
 |---|---|---|
-| 1 | 26.2 | 43.1 |
-| 2 | 39.5 | 49.9 |
-| 4 | 56.0 | 56.7 |
-| 6 | 52.0 | 54.0 |
-| 8 | 68.7 | 64.3 |
+| 1 | 25.9 | 42.3 |
+| 2 | 39.2 | 47.9 |
+| 4 | 54.8 | 57.1 |
+| 6 | 50.9 | 52.8 |
+| 8 | 68.6 | 62.6 |
 
 Settings: build `ling32-keep` with kept rows in their slot and the release's decode share, eight conversations of
 about 130K each, 512-token replies, 14 Dec 2026.
@@ -132,16 +132,18 @@ shipped pack adds the fine-tuned MTP layer, which these scores do not read.
 
 ## Limits
 
-- **Builds.** Only the first speed table and the GSM8K score ran on the shipped image. The other tables ran on
-  earlier builds of the same patch series and still need a run on the shipped image.
-- **Drafting under load.** At eight streams the drafter is slower than plain decoding: by 6% with short prompts and
+- **Builds.** The 1M, short-prompt read, eight-agent and KL tables ran on earlier builds of the same patch series;
+  the other tables and GSM8K ran on the shipped image.
+- **Drafting under load.** At eight streams the drafter is slower than plain decoding: by 9% with short prompts and
   by 7% at 128K each. `MTP_DRAFTS=0` turns it off.
 - **Long prompts.** A cold 524K prompt takes 34 minutes to read. While one conversation reads a new 128K prompt, the
   other seven drop to 42% of their decode speed.
 - **Video.** Frames that need resizing use torch's antialiased bicubic, where the checkpoint uses OpenCV's, so their
   pixels can differ slightly. Token counts are the same.
 - **Gaps.** Answer agreement with the FP8 model on document pictures (OmniDocBench) and video questions has not
-  been measured. Neither has a third draft a round.
+  been measured.
+- **Drafts a round.** Two. A third gained nothing at short context (+0.0% greedy, -0.8% sampled) and 1-2% at 128K
+  and 256K (results/final/drafts-summary.txt), so the recipe keeps two.
 - **Tool-call ids.** Two identical requests get the same tool-call ids, because TensorFold derives them from the
   request.
 

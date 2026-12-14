@@ -1,0 +1,21 @@
+Two vs three MTP drafts a round: recipe image, SHAPE=1m, one stream, 512 tokens.
+
+TF_LING_MTP_DRAFTS=2
+  short greedy  drafted 43.24 tok/s over 7 prompts, plain 25.87; drafted == plain 7/7; tokens a round 2.45; drafts kept 61.0%
+  short sampled drafted 41.23 tok/s over 7 prompts, plain 25.96; drafted == plain 7/7; tokens a round 2.33; drafts kept 57.7%
+  deep 128K drafted 33.31 tok/s mean of 3, plain 23.68; drafted == plain 3/3
+  deep 256K drafted 29.04 tok/s mean of 3, plain 22.13; drafted == plain 3/3
+  needle FOUND, follow-up FOUND
+TF_LING_MTP_DRAFTS=3
+  short greedy  drafted 43.25 tok/s over 7 prompts, plain 26.10; drafted == plain 7/7; tokens a round 2.64; drafts kept 53.0%
+  short sampled drafted 40.89 tok/s over 7 prompts, plain 25.97; drafted == plain 7/7; tokens a round 2.46; drafts kept 50.8%
+  deep 128K drafted 33.70 tok/s mean of 3, plain 23.71; drafted == plain 3/3
+  deep 256K drafted 29.52 tok/s mean of 3, plain 21.98; drafted == plain 3/3
+  needle FOUND, follow-up FOUND
+
+Drafts 3 against 2, drafted tok/s:
+  short greedy  43.24 -> 43.25 (+0.0%)
+  short sampled 41.23 -> 40.89 (-0.8%)
+  128K          33.31 -> 33.70 (+1.2%)
+  256K          29.04 -> 29.52 (+1.7%)
+01:07:06 D3-DONE
