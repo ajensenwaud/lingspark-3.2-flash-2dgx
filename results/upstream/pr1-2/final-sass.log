@@ -1,0 +1,12 @@
+tf_tfq6_moe_gu_swiglu lines=4096 main-vs-fix=differs old-vs-fix=same main-vs-old=differs
+tf_tfq6_moe_down lines=3232 main-vs-fix=differs old-vs-fix=same main-vs-old=differs
+tf_tfq6_moe_ergo_up_relu2 lines=3176 main-vs-fix=differs old-vs-fix=same main-vs-old=differs
+tf_tfq6_moe_gu_swiglu_batched lines=4096 main-vs-fix=differs old-vs-fix=differs main-vs-old=differs
+tf_tfq6_moe_down_batched lines=4096 main-vs-fix=differs old-vs-fix=same main-vs-old=differs
+tf_tfq6_moe_gu_swiglu_mid_m lines=4096 main-vs-fix=differs old-vs-fix=differs main-vs-old=differs
+tf_tfq6_moe_down_mid_m lines=4096 main-vs-fix=differs old-vs-fix=differs main-vs-old=differs
+tf_tfq6_moe_ergo_up_relu2_batched lines=4096 main-vs-fix=differs old-vs-fix=same main-vs-old=differs
+tf_tfq6_moe_ergo_up_relu2_mid_m lines=4096 main-vs-fix=differs old-vs-fix=differs main-vs-old=differs
+tf_tfq6_moe_gu_half lines=2200 main-vs-fix=absent old-vs-fix=same main-vs-old=absent
+tf_tfq6_moe_gu_group lines=4096 main-vs-fix=absent old-vs-fix=same main-vs-old=absent
+tf_tfq6_moe_down_group lines=4096 main-vs-fix=absent old-vs-fix=same main-vs-old=absent

@@ -141,8 +141,8 @@ Cut by hand from the tested heads onto main `bf6ef5563`, in worktrees `tf-up-lin
 
 | Branch | Head | Zig | CUDA | Lean | Host checks on nv01 |
 | --- | --- | --- | --- | --- | --- |
-| `up-ling-1` | `b545df54a` | 387 | 197 | 43, as main | rerun running |
-| `up-ling-2` | `e3281ac85` | 382 | 413 | 43, as main | rerun running |
+| `up-ling-1` | `b545df54a` | 387 | 197 | 43, as main | 789 of 811, as main |
+| `up-ling-2` | `e3281ac85` | 382 | 413 | 43, as main | 789 of 811, as main |
 
 Commits on `up-ling-1`: `d0a596040` decodes 2-8 rows with one read of the weights; `de42f29fa` sends mixed-rate
 weights row by row, which drops the mixed rows kernel; `b545df54a` registers the rows kernels with the contract.
@@ -151,13 +151,14 @@ contract test and records. All checks below ran on these heads on 14 December.
 
 Host checks ran in `qwen4spark-zig:0.17.0` with no GPU, on each branch and on main `bf6ef5563` itself:
 
-- **`test-cuda-host`.** On the first cut, 788 of 811 steps passed on both branches against 789 on main. The extra failure was the image lookup fixed below; the rerun on the fixed heads is still running. Main's own failure is a server test in `speech_encode.zig` that does not compile in debug under Zig 0.17.0.
+- **`test-cuda-host`.** On the first cut, 788 of 811 steps passed on both branches against 789 on main. The extra failure was the image lookup fixed below; on the fixed heads both branches pass 789 of 811, as main. Main's own failure is a server test in `speech_encode.zig` that does not compile in debug under Zig 0.17.0.
 - **`compile-cuda-tests`.** 16 of 16 steps on both branches, so the new contract tests compile.
 - **Lint.** `zig fmt --check` is clean and `lean_check.py` counts 43 as on main on both heads. `env_names.py`
   reports 0 problems.
 - **Device.** On a GB10, nvcc 13.0, both contract tests pass on the kernels of `e3281ac85`, and all 64
   main-against-branch hashes match in every timing run; see `results/upstream/pr1-2/`. `kernel-contract-limits`
-  on the fixed heads is still running.
+  on the fixed heads reports every new tfq6 record current on sm_80, 86, 89, 120 and 121. Its 513 problems are other
+  kernels below their minimum on older SMs and the planted controls; none is a tfq6 kernel.
 - **Mixed rates.** No family reaches the rows path with mixed row-block rates: Ling refuses them, Qwen4's CUDA
   pack refuses them, and ERNIE 5.5 does not call the rows path. The mixed rows kernel is gone.
 

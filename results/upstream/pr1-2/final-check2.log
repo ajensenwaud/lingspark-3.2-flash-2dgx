@@ -1,0 +1,26 @@
+== h1
+fmt rc=0
+host rc=1
+  host:       +- compile test debug native (+4 more reused dependencies)
+  host: 
+Build Summary: 789/811 steps succeeded (1 failed); 10855/10880 tests passed (25 skipped)
+cudatests rc=0
+  cudatests: Build Summary: 16/16 steps succeeded
+== h2
+fmt rc=0
+host rc=1
+  host:       +- compile test debug native (+4 more reused dependencies)
+  host: 
+Build Summary: 789/811 steps succeeded (1 failed); 12234/12269 tests passed (35 skipped)
+cudatests rc=0
+  cudatests: Build Summary: 16/16 steps succeeded
+== h1 runner
+rbuild rc=0
+  rbuild: 
+  rbuild: Build Summary: 267/267 steps succeeded
+h1 runner ok
+== fix runner
+rbuild rc=0
+  rbuild: 
+  rbuild: Build Summary: 267/267 steps succeeded
+fix runner ok
