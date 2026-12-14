@@ -19,6 +19,7 @@ SHORT = {
     "zh": "请用中文详细介绍长城的历史，包括修建的原因、主要朝代的贡献、建筑技术以及它在今天的文化意义。",
 }
 LONG = {"long16k": 60000, "long20k": 76000}  # characters of docs text (about 16K and 20K tokens)
+MODEL = "ling"  # the served name; --model sets it
 
 
 def long_prompt(docs, chars):
@@ -49,7 +50,7 @@ def find(o, key):
 
 
 def stream(url, prompt, tokens, draft, sampled, seed):
-    body = {"model": "ling", "messages": [{"role": "user", "content": prompt}], "max_tokens": tokens,
+    body = {"model": MODEL, "messages": [{"role": "user", "content": prompt}], "max_tokens": tokens,
             "stream": True, "ignore_eos": True, "stream_options": {"include_usage": True},
             "chat_template_kwargs": {"enable_thinking": False}}
     body.update({"temperature": 1.0, "top_p": 0.95, "top_k": 20, "seed": seed} if sampled else {"temperature": 0})
@@ -99,7 +100,10 @@ def main():
     ap.add_argument("--streams", type=int, default=1)
     ap.add_argument("--docs", default="/home/aj/ling32-mtp/tf/docs")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--model", default="ling", help="the served model name")
     a = ap.parse_args()
+    global MODEL
+    MODEL = a.model
     url = a.url.rstrip("/")
     texts = dict(SHORT)
     for k, c in LONG.items():
