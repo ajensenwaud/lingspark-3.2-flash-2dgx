@@ -244,8 +244,8 @@ Cut on 15 December from `ling32-release` (`4c4145107b`) onto #2340's head `536eb
 
 | Branch | Head | Zig | CUDA | Host checks on nv01 |
 | --- | --- | --- | --- | --- |
-| `up-ling-7` | `d56559caf` | 187, plus the 266-line config fixture | | fmt clean, lean 44; nv01 check running |
-| `up-ling-8` | `3c4abfc7e` | 584 | | fmt clean, lean 44; nv01 check running |
+| `up-ling-7` | `d56559caf` | 187, plus the 266-line config fixture | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-8` | `3c4abfc7e` | 584 | | fmt clean, lean 44, `test-ling-host` and `test-cuda-host` pass; the rest running |
 | `up-ling-9` | `ac5ac12d0` | 184 | | fmt clean, lean 44; nv01 check running |
 | `up-ling-10` | `eee63fef6` | 846 with PRs 1, 2 and 4 | 734 with PRs 1, 2 and 4 | fmt clean, lean 44; nv01 check running |
 | `up-ling-11` | `552ef6737` | 394 | | fmt clean, lean 44; nv01 check running |
