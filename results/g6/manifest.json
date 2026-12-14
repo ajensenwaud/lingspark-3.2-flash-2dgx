@@ -1,0 +1,3389 @@
+{
+ "omnidocbench": [
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_913.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_913.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "simplified_chinese",
+    "layout": "double_column",
+    "special_issue": [
+     "fuzzy_scan",
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "ea3df293a181a05689c4a25b92626a3a743c8c4ae5122ae8df63c0ee9acc24c8"
+  },
+  {
+   "id": "docstructbench_dianzishu_zhongwenzaixian-o.O-61522235.pdf_170.jpg",
+   "image": "omnidocbench/images/docstructbench_dianzishu_zhongwenzaixian-o.O-61522235.pdf_170.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_horizontal",
+     "table_omission_line",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "5160457645e8c9dfba857867f30217147f3ec862b622ef9e5d5e64478b100da7"
+  },
+  {
+   "id": "notes_9e951846094758afac08c620144e3a76_15.jpg",
+   "image": "omnidocbench/images/notes_9e951846094758afac08c620144e3a76_15.jpg",
+   "attributes": {
+    "data_source": "note",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "7ac5590f50030be0b5d1a0dc91156687f901ce5dcce725be119d1e45ab7242a3"
+  },
+  {
+   "id": "jiaocaineedrop_c2-ma-11-q-11-cl.pdf_2.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_c2-ma-11-q-11-cl.pdf_2.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "watermark"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "550109ebaff0c14256e8ac484725ee32137ca955aba6b4fdab8f4421966c73c9"
+  },
+  {
+   "id": "page-00b6ac57-4466-4eb0-937d-bb29a44fa0d3.png",
+   "image": "omnidocbench/images/page-00b6ac57-4466-4eb0-937d-bb29a44fa0d3.png",
+   "attributes": {
+    "data_source": "PPT2PDF",
+    "language": "en_ch_mixed",
+    "layout": "other_layout",
+    "special_issue": [],
+    "subset": "table_hard"
+   },
+   "sha256": "4bb31aee04e81e2e2e52351eb8c8a3f3ededbdc443b7917951aaea3d0f133167"
+  },
+  {
+   "id": "page-14cd673f-d86d-45a7-a13e-2b4e1d91c08f.png",
+   "image": "omnidocbench/images/page-14cd673f-d86d-45a7-a13e-2b4e1d91c08f.png",
+   "attributes": {
+    "data_source": "note",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "handwriting"
+    ],
+    "subset": "equation_hard"
+   },
+   "sha256": "f86e61c9703b928d321311a91e50f462cd6e4c629d2309efd86de553c1fa73d5"
+  },
+  {
+   "id": "page-d5c82c0e-2a7d-4573-9dce-bff939504367.png",
+   "image": "omnidocbench/images/page-d5c82c0e-2a7d-4573-9dce-bff939504367.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "equation_hard"
+   },
+   "sha256": "9d6273dcc4cc8577ce9159cd9347b21c9a58cb6c0681d0e5489e7fec43f8db56"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_3173.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_3173.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "simplified_chinese",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "a01d2f778355909fc6f1e5c0e76a9aa15625acc169a3b07fa6b6555ad67fe56a"
+  },
+  {
+   "id": "page-232d386f-6c9d-4b50-9463-89dedce995e5.png",
+   "image": "omnidocbench/images/page-232d386f-6c9d-4b50-9463-89dedce995e5.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "double_column",
+    "special_issue": [],
+    "subset": "table_hard"
+   },
+   "sha256": "2899761a969f8f1c6266e7713fc2b67a4f27d5cb3028389366b51c15bc24e093"
+  },
+  {
+   "id": "page-d4fe8fcc-37e2-4ac1-9ae2-7d00ac937937.png",
+   "image": "omnidocbench/images/page-d4fe8fcc-37e2-4ac1-9ae2-7d00ac937937.png",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "layout_hard"
+   },
+   "sha256": "fbb752c4667a423fbdb4f61cb379a1b171315936d3277d614b1a04b661640082"
+  },
+  {
+   "id": "docstructbench_dianzishu_zhongwenzaixian-o.O-63709763.pdf_72.jpg",
+   "image": "omnidocbench/images/docstructbench_dianzishu_zhongwenzaixian-o.O-63709763.pdf_72.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "651822c1db858e57bcf7835b8719080ba44f30a0a98511b54061c23ce350da01"
+  },
+  {
+   "id": "yanbaor2_0a49fd5fc362650bf30a0a9391a2d2f091e751ba3d51da18e630e23856905c63.pdf_8.jpg",
+   "image": "omnidocbench/images/yanbaor2_0a49fd5fc362650bf30a0a9391a2d2f091e751ba3d51da18e630e23856905c63.pdf_8.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "68a5bd5c543f7d91537c899b9c31b816ce21747bf0a72b109851a2988a73c3ff"
+  },
+  {
+   "id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+   "image": "omnidocbench/images/exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "english",
+    "layout": "double_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "61e73c27c2f169905b811d3356b18e932d83856d087f9d632866d49592451930"
+  },
+  {
+   "id": "book_en_国外数学教材-数论-Melvyn B. Nathanson—Elementary Methods in Number Theory_0119.png",
+   "image": "omnidocbench/images/book_en_国外数学教材-数论-Melvyn B. Nathanson—Elementary Methods in Number Theory_0119.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "a06930c21b3f1d11252b4a31bea5413430a1eb2916a236b9ee9fd3013fad5695"
+  },
+  {
+   "id": "page-3ecc67a1-9b19-4fb9-b74d-acbb73db5c53.png",
+   "image": "omnidocbench/images/page-3ecc67a1-9b19-4fb9-b74d-acbb73db5c53.png",
+   "attributes": {
+    "data_source": "historical_document",
+    "language": "traditional_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "layout_hard"
+   },
+   "sha256": "f106f4f0139c31e1e906c634fb63e294f5d433fd313a69de2552e9f834391d01"
+  },
+  {
+   "id": "jiaocaineedrop_20608808.pdf_0.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_20608808.pdf_0.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "double_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "e0cc6c9ca27a76a4da67c61dc8f2fce39c2cf173151749d49a1c020b95c07c27"
+  },
+  {
+   "id": "color_textbook_zhonggaokao_小学_13.人教新起点英语（4-5年级）_人教新起点五年级英语下册_课本_人教新起点英语5B电子课本_page_027.png",
+   "image": "omnidocbench/images/color_textbook_zhonggaokao_小学_13.人教新起点英语（4-5年级）_人教新起点五年级英语下册_课本_人教新起点英语5B电子课本_page_027.png",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "english",
+    "layout": "other_layout",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "39aed341a8302e272166b95d450d30723a55ac8a1b30af43ac9d57b5b40f3fd1"
+  },
+  {
+   "id": "page-28c45f5f-7e0d-464a-89ec-8de3a4abb927.png",
+   "image": "omnidocbench/images/page-28c45f5f-7e0d-464a-89ec-8de3a4abb927.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "geometric_deformation"
+    ],
+    "subset": "table_hard"
+   },
+   "sha256": "1da39183f965e593420283b93b2819543f39ca4e39c7a688a3f391b0e2b008a4"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_13.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_13.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "a9101ccc5bcb80f7a3bc5414f926ac25bacbcf0d6cfd726ac158516e0d2fac2a"
+  },
+  {
+   "id": "PPT_lay_linalg5_01_05_page_003.png",
+   "image": "omnidocbench/images/PPT_lay_linalg5_01_05_page_003.png",
+   "attributes": {
+    "data_source": "PPT2PDF",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "43d0ff9edeabba376429edc4cbeb53ccbfca6d905a87c39fdc44231402083050"
+  },
+  {
+   "id": "exam_paper_en-file-putnam-archive_2014_Problems_2014_page_001.png",
+   "image": "omnidocbench/images/exam_paper_en-file-putnam-archive_2014_Problems_2014_page_001.png",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "english",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "ca4008e8f1155b1149d488e0aea377f31cf18c15e9d73f000bb724072162ceca"
+  },
+  {
+   "id": "yanbaopptmerge_yanbaoPPT_2460.jpg",
+   "image": "omnidocbench/images/yanbaopptmerge_yanbaoPPT_2460.jpg",
+   "attributes": {
+    "data_source": "PPT2PDF",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "c8ebc967354ee27c7e2d298ee8ec7be740407034bafdcd55343eab49228e4100"
+  },
+  {
+   "id": "page-4089ffa0-27f5-4a20-ba2f-c68e3ad46ce2.png",
+   "image": "omnidocbench/images/page-4089ffa0-27f5-4a20-ba2f-c68e3ad46ce2.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "equation_hard"
+   },
+   "sha256": "8ffa35f8aa69d107735746f6486326641ca44c2946105c15453dfe0878e95fe4"
+  },
+  {
+   "id": "yanbaor2_5e780ffd1efcf79950df199abb69a114dd782d5b549ecd025b640f29a4feabef.pdf_2.jpg",
+   "image": "omnidocbench/images/yanbaor2_5e780ffd1efcf79950df199abb69a114dd782d5b549ecd025b640f29a4feabef.pdf_2.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "6c2cf5465ec0dbc743e52eb45bfedfe7db69bc7b2a96ad9ea22c052c0728dcb2"
+  },
+  {
+   "id": "docstructbench_dianzishu_zhongwenzaixian-o.O-60368448.pdf_343.jpg",
+   "image": "omnidocbench/images/docstructbench_dianzishu_zhongwenzaixian-o.O-60368448.pdf_343.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_horizontal",
+     "table_omission_line"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "f2bd8e63e1c7405950b1e2f786bf4ec13e970328330c0f7b59089e0308a3e202"
+  },
+  {
+   "id": "page-fb79f57d-9d7e-4129-a08c-6fc189e84a21.png",
+   "image": "omnidocbench/images/page-fb79f57d-9d7e-4129-a08c-6fc189e84a21.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "equation_hard"
+   },
+   "sha256": "8bd0903dd9ec1667c75aa1552dabc78deeb6533162e99caa00dc6e8571706133"
+  },
+  {
+   "id": "page-1cecd66d-3563-422a-a204-999bba0bb528.png",
+   "image": "omnidocbench/images/page-1cecd66d-3563-422a-a204-999bba0bb528.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "table_hard"
+   },
+   "sha256": "bec1fc80da185fcb8c115882f5495775658ec92bcae23c564765b4dba6abd04d"
+  },
+  {
+   "id": "page-82c2ab31-2cf0-47bb-bfb6-110770323718.png",
+   "image": "omnidocbench/images/page-82c2ab31-2cf0-47bb-bfb6-110770323718.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "layout_hard"
+   },
+   "sha256": "a8379ceaa3a959b42335f147dd4ff8e5c13a1929bf8f8411db543dc56ce2cede"
+  },
+  {
+   "id": "yanbaor2_yanbaoPPT_6570.jpg",
+   "image": "omnidocbench/images/yanbaor2_yanbaoPPT_6570.jpg",
+   "attributes": {
+    "data_source": "magazine",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "343945578ac8253aaec20196ba4a98f0ab4bb6600ee8105d07a690bbeef18163"
+  },
+  {
+   "id": "yanbaopptmerge_yanbaoPPT_820.jpg",
+   "image": "omnidocbench/images/yanbaopptmerge_yanbaoPPT_820.jpg",
+   "attributes": {
+    "data_source": "PPT2PDF",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "7d78fb952d6b36ec91a121b64f624e17368656d2adcb95917c82a4d6af6b5f2e"
+  },
+  {
+   "id": "newspaper_75bb60c3be9959e1be400d6b8281fea1_1.jpg",
+   "image": "omnidocbench/images/newspaper_75bb60c3be9959e1be400d6b8281fea1_1.jpg",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "6af2d6ba2b5e8630df770bfb695123316fdd4cb79b9e8fcf436c32d2939d0ab2"
+  },
+  {
+   "id": "yanbaor2_yanbaoPPT_1517.jpg",
+   "image": "omnidocbench/images/yanbaor2_yanbaoPPT_1517.jpg",
+   "attributes": {
+    "data_source": "magazine",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "b31a63fb72ee2b5165cbbdd743c7e2a2ed6c2a1fb106d07cc90eed66b60e0046"
+  },
+  {
+   "id": "notes_1ba14cb325bc448f7201b20502ecf2b5_98.jpg",
+   "image": "omnidocbench/images/notes_1ba14cb325bc448f7201b20502ecf2b5_98.jpg",
+   "attributes": {
+    "data_source": "note",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "b95a37b97714942a5908c6cb7cce133ca33f300570c8e3b9cabb4fd53137d6e1"
+  },
+  {
+   "id": "page-5b2f2dec-8e96-450f-aea0-b73d46eac172.png",
+   "image": "omnidocbench/images/page-5b2f2dec-8e96-450f-aea0-b73d46eac172.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "equation_hard"
+   },
+   "sha256": "ff9bc85bd56f292a1b7b0280fe734a31f3de858e41401adbf074e7d628df8b73"
+  },
+  {
+   "id": "docstructbench_llm-raw-scihub-o.O-chin.200305072.pdf_1.jpg",
+   "image": "omnidocbench/images/docstructbench_llm-raw-scihub-o.O-chin.200305072.pdf_1.jpg",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "70b7f151a13ff9ca7ba836d9f03bc23c9f6ca1cdd160bda84f54bb511ba48e0b"
+  },
+  {
+   "id": "newspaper_e6083de4647ef28434cb6a598b073ae4_1.jpg",
+   "image": "omnidocbench/images/newspaper_e6083de4647ef28434cb6a598b073ae4_1.jpg",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "61ccf2091938a3d725d04fae2add8503391f7cd52e1ac5c18e9fca0b8c11de03"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_3146.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_3146.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "f611527619b47490a8ff9387a9e79c87a761ffc747ab8ca967af4693e4ab02c0"
+  },
+  {
+   "id": "yanbaor2_07331c0c18a9d47c7318a99860c8ccf95726fefa629d6e446677b30938f2f14f.pdf_18.jpg",
+   "image": "omnidocbench/images/yanbaor2_07331c0c18a9d47c7318a99860c8ccf95726fefa629d6e446677b30938f2f14f.pdf_18.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "double_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "3a5b616b9ca17975ae8780c16e63c759c59358388ada8b90c79b4e38143dbdd0"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_1308.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_1308.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "watermark"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "853341856d6a39050db422a0aa65a0efae85716484f8c2397b1b22c5dba075d7"
+  },
+  {
+   "id": "book_en_国外数学教材-数论-Melvyn B. Nathanson—Elementary Methods in Number Theory_0007.png",
+   "image": "omnidocbench/images/book_en_国外数学教材-数论-Melvyn B. Nathanson—Elementary Methods in Number Theory_0007.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "b0c25a3a40e8728cc720c62157d0cbf9428bb35d9f6d1e3ecd33a6938950fe4b"
+  },
+  {
+   "id": "page-1853e666-6f83-432c-afc8-923ce8cf0fea.png",
+   "image": "omnidocbench/images/page-1853e666-6f83-432c-afc8-923ce8cf0fea.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "equation_hard"
+   },
+   "sha256": "f8ebba1c3076cc333b0daebed229cbd631f4e379f4985e5346f49d43e1438116"
+  },
+  {
+   "id": "book_en_国外数学教材-An Excursion through Elementary Mathematics（初等数学漫游）-An excursion through elementary mathematics, Vol.3 (Caminha Muniz Neto A)_0085.png",
+   "image": "omnidocbench/images/book_en_国外数学教材-An Excursion through Elementary Mathematics（初等数学漫游）-An excursion through elementary mathematics, Vol.3 (Caminha Muniz Neto A)_0085.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "b8f325aa5571c1c9fcfa5f80fe3a105341ddca207d407d5991a66cccac6f323d"
+  },
+  {
+   "id": "yanbaopptmerge_cf41c3f5ddc7509959ef643ca6308d5ae90f3e87708855d6770df564b749fe7b.pdf_3.jpg",
+   "image": "omnidocbench/images/yanbaopptmerge_cf41c3f5ddc7509959ef643ca6308d5ae90f3e87708855d6770df564b749fe7b.pdf_3.jpg",
+   "attributes": {
+    "data_source": "research_report",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_horizontal",
+     "table_omission_line",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "b96bbf617b52a7626ceccf1bc15d4fc74c2500df30a90882154daf990e8fce00"
+  },
+  {
+   "id": "page-6c29d065-b8f0-4bb0-b7c3-779f9cbab09a.png",
+   "image": "omnidocbench/images/page-6c29d065-b8f0-4bb0-b7c3-779f9cbab09a.png",
+   "attributes": {
+    "data_source": "research_report",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "table_hard"
+   },
+   "sha256": "8bb30b5baee2e7ceeaf3507abb70b8f87d79ca954136d93e00588d087441a36c"
+  },
+  {
+   "id": "eastmoney_0022ae8eddb0de117978289e16ba7fe995dddd3f64aca9e147bb07c848c84aa6.pdf_8.jpg",
+   "image": "omnidocbench/images/eastmoney_0022ae8eddb0de117978289e16ba7fe995dddd3f64aca9e147bb07c848c84aa6.pdf_8.jpg",
+   "attributes": {
+    "data_source": "research_report",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_fewer_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "3b2c83e445855621f2fd51af18d2243d5532f4bcc6da013d9c3db6284a0c7674"
+  },
+  {
+   "id": "jiaocai_jiaocai_en_595.jpg",
+   "image": "omnidocbench/images/jiaocai_jiaocai_en_595.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "watermark",
+     "table_horizontal",
+     "table_wireless_line"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "148f45434605998aca3510e69895f34e3a4cd7168bd46317c6fa01cd1ba7ac4a"
+  },
+  {
+   "id": "yanbaopptmerge_yanbaoPPT_1695.jpg",
+   "image": "omnidocbench/images/yanbaopptmerge_yanbaoPPT_1695.jpg",
+   "attributes": {
+    "data_source": "PPT2PDF",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "colorful_backgroud",
+     "table_full_line",
+     "table_horizontal",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "85f44bc46f6e5e70abd423b458d46f4aa7c1d14213a60693677e250f94190205"
+  },
+  {
+   "id": "notes_1ba14cb325bc448f7201b20502ecf2b5_121.jpg",
+   "image": "omnidocbench/images/notes_1ba14cb325bc448f7201b20502ecf2b5_121.jpg",
+   "attributes": {
+    "data_source": "note",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "a75ea104eb85490bfdf3463eada4ede1bb1af1799662653ba9fbcd00b070366f"
+  },
+  {
+   "id": "newspaper_2a645bfcbcd473423581cd9f1ceb778e_1.jpg",
+   "image": "omnidocbench/images/newspaper_2a645bfcbcd473423581cd9f1ceb778e_1.jpg",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "328406e2eeba5c81fdcf08f9b3c277f0e66325fc119a4f0f1243041d20d13f89"
+  },
+  {
+   "id": "yanbaopptmerge_2f4902871606698497c53ccb18d3fec2f83d05047d883cd65bbce26bfb27bcd2.pdf_1.jpg",
+   "image": "omnidocbench/images/yanbaopptmerge_2f4902871606698497c53ccb18d3fec2f83d05047d883cd65bbce26bfb27bcd2.pdf_1.jpg",
+   "attributes": {
+    "data_source": "research_report",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_fewer_line",
+     "table_horizontal",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "dc7654ea7276e36d4fd3a20db9d891b9ae7db2d25cb77f4cbdfa2860cbd3235b"
+  },
+  {
+   "id": "docstructbench_llm-raw-scihub-o.O-ceat.200600266.pdf_2.jpg",
+   "image": "omnidocbench/images/docstructbench_llm-raw-scihub-o.O-ceat.200600266.pdf_2.jpg",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "double_column",
+    "special_issue": [
+     "table_fewer_line",
+     "table_horizontal",
+     "table_with_formula"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "a062e2b04990df15c6b7bbdd41ddeef395e60c90cf90662dad7fd374571a4686"
+  },
+  {
+   "id": "page-7319096f-4c23-42d5-815f-41397976da34.png",
+   "image": "omnidocbench/images/page-7319096f-4c23-42d5-815f-41397976da34.png",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "en_ch_mixed",
+    "layout": "single_column",
+    "special_issue": [
+     "with_watermark"
+    ],
+    "subset": "layout_hard"
+   },
+   "sha256": "9c869d73704d9af14bbe3954b0360cfcf46f6f0697f1d074a633e41564cd8352"
+  },
+  {
+   "id": "newspaper_d1716a12000a38e1e4c0bf66309558db_1.jpg",
+   "image": "omnidocbench/images/newspaper_d1716a12000a38e1e4c0bf66309558db_1.jpg",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "643f1b7e4c0f1db2890f0f452cea6ce7fc8fb81abd3e2ea45e94c41d3de0b16e"
+  },
+  {
+   "id": "magazine_TheEconomist.2023.11.18_page_082.png",
+   "image": "omnidocbench/images/magazine_TheEconomist.2023.11.18_page_082.png",
+   "attributes": {
+    "data_source": "magazine",
+    "language": "english",
+    "layout": "other_layout",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "5962d372b626732e758ab6d10bd0ffe76dfa4e7fab520c524c2c439b183fb967"
+  },
+  {
+   "id": "color_textbook_zhonggaokao_小学_13.人教新起点英语（4-5年级）_人教新起点五年级英语上册_课本_人教新起点英语5A电子课本_page_006.png",
+   "image": "omnidocbench/images/color_textbook_zhonggaokao_小学_13.人教新起点英语（4-5年级）_人教新起点五年级英语上册_课本_人教新起点英语5A电子课本_page_006.png",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "english",
+    "layout": "other_layout",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "20e7ec86ca4aaf8c99e540b403dc5276223bbe87a4a473a3fa4f0776da2ca887"
+  },
+  {
+   "id": "yanbaor2_yanbaoPPT_3604.jpg",
+   "image": "omnidocbench/images/yanbaor2_yanbaoPPT_3604.jpg",
+   "attributes": {
+    "data_source": "magazine",
+    "language": "simplified_chinese",
+    "layout": "double_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "d5ecd115e6787d6e53234711e485b4ce128e7ec541e915ca1395eb545db096b8"
+  },
+  {
+   "id": "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_003.png",
+   "image": "omnidocbench/images/newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_003.png",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "english",
+    "layout": "other_layout",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "66ae294435c7c529796657a9af93a0582672598d05126c70ffd6f8c03c50c4ea"
+  },
+  {
+   "id": "page-4540d82a-19d8-44ef-8f18-6d42fdb2a2de.png",
+   "image": "omnidocbench/images/page-4540d82a-19d8-44ef-8f18-6d42fdb2a2de.png",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [
+     "geometric_deformation"
+    ],
+    "subset": "layout_hard"
+   },
+   "sha256": "9cc4a4e3b32cea1d88ac698bbf7e6c2a51244f783f34f9b1a1eee4d8ffa46885"
+  },
+  {
+   "id": "exam_paper_en-file-putnam-archive_2005_Solutions_2005s_page_004.png",
+   "image": "omnidocbench/images/exam_paper_en-file-putnam-archive_2005_Solutions_2005s_page_004.png",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "english",
+    "layout": "double_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "dc109ee18fe2873cce3ec23f75b3984e457d93e38e87547f1325537cc90d6dee"
+  },
+  {
+   "id": "page-28657a85-95cc-4bfa-8156-cc98518a0b4c.png",
+   "image": "omnidocbench/images/page-28657a85-95cc-4bfa-8156-cc98518a0b4c.png",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "table_hard"
+   },
+   "sha256": "4cb49481716b2a6bf3479c296f125e2de636eabc59a075be46e97cd9e3c0901d"
+  },
+  {
+   "id": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001.png",
+   "image": "omnidocbench/images/exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001.png",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "english",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "e505ff738b039510bd6ba62a141ab1ad8bccde828d2ce2132421cc4b93dcafae"
+  },
+  {
+   "id": "page-df88c6e5-891e-4984-9f69-8d83891ecb67.png",
+   "image": "omnidocbench/images/page-df88c6e5-891e-4984-9f69-8d83891ecb67.png",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "en_ch_mixed",
+    "layout": "other_layout",
+    "special_issue": [],
+    "subset": "layout_hard"
+   },
+   "sha256": "3d03188aa69bef851292e2267f7f49a7f7811aed7078072ef2b154d260085b3f"
+  },
+  {
+   "id": "exam_paper_en-file-putnam-archive_2006_Problems_2006_page_001.png",
+   "image": "omnidocbench/images/exam_paper_en-file-putnam-archive_2006_Problems_2006_page_001.png",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "english",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "96deb0821472f0e9d21a3d2a052a632039f9c6acd19c84a3469ea7ee3dccbf1c"
+  },
+  {
+   "id": "docstructbench_llm-raw-the-eye-o.O-Dragon%20Magazine%20-%20030.pdf_5.jpg",
+   "image": "omnidocbench/images/docstructbench_llm-raw-the-eye-o.O-Dragon%20Magazine%20-%20030.pdf_5.jpg",
+   "attributes": {
+    "data_source": "magazine",
+    "language": "english",
+    "layout": "other_layout",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "6f3ef81180834ddb3f93c581a17e72991c51213040694bb6743cb7f8597e3c35"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_2412.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_2412.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "5582324aab4c19eaa8637954e38cd4a0415c087f057575d2e7ecdfc91ba5cabb"
+  },
+  {
+   "id": "book_zh_CNASGL0072018_extracted_page_48.png",
+   "image": "omnidocbench/images/book_zh_CNASGL0072018_extracted_page_48.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "ab448b5bd897b25259d3d0c08a7faf5adf3f897a329aa24e1b236571fef1d954"
+  },
+  {
+   "id": "newspaper_USAToday-2025-01-08@magazinesclubnew_page_024.png",
+   "image": "omnidocbench/images/newspaper_USAToday-2025-01-08@magazinesclubnew_page_024.png",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "english",
+    "layout": "other_layout",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "bf1bb1c10ff67c76015a7da6e98570a255be573107314854a745983f7472f87a"
+  },
+  {
+   "id": "notes_f7f010b78016aeebd76e56d9283eb67f_27.jpg",
+   "image": "omnidocbench/images/notes_f7f010b78016aeebd76e56d9283eb67f_27.jpg",
+   "attributes": {
+    "data_source": "note",
+    "language": "en_ch_mixed",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "a0a58c542f5d2749ad1289c3ed4a2aa86b9f43307e678585d4e5c93e7647007f"
+  },
+  {
+   "id": "docstructbench_dianzishu_zhongwenzaixian-o.O-61510621.pdf_161.jpg",
+   "image": "omnidocbench/images/docstructbench_dianzishu_zhongwenzaixian-o.O-61510621.pdf_161.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "e33576b04a4d5cef65487d408e09bb73ed068d9e3d45c7702b2fe10d03d26e29"
+  },
+  {
+   "id": "scihub_AEM.01420-09.pdf_3.jpg",
+   "image": "omnidocbench/images/scihub_AEM.01420-09.pdf_3.jpg",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "table_horizontal",
+     "table_span",
+     "table_fewer_line",
+     "table_with_formula"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "bbf32dddddd08449eab6512b6ef57d50070b0174bdaa4e73a1ebe484baced177"
+  },
+  {
+   "id": "notes_1ba14cb325bc448f7201b20502ecf2b5_99.jpg",
+   "image": "omnidocbench/images/notes_1ba14cb325bc448f7201b20502ecf2b5_99.jpg",
+   "attributes": {
+    "data_source": "note",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "ebdd5d4cf0c71ae8fc21563cebdc4d72f1f51b782533a6cad5ee3f8158d30d81"
+  },
+  {
+   "id": "yanbaopptmerge_46f23989f000d2a83058955c99cdcc1220d6649f16db4f5719d356aa5ced01bc.pdf_7.jpg",
+   "image": "omnidocbench/images/yanbaopptmerge_46f23989f000d2a83058955c99cdcc1220d6649f16db4f5719d356aa5ced01bc.pdf_7.jpg",
+   "attributes": {
+    "data_source": "research_report",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "96b3e6a9a66f5018dcbe9ccf13d2c8c2b9335560e1945370b5aead83d4e785f4"
+  },
+  {
+   "id": "book_en_搬书匠-3282-Python Web Scraping 2nd Edition-2017-英文版_page_195.png",
+   "image": "omnidocbench/images/book_en_搬书匠-3282-Python Web Scraping 2nd Edition-2017-英文版_page_195.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "af0329eb47f19dd1f283e6d5a94f302182c67d15798b0e7d96e203a1853927e1"
+  },
+  {
+   "id": "docstructbench_llm-raw-scihub-o.O-hup.777.pdf_7.jpg",
+   "image": "omnidocbench/images/docstructbench_llm-raw-scihub-o.O-hup.777.pdf_7.jpg",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "other_layout",
+    "special_issue": [
+     "table_fewer_line",
+     "table_horizontal",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "e334e4f823c20f95d0edf976f798cd899cae9327fa2d38c7f1ca77bb03c1b5f1"
+  },
+  {
+   "id": "scihub_md.0000000000002934.pdf_0.jpg",
+   "image": "omnidocbench/images/scihub_md.0000000000002934.pdf_0.jpg",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "5cc6cad4d69dcb432b158f0382053ea1e8f3aeaf0139b2f0acdb4d233608cb36"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_620.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_620.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "07e18230812fb3689f7f3bb6883ddae8c3eba4f0d9959852da369177a3ffa37a"
+  },
+  {
+   "id": "jiaocaineedrop_chem-323236.pdf_183.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_chem-323236.pdf_183.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "table_horizontal",
+     "colorful_backgroud",
+     "table_full_line"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "35b13a255bf99b9a5cd6021cafc3816fd8fceb306a13a3f896cca30e69b0d126"
+  },
+  {
+   "id": "yanbaopptmerge_e60b3b61281e87ddf42f9321a9e6ef9d.pdf_159.jpg",
+   "image": "omnidocbench/images/yanbaopptmerge_e60b3b61281e87ddf42f9321a9e6ef9d.pdf_159.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "eeb56c47d2ee5efc8afdbb9f1ef66343d059b63231e48d2e1dee7d406c5eb604"
+  },
+  {
+   "id": "book_en_[搬书匠#375][High Performance MySQL 3rd Edition].2012.英文版_page_153.png",
+   "image": "omnidocbench/images/book_en_[搬书匠#375][High Performance MySQL 3rd Edition].2012.英文版_page_153.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "f8dcc7feb65afbc29cabc8d9339da4958e4b6e6d326de5ae2b28efab89825c13"
+  },
+  {
+   "id": "jiaocaineedrop_96657786.pdf_0.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_96657786.pdf_0.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "double_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "86e5302ed038502756c0011147eda6ca25889f88f74d2e9beb5dbeffc1933bf2"
+  },
+  {
+   "id": "book_zh_SYT57941993_extracted_page_3.png",
+   "image": "omnidocbench/images/book_zh_SYT57941993_extracted_page_3.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "watermark"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "ff25c6b031f2f4a8ebeae59d2929bd2458642a5ba563d2aee0abbd11fbcaba8c"
+  },
+  {
+   "id": "notes_f7f010b78016aeebd76e56d9283eb67f_118.jpg",
+   "image": "omnidocbench/images/notes_f7f010b78016aeebd76e56d9283eb67f_118.jpg",
+   "attributes": {
+    "data_source": "note",
+    "language": "en_ch_mixed",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "fa0bf0a3754ebea29116dc7401cba69ae14fbcd786a8dbab1888b4669b5d5856"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_1826.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_1826.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_horizontal",
+     "table_full_line",
+     "table_span",
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "717084dd38444c7452f340f61fc814f5770244f31ffb8d5806f5968bd62bab1f"
+  },
+  {
+   "id": "notes_1ba14cb325bc448f7201b20502ecf2b5_122.jpg",
+   "image": "omnidocbench/images/notes_1ba14cb325bc448f7201b20502ecf2b5_122.jpg",
+   "attributes": {
+    "data_source": "note",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "87c57ad2fef75c0f6ee973e8bfa7912cf554a38a3ca1a6114db3fa0918a0d047"
+  },
+  {
+   "id": "PPT_all655920_page_008.png",
+   "image": "omnidocbench/images/PPT_all655920_page_008.png",
+   "attributes": {
+    "data_source": "PPT2PDF",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "eca90b0daa6bc026aca47557b15be7f357ca89bdb3aefd84e9f671b6e70f5d99"
+  },
+  {
+   "id": "yanbaor2_0ef01b835238626f3589faa671abdfb832f2b98987eadad53cb2e35699dcc039.pdf_18.jpg",
+   "image": "omnidocbench/images/yanbaor2_0ef01b835238626f3589faa671abdfb832f2b98987eadad53cb2e35699dcc039.pdf_18.jpg",
+   "attributes": {
+    "data_source": "magazine",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "5d5295ce50bc60c15a9263903186ad0aa72a54d3d0d1623497f4f5d12f510060"
+  },
+  {
+   "id": "docstructbench_dianzishu_zhongwenzaixian-o.O-63688445.pdf_489.jpg",
+   "image": "omnidocbench/images/docstructbench_dianzishu_zhongwenzaixian-o.O-63688445.pdf_489.jpg",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal",
+     "table_span"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "acb9dc53a97d556860564c4fa2766eddb013e257a449a5679e700c94bf209bea"
+  },
+  {
+   "id": "book_en_国外数学教材-An Excursion through Elementary Mathematics（初等数学漫游）-An excursion through elementary mathematics, Vol.3 (Caminha Muniz Neto A)_0035.png",
+   "image": "omnidocbench/images/book_en_国外数学教材-An Excursion through Elementary Mathematics（初等数学漫游）-An excursion through elementary mathematics, Vol.3 (Caminha Muniz Neto A)_0035.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "english",
+    "layout": "single_column",
+    "special_issue": [
+     "None"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "9796fe43ed7bfe692b236021192dd05b5cd864a83e62c93442fd6f79b98caef5"
+  },
+  {
+   "id": "newspaper_5e266dfd9c498cab274e12a7b4a75755_3.jpg",
+   "image": "omnidocbench/images/newspaper_5e266dfd9c498cab274e12a7b4a75755_3.jpg",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "english",
+    "layout": "three_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "f071e233c34208af408742f801bbcf936140de1794778804fea8cfbeddb4bc34"
+  },
+  {
+   "id": "page-99c0fd2f-608e-479c-9af5-5b012de4f6af.png",
+   "image": "omnidocbench/images/page-99c0fd2f-608e-479c-9af5-5b012de4f6af.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "with_watermark"
+    ],
+    "subset": "equation_hard"
+   },
+   "sha256": "c64465f710862018c91ab51f2b73a0de8a5bc6228358f0c8b16fe8de33c7ccaf"
+  },
+  {
+   "id": "page-f628d36d-1c38-41a0-990b-7681c214e29c.png",
+   "image": "omnidocbench/images/page-f628d36d-1c38-41a0-990b-7681c214e29c.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [
+     "colorful_backgroud",
+     "transparent_pages"
+    ],
+    "subset": "layout_hard"
+   },
+   "sha256": "83511c6ce96c717844b1700b178408f45ba844f6f274451bf1b65b148bff3ad1"
+  },
+  {
+   "id": "page-07d333cf-4ebf-427c-b146-e419962b81fa.png",
+   "image": "omnidocbench/images/page-07d333cf-4ebf-427c-b146-e419962b81fa.png",
+   "attributes": {
+    "data_source": "research_report",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "table_hard"
+   },
+   "sha256": "5d72ce851f0aebd64b85aca24f9ca5b9f69f9ba3862229d3503a96a191fbb381"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_2839.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_2839.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "double_column",
+    "special_issue": [
+     "table_horizontal",
+     "table_full_line",
+     "watermark",
+     "fuzzy_scan"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "ded3a9a39ead7ea03fe907ed443e012f2332ae02d998be6dd76ed65e2b7eda20"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_1118.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_1118.jpg",
+   "attributes": {
+    "data_source": "colorful_textbook",
+    "language": "en_ch_mixed",
+    "layout": "single_column",
+    "special_issue": [
+     "table_full_line",
+     "table_horizontal",
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "768adadbaf185eb88ad35abae4f57a28066899071cbe9b3c3e95863ac50cb46d"
+  },
+  {
+   "id": "docstructbench_llm-raw-scihub-o.O-s00128-008-9367-z.pdf_4.jpg",
+   "image": "omnidocbench/images/docstructbench_llm-raw-scihub-o.O-s00128-008-9367-z.pdf_4.jpg",
+   "attributes": {
+    "data_source": "academic_literature",
+    "language": "english",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "table_fewer_line",
+     "table_horizontal",
+     "table_span",
+     "table_with_formula"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "b239f0347a86b489a082ed4bd66e6d2328d3260f1ed05731de7edd930208491d"
+  },
+  {
+   "id": "newspaper_bf784eedb0c377adb9a0f286954af785_1.jpg",
+   "image": "omnidocbench/images/newspaper_bf784eedb0c377adb9a0f286954af785_1.jpg",
+   "attributes": {
+    "data_source": "newspaper",
+    "language": "english",
+    "layout": "three_column",
+    "special_issue": [],
+    "subset": "v1.5"
+   },
+   "sha256": "b24a0b901612033dda6618425195e1a3683dcdfb4ad04add219dcaf4edd8d0cb"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_947.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_947.jpg",
+   "attributes": {
+    "data_source": "magazine",
+    "language": "simplified_chinese",
+    "layout": "other_layout",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "65b2e7e855aaea7af834ca8f0536dde30241ac323f48588dce8d9260742fc20d"
+  },
+  {
+   "id": "eastmoney_c1c12db90c6ecfae16a8eafa49caecfbc0e5f5654140320fe127f7c09bde96c9.pdf_1.jpg",
+   "image": "omnidocbench/images/eastmoney_c1c12db90c6ecfae16a8eafa49caecfbc0e5f5654140320fe127f7c09bde96c9.pdf_1.jpg",
+   "attributes": {
+    "data_source": "research_report",
+    "language": "simplified_chinese",
+    "layout": "single_column",
+    "special_issue": [
+     "table_fewer_line",
+     "table_horizontal"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "16f1a8b1d3facb16f91314070c3f89b4b94d235fb18a553bba4a20e7ca75bdd5"
+  },
+  {
+   "id": "jiaocaineedrop_jiaocai_needrop_en_2193.jpg",
+   "image": "omnidocbench/images/jiaocaineedrop_jiaocai_needrop_en_2193.jpg",
+   "attributes": {
+    "data_source": "exam_paper",
+    "language": "simplified_chinese",
+    "layout": "1andmore_column",
+    "special_issue": [
+     "colorful_backgroud"
+    ],
+    "subset": "v1.5"
+   },
+   "sha256": "78e15ac5c3a12e411de71d26f1cada083a2af66f94001bb3b56f3d0a5223bdd6"
+  },
+  {
+   "id": "page-bd83d09b-302b-4cc6-999d-19fe668b6577.png",
+   "image": "omnidocbench/images/page-bd83d09b-302b-4cc6-999d-19fe668b6577.png",
+   "attributes": {
+    "data_source": "book",
+    "language": "traditional_chinese",
+    "layout": "single_column",
+    "special_issue": [],
+    "subset": "layout_hard"
+   },
+   "sha256": "a46764ad5c32cbcf58c30e36b5824fbecb66b72b3ca172c8412c8a3caece12fb"
+  }
+ ],
+ "mvbench": [
+  {
+   "id": "action_antonym/34",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "85337.webm",
+   "answer": "Turning the camera left while filming something",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-34.mp4",
+   "src": "mvbench/src/action_antonym-34.webm",
+   "member": "ssv2_video.zip:ssv2_video/85337.webm",
+   "frames": 52,
+   "fps": 12.0,
+   "size": [
+    426,
+    240
+   ],
+   "src_sha256": "8ffae7c3aea39c51f1a0ff1dbf40baf10f8be927184eac7c0329f2446a4a7aaf",
+   "clip_sha256": "11cdde89c6c507800c945b08029c0abea43adad11fc0a7a9f507c24efb4a1d1c"
+  },
+  {
+   "id": "action_antonym/48",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "141992.webm",
+   "answer": "Pushing something so that it falls off the table",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-48.mp4",
+   "src": "mvbench/src/action_antonym-48.webm",
+   "member": "ssv2_video.zip:ssv2_video/141992.webm",
+   "frames": 40,
+   "fps": 12.0,
+   "size": [
+    426,
+    240
+   ],
+   "src_sha256": "8ac49db4989d98620c013e034ed514017917d7dc1a1221ab2f28761a340b7d9f",
+   "clip_sha256": "631f074d8cde048f34344113c3a082ee1d1335be1760fa66e8a14f15f2438f24"
+  },
+  {
+   "id": "action_antonym/65",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "129845.webm",
+   "answer": "Spilling something next to something",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-65.mp4",
+   "src": "mvbench/src/action_antonym-65.webm",
+   "member": "ssv2_video.zip:ssv2_video/129845.webm",
+   "frames": 42,
+   "fps": 12.0,
+   "size": [
+    426,
+    240
+   ],
+   "src_sha256": "bdb07df512180ae38fdfdfe42938f172672be7f05305811c512704a0f1a13336",
+   "clip_sha256": "eeb36b632a26809b542271a903d4decb8563bb23ddb87e7bd93c659cc77aa494"
+  },
+  {
+   "id": "action_antonym/89",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "51645.webm",
+   "answer": "Lifting a surface with something on it until it starts sliding down",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-89.mp4",
+   "src": "mvbench/src/action_antonym-89.webm",
+   "member": "ssv2_video.zip:ssv2_video/51645.webm",
+   "frames": 49,
+   "fps": 12.0,
+   "size": [
+    424,
+    240
+   ],
+   "src_sha256": "70512029a192a03d947dfe90a2b451444f82526c03b27140bd902568fbfcdaa9",
+   "clip_sha256": "af40b21958df3d779f78eb304634d8db6a39dc27a05bb00f917526ab178f44ba"
+  },
+  {
+   "id": "action_antonym/140",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "157934.webm",
+   "answer": "Hitting something with something",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-140.mp4",
+   "src": "mvbench/src/action_antonym-140.webm",
+   "member": "ssv2_video.zip:ssv2_video/157934.webm",
+   "frames": 37,
+   "fps": 12.0,
+   "size": [
+    426,
+    240
+   ],
+   "src_sha256": "ae8980ddbb022976d915a4ea0da8b2f4c8ab7b0d851130549f09763da0add9df",
+   "clip_sha256": "ea29f01f7d3df808bd05566641266f54778b1dfb0d759d85c75fc48cad8caca5"
+  },
+  {
+   "id": "action_antonym/143",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "67650.webm",
+   "answer": "Throwing something against something",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-143.mp4",
+   "src": "mvbench/src/action_antonym-143.webm",
+   "member": "ssv2_video.zip:ssv2_video/67650.webm",
+   "frames": 73,
+   "fps": 12.0,
+   "size": [
+    426,
+    240
+   ],
+   "src_sha256": "f9807e5a54bd9f99e5a19e51c37de0ccc055fdfcf4c99f7950d5bd08d05ce35b",
+   "clip_sha256": "67d437ee9c5453c8b9ebeb95d414682ab1ae1ad0967b0c0e41e7e66530c9ec2c"
+  },
+  {
+   "id": "action_antonym/160",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "214306.webm",
+   "answer": "Poking something so it slightly moves",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-160.mp4",
+   "src": "mvbench/src/action_antonym-160.webm",
+   "member": "ssv2_video.zip:ssv2_video/214306.webm",
+   "frames": 36,
+   "fps": 12.0,
+   "size": [
+    292,
+    240
+   ],
+   "src_sha256": "ef73e7e4b2997045228922d3f04e83f027d14a717c422e5ad3fde974367437c9",
+   "clip_sha256": "6527780fe8740bf00e60242443264a53957d2526b922e4d74f293ba55f31395b"
+  },
+  {
+   "id": "action_antonym/185",
+   "task": "action_antonym",
+   "zip": "ssv2_video.zip",
+   "video": "91283.webm",
+   "answer": "Pushing something so that it falls off the table",
+   "bound": null,
+   "clip": "mvbench/clips/action_antonym-185.mp4",
+   "src": "mvbench/src/action_antonym-185.webm",
+   "member": "ssv2_video.zip:ssv2_video/91283.webm",
+   "frames": 71,
+   "fps": 12.0,
+   "size": [
+    320,
+    240
+   ],
+   "src_sha256": "0b598601faa48c13846d78cddc80030d3e3b7d67e2a5c35801bb7d16811b3e93",
+   "clip_sha256": "c83b025f0c83605f26d0f6648159042b3d73788409ac72702067be3d221d3d6f"
+  },
+  {
+   "id": "action_localization/44",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "47RAA.mp4",
+   "answer": "Throughout the entire video.",
+   "bound": [
+    17.2,
+    33.4
+   ],
+   "clip": "mvbench/clips/action_localization-44.mp4",
+   "src": "mvbench/src/action_localization-44.mp4",
+   "member": "sta.zip:sta/sta_video/47RAA.mp4",
+   "frames": 99,
+   "fps": 6.124,
+   "size": [
+    480,
+    720
+   ],
+   "src_sha256": "73de4ed3d992741f0e96ca894379f4edd657d6591628c8da0d57228a925a180a",
+   "clip_sha256": "252edc11468551160237a83b4a32b5752319f03e946cf2be5a023bdaef7878e1"
+  },
+  {
+   "id": "action_localization/82",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "5OV3M.mp4",
+   "answer": "At the end of the video.",
+   "bound": [
+    4.599999999999998,
+    25.0
+   ],
+   "clip": "mvbench/clips/action_localization-82.mp4",
+   "src": "mvbench/src/action_localization-82.mp4",
+   "member": "sta.zip:sta/sta_video/5OV3M.mp4",
+   "frames": 609,
+   "fps": 29.869,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "d9d39b82a73d3800669dc8fafc4b6c8b7fe46a5a374062960981f00927c1ce8a",
+   "clip_sha256": "5d7266f72c8059e7ae7813866745c2cacb31484595b8160afa33afb7042a72b1"
+  },
+  {
+   "id": "action_localization/84",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "HS14N.mp4",
+   "answer": "At the end of the video.",
+   "bound": [
+    0.09999999999999964,
+    16.3
+   ],
+   "clip": "mvbench/clips/action_localization-84.mp4",
+   "src": "mvbench/src/action_localization-84.mp4",
+   "member": "sta.zip:sta/sta_video/HS14N.mp4",
+   "frames": 486,
+   "fps": 29.97002997002997,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "078f9cd4340aad3842caa8aebae39f5d82726f46cd9d6b11724d7dead7e252af",
+   "clip_sha256": "8c707f3cf8f8fb44a5a89ff5c5ec04ca055491bde4dc688d90bcb4e09361b068"
+  },
+  {
+   "id": "action_localization/107",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "ZI1GC.mp4",
+   "answer": "In the middle of the video.",
+   "bound": [
+    5.899999999999999,
+    21.5
+   ],
+   "clip": "mvbench/clips/action_localization-107.mp4",
+   "src": "mvbench/src/action_localization-107.mp4",
+   "member": "sta.zip:sta/sta_video/ZI1GC.mp4",
+   "frames": 466,
+   "fps": 29.885,
+   "size": [
+    404,
+    720
+   ],
+   "src_sha256": "85f926046e57d48892f0509ebe6f23ed0de49df6ac11996d83160db2e4491b1f",
+   "clip_sha256": "a17f153c873b61d4a290d08e1ae70a4c2d07673c4fa718b28000c3a02eeeb9d8"
+  },
+  {
+   "id": "action_localization/134",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "E6DLK.mp4",
+   "answer": "In the middle of the video.",
+   "bound": [
+    4.200000000000001,
+    19.5
+   ],
+   "clip": "mvbench/clips/action_localization-134.mp4",
+   "src": "mvbench/src/action_localization-134.mp4",
+   "member": "sta.zip:sta/sta_video/E6DLK.mp4",
+   "frames": 459,
+   "fps": 29.97002997002997,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "e2b6931af3e6a759879ea82adc3ec7dc617164a6002ff25ac1cf46e1a545d539",
+   "clip_sha256": "3028b5d346f21605f44bb688b9d6da8dfd07f7760af0ed1b31f4f4b35bfb2a76"
+  },
+  {
+   "id": "action_localization/166",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "UM5II.mp4",
+   "answer": "At the beginning of the video.",
+   "bound": [
+    0.9,
+    21.3
+   ],
+   "clip": "mvbench/clips/action_localization-166.mp4",
+   "src": "mvbench/src/action_localization-166.mp4",
+   "member": "sta.zip:sta/sta_video/UM5II.mp4",
+   "frames": 340,
+   "fps": 16.648,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "26534b1fd81e07e30d57658f0b1ff1ef8a9a49d475854dd8111f5269290ed5fb",
+   "clip_sha256": "b31edf68db7137523387da48ed8fd38c7f043bfb803132dc58e8639268b78aaa"
+  },
+  {
+   "id": "action_localization/176",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "0KZYF.mp4",
+   "answer": "At the beginning of the video.",
+   "bound": [
+    5.8,
+    25.300000000000004
+   ],
+   "clip": "mvbench/clips/action_localization-176.mp4",
+   "src": "mvbench/src/action_localization-176.mp4",
+   "member": "sta.zip:sta/sta_video/0KZYF.mp4",
+   "frames": 585,
+   "fps": 29.97002997002997,
+   "size": [
+    404,
+    720
+   ],
+   "src_sha256": "4c6547e6104b3818c625733f4ee79b6b82c28ab695e3cc8aa09f6310496ce859",
+   "clip_sha256": "1297ce5c9598deecd4e50ba5f174a4b7f763596113dced1ba9dd0ff387227810"
+  },
+  {
+   "id": "action_localization/196",
+   "task": "action_localization",
+   "zip": "sta.zip",
+   "video": "GAOV2.mp4",
+   "answer": "At the beginning of the video.",
+   "bound": [
+    2.3,
+    23.0
+   ],
+   "clip": "mvbench/clips/action_localization-196.mp4",
+   "src": "mvbench/src/action_localization-196.mp4",
+   "member": "sta.zip:sta/sta_video/GAOV2.mp4",
+   "frames": 344,
+   "fps": 16.642,
+   "size": [
+    480,
+    720
+   ],
+   "src_sha256": "e9f1a20f94ddef649d0b1256c868660bdc225c3ee3e0f7257361a1f08c75a9f5",
+   "clip_sha256": "5764507fe4d1736b2b8310b813887cacf394b6e328440a8f1c3276e814e9e6fb"
+  },
+  {
+   "id": "action_prediction/12",
+   "task": "action_prediction",
+   "zip": "star.zip",
+   "video": "I4N6K.mp4",
+   "answer": "Put down the paper/notebook.",
+   "bound": [
+    14.6,
+    21.525000000000002
+   ],
+   "clip": "mvbench/clips/action_prediction-12.mp4",
+   "src": "mvbench/src/action_prediction-12.mp4",
+   "member": "star.zip:star/Charades_v1_480/I4N6K.mp4",
+   "frames": 208,
+   "fps": 29.97002997002997,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "7ed80d17ba114fb7af82b480ead53d4b2ba8da2a7f85e13d9c6d2430b74da1f2",
+   "clip_sha256": "6a6c114c5d86c5486dfeaa8a4a1e58fb0857798463af016093f2393543b13df0"
+  },
+  {
+   "id": "action_prediction/38",
+   "task": "action_prediction",
+   "zip": "star.zip",
+   "video": "2LCLG.mp4",
+   "answer": "Throw the bag.",
+   "bound": [
+    11.0,
+    19.4
+   ],
+   "clip": "mvbench/clips/action_prediction-38.mp4",
+   "src": "mvbench/src/action_prediction-38.mp4",
+   "member": "star.zip:star/Charades_v1_480/2LCLG.mp4",
+   "frames": 253,
+   "fps": 30.0,
+   "size": [
+    480,
+    360
+   ],
+   "src_sha256": "1f06d1bebba9583b888f7fbc8c97db291a2120b73886e05fa69ea4c1e0b90b81",
+   "clip_sha256": "ee560a32bff415eec5b0cfa1b2eee2f4176db61e2bed51c5aaf4ed6f377ce916"
+  },
+  {
+   "id": "action_prediction/41",
+   "task": "action_prediction",
+   "zip": "star.zip",
+   "video": "NM65M.mp4",
+   "answer": "Throw the blanket.",
+   "bound": [
+    4.3,
+    13.299999999999999
+   ],
+   "clip": "mvbench/clips/action_prediction-41.mp4",
+   "src": "mvbench/src/action_prediction-41.mp4",
+   "member": "star.zip:star/Charades_v1_480/NM65M.mp4",
+   "frames": 270,
+   "fps": 29.97002997002997,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "853395a720b8f84d3dc3f6af89d5c21effb0c4fdc7145d7dd6bae8f9902672cb",
+   "clip_sha256": "1297c4170ccabdd2bb7075ee0f5f862cda0ea49fd755010deaea217c64b97aba"
+  },
+  {
+   "id": "action_prediction/91",
+   "task": "action_prediction",
+   "zip": "star.zip",
+   "video": "3MLVF.mp4",
+   "answer": "Put down.",
+   "bound": [
+    16.1,
+    29.525
+   ],
+   "clip": "mvbench/clips/action_prediction-91.mp4",
+   "src": "mvbench/src/action_prediction-91.mp4",
+   "member": "star.zip:star/Charades_v1_480/3MLVF.mp4",
+   "frames": 322,
+   "fps": 24.0,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "11ed875595f4387b6d8415a1bfcf0f73261699f5dc4bedba522e40fd68188529",
+   "clip_sha256": "ed0317400c6f70f4dd32bcbe8df053363bd0b270d996b71778d3c44c455b0736"
+  },
+  {
+   "id": "action_prediction/94",
+   "task": "action_prediction",
+   "zip": "star.zip",
+   "video": "NEM29.mp4",
+   "answer": "Open the bag.",
+   "bound": [
+    4.0,
+    20.725
+   ],
+   "clip": "mvbench/clips/action_prediction-94.mp4",
+   "src": "mvbench/src/action_prediction-94.mp4",
+   "member": "star.zip:star/Charades_v1_480/NEM29.mp4",
+   "frames": 502,
+   "fps": 29.97002997002997,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "d11719386c11f8be40b3010bf81c34e5d62633d6a546fb0a7e86e63ef0f747c8",
+   "clip_sha256": "2a9caebc5a490dbe26561277520cb34b9ebd67d89a6f72603712563688b300ce"
+  },
+  {
+   "id": "action_prediction/140",
+   "task": "action_prediction",
+   "zip": "star.zip",
+   "video": "BJXRT.mp4",
+   "answer": "Take the dish.",
+   "bound": [
+    4.1,
+    18.525000000000002
+   ],
+   "clip": "mvbench/clips/action_prediction-140.mp4",
+   "src": "mvbench/src/action_prediction-140.mp4",
+   "member": "star.zip:star/Charades_v1_480/BJXRT.mp4",
+   "frames": 370,
+   "fps": 25.59,
+   "size": [
+    270,
+    480
+   ],
+   "src_sha256": "df3ab511c0255fc1280912df2b1cd313a993f0acd1ab8150a16630e0f78f1ea3",
+   "clip_sha256": "884281f5a3d2271424403a8e8df960229eb1cb125a26f4444de6aec029ac4b1e"
+  },
+  {
+   "id": "action_prediction/175",
+   "task": "action_prediction",
+   "zip": "star.zip",
+   "video": "F9YMU.mp4",
+   "answer": "Take the paper/notebook.",
+   "bound": [
+    0.0,
+    13.05
+   ],
+   "clip": "mvbench/clips/action_prediction-175.mp4",
+   "src": "mvbench/src/action_prediction-175.mp4",
+   "member": "star.zip:star/Charades_v1_480/F9YMU.mp4",
+   "frames": 225,
+   "fps": 17.171,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "f09c7499daac49f6549db3329f9927ba3aacefe89d60df8f73da1f713422c690",
+   "clip_sha256": "9c22ded27a595bbcd29a0de19b465a9dfdb35225a813998ab0e05b3f59d1b145"
+  },
+  {
+   "id": "action_sequence/15",
+   "task": "action_sequence",
+   "zip": "star.zip",
+   "video": "84893.mp4",
+   "answer": "Tidied up the blanket.",
+   "bound": [
+    7.8,
+    15.6
+   ],
+   "clip": "mvbench/clips/action_sequence-15.mp4",
+   "src": "mvbench/src/action_sequence-15.mp4",
+   "member": "star.zip:star/Charades_v1_480/84893.mp4",
+   "frames": 235,
+   "fps": 30.0,
+   "size": [
+    480,
+    360
+   ],
+   "src_sha256": "dc132c02aea364267c7a5ef3344504a18292805f6a9c8c1654d938b99b6e04eb",
+   "clip_sha256": "9dc3ad2aa12ebb8733bf77bdb29e5d7a3726d76a08f8fc9b9a8d1cf8438d78d6"
+  },
+  {
+   "id": "action_sequence/27",
+   "task": "action_sequence",
+   "zip": "star.zip",
+   "video": "2PREF.mp4",
+   "answer": "Put down the dish.",
+   "bound": [
+    0.0,
+    15.1
+   ],
+   "clip": "mvbench/clips/action_sequence-27.mp4",
+   "src": "mvbench/src/action_sequence-27.mp4",
+   "member": "star.zip:star/Charades_v1_480/2PREF.mp4",
+   "frames": 450,
+   "fps": 29.739,
+   "size": [
+    270,
+    480
+   ],
+   "src_sha256": "800deb4de6dedf0232915c7dee898ac3bcd0492e3b0d73b15f8de74fdbd5017c",
+   "clip_sha256": "8c8c687a504b6a63142b5f8afe2e0cbc3e0459d032b612431b53480455891d81"
+  },
+  {
+   "id": "action_sequence/35",
+   "task": "action_sequence",
+   "zip": "star.zip",
+   "video": "V3RAX.mp4",
+   "answer": "Threw the blanket.",
+   "bound": [
+    7.1,
+    21.2
+   ],
+   "clip": "mvbench/clips/action_sequence-35.mp4",
+   "src": "mvbench/src/action_sequence-35.mp4",
+   "member": "star.zip:star/Charades_v1_480/V3RAX.mp4",
+   "frames": 424,
+   "fps": 30.0,
+   "size": [
+    480,
+    360
+   ],
+   "src_sha256": "394bb6cd93b65dd2bb8133c2efcb4b0986d84128be9fa18ee0fe4a7dd8dbdc7b",
+   "clip_sha256": "a3252199120d8120a3689ad089d0bad0e32d1257ac5ac33a470d820a13d42c0f"
+  },
+  {
+   "id": "action_sequence/41",
+   "task": "action_sequence",
+   "zip": "star.zip",
+   "video": "0F453.mp4",
+   "answer": "Took the paper/notebook.",
+   "bound": [
+    0.3,
+    20.0
+   ],
+   "clip": "mvbench/clips/action_sequence-41.mp4",
+   "src": "mvbench/src/action_sequence-41.mp4",
+   "member": "star.zip:star/Charades_v1_480/0F453.mp4",
+   "frames": 591,
+   "fps": 29.97002997002997,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "452b4c462adc1178b9bf9e570c9fee93d7e53e13fb66097fa15de3cdf9d128a9",
+   "clip_sha256": "813378aa9bcca93dfb9195e5f1ea3a06112b68965ff2252b1a0766989e609fd5"
+  },
+  {
+   "id": "action_sequence/91",
+   "task": "action_sequence",
+   "zip": "star.zip",
+   "video": "S572F.mp4",
+   "answer": "Put down the towel.",
+   "bound": [
+    0.6,
+    16.6
+   ],
+   "clip": "mvbench/clips/action_sequence-91.mp4",
+   "src": "mvbench/src/action_sequence-91.mp4",
+   "member": "star.zip:star/Charades_v1_480/S572F.mp4",
+   "frames": 372,
+   "fps": 23.25,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "1e743c3935aa053ea5c72449efb58181188e9a2208007af461e9f8357ea52f87",
+   "clip_sha256": "5588d5b9b26ee502bcd858e4f27f3a5a0d48b9490359d31b73ed412fdd23790f"
+  },
+  {
+   "id": "action_sequence/94",
+   "task": "action_sequence",
+   "zip": "star.zip",
+   "video": "5NG6Q.mp4",
+   "answer": "Tidied up the table.",
+   "bound": [
+    13.8,
+    25.6
+   ],
+   "clip": "mvbench/clips/action_sequence-94.mp4",
+   "src": "mvbench/src/action_sequence-94.mp4",
+   "member": "star.zip:star/Charades_v1_480/5NG6Q.mp4",
+   "frames": 355,
+   "fps": 30.0,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "5d10abec026b136cd5a24899cfa01b7edc442f9790f4170eaaaa1df87e1a5a80",
+   "clip_sha256": "8d83670bf438bef6bafdb27bd57a4936f73b8361137210099c23695a86122760"
+  },
+  {
+   "id": "action_sequence/113",
+   "task": "action_sequence",
+   "zip": "star.zip",
+   "video": "S1J2Q.mp4",
+   "answer": "Took the clothes.",
+   "bound": [
+    4.4,
+    20.8
+   ],
+   "clip": "mvbench/clips/action_sequence-113.mp4",
+   "src": "mvbench/src/action_sequence-113.mp4",
+   "member": "star.zip:star/Charades_v1_480/S1J2Q.mp4",
+   "frames": 393,
+   "fps": 23.976023976023978,
+   "size": [
+    270,
+    480
+   ],
+   "src_sha256": "6e9f44c9d8778a20865c9861d6be74e4c6dad2ca00cfdd83de0b1a66fd2091f1",
+   "clip_sha256": "9ca8ec4b252c9c37734046271bc8342d3ecaa38ee4b2c22436cf6ae6b0943261"
+  },
+  {
+   "id": "counterfactual_inference/110",
+   "task": "counterfactual_inference",
+   "zip": "clevrer.zip",
+   "video": "video_14694.mp4",
+   "answer": "The cylinder and the cyan sphere collide",
+   "bound": null,
+   "clip": "mvbench/clips/counterfactual_inference-110.mp4",
+   "src": "mvbench/src/counterfactual_inference-110.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_14694.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "1820024c9b426afeeb72d311d70d093cbdcbdba6d6673b41f8f82739a23a5b9f",
+   "clip_sha256": "c0b56b0411838ab55d929d18d294fc1a1e4f57e71d782fdb70ac23151870b9f1"
+  },
+  {
+   "id": "counterfactual_inference/126",
+   "task": "counterfactual_inference",
+   "zip": "clevrer.zip",
+   "video": "video_10270.mp4",
+   "answer": "The rubber object collides with the gray cube",
+   "bound": null,
+   "clip": "mvbench/clips/counterfactual_inference-126.mp4",
+   "src": "mvbench/src/counterfactual_inference-126.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10270.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "8992427b9f983eb71d36715dfdb77a9312f25ab4a8a2a17fd88c0038aa5ec563",
+   "clip_sha256": "e7213ea772cba67053864e18720a92ea35b06dfe3aacb34c1a5f8b14b444a217"
+  },
+  {
+   "id": "counterfactual_inference/158",
+   "task": "counterfactual_inference",
+   "zip": "clevrer.zip",
+   "video": "video_14928.mp4",
+   "answer": "The red object and the yellow sphere collide",
+   "bound": null,
+   "clip": "mvbench/clips/counterfactual_inference-158.mp4",
+   "src": "mvbench/src/counterfactual_inference-158.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_14928.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "5f224386b1b21b2fd87ebaef2b01d88b58c566fbcea472c291b48d3c4b3c8577",
+   "clip_sha256": "47c53ca0d1ac21b2386945ed401c22fc8b46b9365a13a68764bf5d4eee981245"
+  },
+  {
+   "id": "counterfactual_inference/162",
+   "task": "counterfactual_inference",
+   "zip": "clevrer.zip",
+   "video": "video_13455.mp4",
+   "answer": "The cyan cylinder collides with the yellow cylinder",
+   "bound": null,
+   "clip": "mvbench/clips/counterfactual_inference-162.mp4",
+   "src": "mvbench/src/counterfactual_inference-162.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_13455.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "29f00ab991518a4ff32ba5b8bc511fa66e4834358a305da6be38a08fb6ef19d4",
+   "clip_sha256": "038b63ff925738e9b087c65a953ac6c77c7306c5cdd410740e2bdcb6ed1047bf"
+  },
+  {
+   "id": "counterfactual_inference/172",
+   "task": "counterfactual_inference",
+   "zip": "clevrer.zip",
+   "video": "video_10553.mp4",
+   "answer": "The cube and the gray cylinder collide",
+   "bound": null,
+   "clip": "mvbench/clips/counterfactual_inference-172.mp4",
+   "src": "mvbench/src/counterfactual_inference-172.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10553.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "6c4df6d8439e6f23be3172b92e304d2847f164ddc07454ebaff4e2d0a4fb5dec",
+   "clip_sha256": "9b77fa720d199999c13e1606bba931abc90ee0e6cf872b08a04d52247d9a854a"
+  },
+  {
+   "id": "counterfactual_inference/176",
+   "task": "counterfactual_inference",
+   "zip": "clevrer.zip",
+   "video": "video_13072.mp4",
+   "answer": "The metal cylinder collides with the purple sphere",
+   "bound": null,
+   "clip": "mvbench/clips/counterfactual_inference-176.mp4",
+   "src": "mvbench/src/counterfactual_inference-176.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_13072.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "e25a0efec040c1f6b318197080296637100ec630ef1c6038633434085be57365",
+   "clip_sha256": "7106ce51b3dfe09876c1512bde8c7143d961a53141bcc0594cd203f5dbd48c25"
+  },
+  {
+   "id": "counterfactual_inference/188",
+   "task": "counterfactual_inference",
+   "zip": "clevrer.zip",
+   "video": "video_11896.mp4",
+   "answer": "The cube and the brown cylinder collide",
+   "bound": null,
+   "clip": "mvbench/clips/counterfactual_inference-188.mp4",
+   "src": "mvbench/src/counterfactual_inference-188.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_11896.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "28ecea31323c8de53e1a7aef24eb2f7ea9c7aec5eb84733ee19e859dae11df34",
+   "clip_sha256": "8daf2cb28fa4a2e17d042474a772ed43dcc0806cbd22d79745589f860f932309"
+  },
+  {
+   "id": "egocentric_navigation/61",
+   "task": "egocentric_navigation",
+   "zip": "vlnqa.zip",
+   "video": "right/657_frame58.mp4",
+   "answer": "Turn right and move forward",
+   "bound": null,
+   "clip": "mvbench/clips/egocentric_navigation-61.mp4",
+   "src": "mvbench/src/egocentric_navigation-61.mp4",
+   "member": "vlnqa.zip:vlnqa/right/657_frame58.mp4",
+   "frames": 58,
+   "fps": 6.0,
+   "size": [
+    224,
+    224
+   ],
+   "src_sha256": "a6cb75808e590b70b403c6992f7e63083d3dff9357d8414789b3843dbeee9fcb",
+   "clip_sha256": "cd95d5fcf76d0ea2624be801e8c0da947255e1155615a3d314839fdd3624e787"
+  },
+  {
+   "id": "egocentric_navigation/111",
+   "task": "egocentric_navigation",
+   "zip": "vlnqa.zip",
+   "video": "forward/3484_frame109.mp4",
+   "answer": "Move forward",
+   "bound": null,
+   "clip": "mvbench/clips/egocentric_navigation-111.mp4",
+   "src": "mvbench/src/egocentric_navigation-111.mp4",
+   "member": "vlnqa.zip:vlnqa/forward/3484_frame109.mp4",
+   "frames": 109,
+   "fps": 6.0,
+   "size": [
+    224,
+    224
+   ],
+   "src_sha256": "5574e42f36d9fae70edde9cd1eb3251d96963dc4d127e1c2c91f1db882c0fa12",
+   "clip_sha256": "45563beeba8ef2e82cdf7607fefc8976d9cb70868b4c0e5de8160768402131c2"
+  },
+  {
+   "id": "egocentric_navigation/131",
+   "task": "egocentric_navigation",
+   "zip": "vlnqa.zip",
+   "video": "forward/3492_frame46.mp4",
+   "answer": "Move forward",
+   "bound": null,
+   "clip": "mvbench/clips/egocentric_navigation-131.mp4",
+   "src": "mvbench/src/egocentric_navigation-131.mp4",
+   "member": "vlnqa.zip:vlnqa/forward/3492_frame46.mp4",
+   "frames": 46,
+   "fps": 6.0,
+   "size": [
+    224,
+    224
+   ],
+   "src_sha256": "1274199cef7c187e841cf895f59c462776978dde33a596ef4b914d1ef30ca311",
+   "clip_sha256": "3d677e515992d9952e77b582b6c5fa587600432632aa235106b359c5f4205997"
+  },
+  {
+   "id": "egocentric_navigation/142",
+   "task": "egocentric_navigation",
+   "zip": "vlnqa.zip",
+   "video": "forward/5512_frame35.mp4",
+   "answer": "Move forward",
+   "bound": null,
+   "clip": "mvbench/clips/egocentric_navigation-142.mp4",
+   "src": "mvbench/src/egocentric_navigation-142.mp4",
+   "member": "vlnqa.zip:vlnqa/forward/5512_frame35.mp4",
+   "frames": 35,
+   "fps": 6.0,
+   "size": [
+    224,
+    224
+   ],
+   "src_sha256": "fe3b3f4f89925eab707ce19c85b2ff1bb57ec056b9cb2a3059bd30bd55329228",
+   "clip_sha256": "a4162a1efbee02aef07262570db80be8825a080198a18a5f05f5b02371d3b098"
+  },
+  {
+   "id": "egocentric_navigation/165",
+   "task": "egocentric_navigation",
+   "zip": "vlnqa.zip",
+   "video": "stop/6766_frame49.mp4",
+   "answer": "Stop",
+   "bound": null,
+   "clip": "mvbench/clips/egocentric_navigation-165.mp4",
+   "src": "mvbench/src/egocentric_navigation-165.mp4",
+   "member": "vlnqa.zip:vlnqa/stop/6766_frame49.mp4",
+   "frames": 49,
+   "fps": 6.0,
+   "size": [
+    224,
+    224
+   ],
+   "src_sha256": "261faf6cf2a9d229998e7c773e8e45be71a92585908241966db2b8b1b5199e48",
+   "clip_sha256": "af78e2cf4d73d6e00061e59bbd558e6841132106cf20159567d4fd92c05f2241"
+  },
+  {
+   "id": "egocentric_navigation/166",
+   "task": "egocentric_navigation",
+   "zip": "vlnqa.zip",
+   "video": "stop/2141_frame54.mp4",
+   "answer": "Stop",
+   "bound": null,
+   "clip": "mvbench/clips/egocentric_navigation-166.mp4",
+   "src": "mvbench/src/egocentric_navigation-166.mp4",
+   "member": "vlnqa.zip:vlnqa/stop/2141_frame54.mp4",
+   "frames": 54,
+   "fps": 6.0,
+   "size": [
+    224,
+    224
+   ],
+   "src_sha256": "1d5fbcc985a63c2bee51a19cd77b785710bad8c39d216af4908bae89c498ee33",
+   "clip_sha256": "da3853f24ee82fef201937839d815bbb0aa16af11aa8f545f76bc3b6d01794a8"
+  },
+  {
+   "id": "egocentric_navigation/187",
+   "task": "egocentric_navigation",
+   "zip": "vlnqa.zip",
+   "video": "stop/5873_frame35.mp4",
+   "answer": "Stop",
+   "bound": null,
+   "clip": "mvbench/clips/egocentric_navigation-187.mp4",
+   "src": "mvbench/src/egocentric_navigation-187.mp4",
+   "member": "vlnqa.zip:vlnqa/stop/5873_frame35.mp4",
+   "frames": 35,
+   "fps": 6.0,
+   "size": [
+    224,
+    224
+   ],
+   "src_sha256": "7a50e3e4a8232a255053a9a2a0b4e2681a86d700ce3bb8bcddf2abe762f2cc91",
+   "clip_sha256": "419368af68b0df7f10e7248112f3eea7b4a6b28e80142062e49138fc9fed68bc"
+  },
+  {
+   "id": "fine_grained_action/0",
+   "task": "fine_grained_action",
+   "zip": "Moments_in_Time_Raw.zip",
+   "video": "validation/bathing/giphy-DtWRNT4M9ym6Q_0.mp4",
+   "answer": "bathing",
+   "bound": null,
+   "clip": "mvbench/clips/fine_grained_action-0.mp4",
+   "src": "mvbench/src/fine_grained_action-0.mp4",
+   "member": "Moments_in_Time_Raw.zip:Moments_in_Time_Raw/videos/validation/bathing/giphy-DtWRNT4M9ym6Q_0.mp4",
+   "frames": 30,
+   "fps": 10.0,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "393577dff688b00f9b2571625e3b9d54c26d8e27cf2f3332ce484b7e08b534a6",
+   "clip_sha256": "335607a706bbaf9294bd2c6717ff07904a7a029237a2eeea712105868c360780"
+  },
+  {
+   "id": "fine_grained_action/22",
+   "task": "fine_grained_action",
+   "zip": "Moments_in_Time_Raw.zip",
+   "video": "validation/filling/getty-unloading-wheat-video-id803358844_2.mp4",
+   "answer": "filling",
+   "bound": null,
+   "clip": "mvbench/clips/fine_grained_action-22.mp4",
+   "src": "mvbench/src/fine_grained_action-22.mp4",
+   "member": "Moments_in_Time_Raw.zip:Moments_in_Time_Raw/videos/validation/filling/getty-unloading-wheat-video-id803358844_2.mp4",
+   "frames": 90,
+   "fps": 29.97002997002997,
+   "size": [
+    640,
+    360
+   ],
+   "src_sha256": "96acfbfe2547765e979089d3a846e4640258c63b9fc2093b6ebc5f5233aeb95d",
+   "clip_sha256": "e07beb01faea803ef0e81025db6288021ed709af2d174a93c42cd4fc8084c214"
+  },
+  {
+   "id": "fine_grained_action/63",
+   "task": "fine_grained_action",
+   "zip": "Moments_in_Time_Raw.zip",
+   "video": "validation/instructing/getty-documentary-of-the-training-of-peking-opera-artists-from-beginning-to-video-id487731970_5.mp4",
+   "answer": "instructing",
+   "bound": null,
+   "clip": "mvbench/clips/fine_grained_action-63.mp4",
+   "src": "mvbench/src/fine_grained_action-63.mp4",
+   "member": "Moments_in_Time_Raw.zip:Moments_in_Time_Raw/videos/validation/instructing/getty-documentary-of-the-training-of-peking-opera-artists-from-beginning-to-video-id487731970_5.mp4",
+   "frames": 90,
+   "fps": 30.0,
+   "size": [
+    480,
+    360
+   ],
+   "src_sha256": "b940aba90c6e4fc32ae048389b1103c758cec6ae99efcd22c9ab61d3623e4b65",
+   "clip_sha256": "2844d9dba2cbe798af910ad7b37a4880e9e06e55d48a34d281038c6d3373c23b"
+  },
+  {
+   "id": "fine_grained_action/84",
+   "task": "fine_grained_action",
+   "zip": "Moments_in_Time_Raw.zip",
+   "video": "validation/laughing/yt-rFwxCYnVv5A_25.mp4",
+   "answer": "laughing",
+   "bound": null,
+   "clip": "mvbench/clips/fine_grained_action-84.mp4",
+   "src": "mvbench/src/fine_grained_action-84.mp4",
+   "member": "Moments_in_Time_Raw.zip:Moments_in_Time_Raw/videos/validation/laughing/yt-rFwxCYnVv5A_25.mp4",
+   "frames": 91,
+   "fps": 29.97002997002997,
+   "size": [
+    406,
+    720
+   ],
+   "src_sha256": "75cbc12ced74962da4ade152bca301b0ab142230ebce2c1c18e3ebac1461749b",
+   "clip_sha256": "c47e2ae24ab31be20494573b7611b7ca80fe2bda40d057c6c8dd697aa902346a"
+  },
+  {
+   "id": "fine_grained_action/132",
+   "task": "fine_grained_action",
+   "zip": "Moments_in_Time_Raw.zip",
+   "video": "validation/frowning/vine-Laughing-and-crying-at-the-same-time-Laugh-cry-funny-sketch-whenboredomstrikes-studying-crazy-comedy-MIiMU0OrLix_2.mp4",
+   "answer": "frowning",
+   "bound": null,
+   "clip": "mvbench/clips/fine_grained_action-132.mp4",
+   "src": "mvbench/src/fine_grained_action-132.mp4",
+   "member": "Moments_in_Time_Raw.zip:Moments_in_Time_Raw/videos/validation/frowning/vine-Laughing-and-crying-at-the-same-time-Laugh-cry-funny-sketch-whenboredomstrikes-studying-crazy-comedy-MIiMU0OrLix_2.mp4",
+   "frames": 90,
+   "fps": 30.0,
+   "size": [
+    480,
+    480
+   ],
+   "src_sha256": "82c6f04189e10b1832f32d8d2fa62218894170b7e5f765b95ee5249a939aa02b",
+   "clip_sha256": "d02402261419263b0b3f1d8757e8b54aaa15627efdbe2914b394ff3e254f040c"
+  },
+  {
+   "id": "fine_grained_action/169",
+   "task": "fine_grained_action",
+   "zip": "Moments_in_Time_Raw.zip",
+   "video": "validation/bubbling/giphy-DSfQ8DnlKIBKE_1.mp4",
+   "answer": "bubbling",
+   "bound": null,
+   "clip": "mvbench/clips/fine_grained_action-169.mp4",
+   "src": "mvbench/src/fine_grained_action-169.mp4",
+   "member": "Moments_in_Time_Raw.zip:Moments_in_Time_Raw/videos/validation/bubbling/giphy-DSfQ8DnlKIBKE_1.mp4",
+   "frames": 100,
+   "fps": 30.0,
+   "size": [
+    480,
+    268
+   ],
+   "src_sha256": "252713d358d3560a38e4c5d9205b5fb3df7225ee2500b4338995e0cf6a52a966",
+   "clip_sha256": "33d58c05b051bb53890d1969aef688a9244c444a59497c4212abf4100ecb8fac"
+  },
+  {
+   "id": "fine_grained_action/190",
+   "task": "fine_grained_action",
+   "zip": "Moments_in_Time_Raw.zip",
+   "video": "validation/discussing/yt-OFAMPnVTb8E_608.mp4",
+   "answer": "discussing",
+   "bound": null,
+   "clip": "mvbench/clips/fine_grained_action-190.mp4",
+   "src": "mvbench/src/fine_grained_action-190.mp4",
+   "member": "Moments_in_Time_Raw.zip:Moments_in_Time_Raw/videos/validation/discussing/yt-OFAMPnVTb8E_608.mp4",
+   "frames": 90,
+   "fps": 30.0,
+   "size": [
+    640,
+    360
+   ],
+   "src_sha256": "3890332f7741fd95e5b7fdd4edd743043dfa96d82e568b178d7b21612ec9418e",
+   "clip_sha256": "6dc4685d522044e4bba212ac9b64108a81bba375579d3cac7226f66374b6315d"
+  },
+  {
+   "id": "moving_attribute/12",
+   "task": "moving_attribute",
+   "zip": "clevrer.zip",
+   "video": "video_11994.mp4",
+   "answer": "yellow",
+   "bound": null,
+   "clip": "mvbench/clips/moving_attribute-12.mp4",
+   "src": "mvbench/src/moving_attribute-12.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_11994.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "9529c798b38d109c159c82cb8b3511e6de81cb8f80a064bf49e1fad41715c118",
+   "clip_sha256": "a942b6206ee30d5e62fa8fca35243efd8547e4262237b0f95e4a98e7b167924d"
+  },
+  {
+   "id": "moving_attribute/100",
+   "task": "moving_attribute",
+   "zip": "clevrer.zip",
+   "video": "video_14517.mp4",
+   "answer": "rubber",
+   "bound": null,
+   "clip": "mvbench/clips/moving_attribute-100.mp4",
+   "src": "mvbench/src/moving_attribute-100.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_14517.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "fa00f6ad13d57019f15ebc7f039b7f5aaf37077e5905f0e83c7cf8a2d2b09184",
+   "clip_sha256": "0cddc4990bc838b12ae722f7f3208293e08da9d261e8fc00ca51d6f9489e7e11"
+  },
+  {
+   "id": "moving_attribute/108",
+   "task": "moving_attribute",
+   "zip": "clevrer.zip",
+   "video": "video_13518.mp4",
+   "answer": "green",
+   "bound": null,
+   "clip": "mvbench/clips/moving_attribute-108.mp4",
+   "src": "mvbench/src/moving_attribute-108.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_13518.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "4afa7e7b4cca117ffed55bb3d618e9570f3c2655318c04a42d56aa4f7fce7d6a",
+   "clip_sha256": "b1eecd9888e468bd690dd7e1ac36e301e0697339b5e24362da1229e1c534c9a8"
+  },
+  {
+   "id": "moving_attribute/130",
+   "task": "moving_attribute",
+   "zip": "clevrer.zip",
+   "video": "video_11676.mp4",
+   "answer": "purple",
+   "bound": null,
+   "clip": "mvbench/clips/moving_attribute-130.mp4",
+   "src": "mvbench/src/moving_attribute-130.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_11676.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "fe6921eafcb715f1155c1aa465c723eda5b8352cb53d4d79842160476cdda31e",
+   "clip_sha256": "62cb186d1512e45a81c3947802bed5dd4bc11e4317114134a588a7af7db41399"
+  },
+  {
+   "id": "moving_attribute/157",
+   "task": "moving_attribute",
+   "zip": "clevrer.zip",
+   "video": "video_10685.mp4",
+   "answer": "rubber",
+   "bound": null,
+   "clip": "mvbench/clips/moving_attribute-157.mp4",
+   "src": "mvbench/src/moving_attribute-157.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10685.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "8de346a49cf89cc94351e94de32258584c0e3642846bebd4d3550b0842acbd71",
+   "clip_sha256": "2e70565cba86b52837174c8750538b9a62008ee07d10ce58819c30ce7e1a93db"
+  },
+  {
+   "id": "moving_attribute/180",
+   "task": "moving_attribute",
+   "zip": "clevrer.zip",
+   "video": "video_10242.mp4",
+   "answer": "brown",
+   "bound": null,
+   "clip": "mvbench/clips/moving_attribute-180.mp4",
+   "src": "mvbench/src/moving_attribute-180.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10242.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "a9ecab2d9a2709044de21a8e9517b8f6bfd19f140798e0bea5cff7e797ba5d89",
+   "clip_sha256": "e535c682c31c2f039cc9ca395556d473ace42d9a392832e023b611549203b1dc"
+  },
+  {
+   "id": "moving_attribute/188",
+   "task": "moving_attribute",
+   "zip": "clevrer.zip",
+   "video": "video_12873.mp4",
+   "answer": "rubber",
+   "bound": null,
+   "clip": "mvbench/clips/moving_attribute-188.mp4",
+   "src": "mvbench/src/moving_attribute-188.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_12873.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "78adadc7559596834e2a4826cbd9b6eb3b0e141daa67093c0f95a1c4a9b08947",
+   "clip_sha256": "fa1eab98f94d42bb9a62934e0b32ea051edd4240b01aa4286664b6b236414c49"
+  },
+  {
+   "id": "moving_count/12",
+   "task": "moving_count",
+   "zip": "clevrer.zip",
+   "video": "video_12986.mp4",
+   "answer": "3",
+   "bound": null,
+   "clip": "mvbench/clips/moving_count-12.mp4",
+   "src": "mvbench/src/moving_count-12.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_12986.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "67018a8498470761f19853121d638e0e7c9511d4fee13dbe9ea439a16292d064",
+   "clip_sha256": "a74b5a7edd3738363d205a3326e8f830e9ff50d65fd135e09714ca990db01b97"
+  },
+  {
+   "id": "moving_count/42",
+   "task": "moving_count",
+   "zip": "clevrer.zip",
+   "video": "video_13346.mp4",
+   "answer": "4",
+   "bound": null,
+   "clip": "mvbench/clips/moving_count-42.mp4",
+   "src": "mvbench/src/moving_count-42.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_13346.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "89e8a981a67512d8b7b376bc4ef2069ee3c8125ef799354d7442b0de5c7d5610",
+   "clip_sha256": "774a0a521718569e897d4c55642965e1fe75fe0c75a993b2faf2913ceb6c4b97"
+  },
+  {
+   "id": "moving_count/59",
+   "task": "moving_count",
+   "zip": "clevrer.zip",
+   "video": "video_11081.mp4",
+   "answer": "1",
+   "bound": null,
+   "clip": "mvbench/clips/moving_count-59.mp4",
+   "src": "mvbench/src/moving_count-59.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_11081.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "a6442435e8588f266b58bd81c75858d0839c9163749e8a449ae33bca4017abb5",
+   "clip_sha256": "b946c30c42f79e90b5fe3632a6c301c5672ac8df2d045676d99a2be3c5aa07fc"
+  },
+  {
+   "id": "moving_count/74",
+   "task": "moving_count",
+   "zip": "clevrer.zip",
+   "video": "video_14499.mp4",
+   "answer": "0",
+   "bound": null,
+   "clip": "mvbench/clips/moving_count-74.mp4",
+   "src": "mvbench/src/moving_count-74.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_14499.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "7da7d1fdcb3e1bf2452260e4d386c25354529721817ffaa92b1ca8e85dac1c69",
+   "clip_sha256": "695785e35ae35d7a744f6bc4df71f694bf1120835a9bf624db090c9e4a01fd52"
+  },
+  {
+   "id": "moving_count/82",
+   "task": "moving_count",
+   "zip": "clevrer.zip",
+   "video": "video_10032.mp4",
+   "answer": "3",
+   "bound": null,
+   "clip": "mvbench/clips/moving_count-82.mp4",
+   "src": "mvbench/src/moving_count-82.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10032.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "7b865f192547444f4634e9e3664779b418632942f6a7ccded3ab1c5b0b23ccbb",
+   "clip_sha256": "f62ee06377dcbbb64a96da3b0094d097b5ffb8877d0d596ac672845d67c75918"
+  },
+  {
+   "id": "moving_count/126",
+   "task": "moving_count",
+   "zip": "clevrer.zip",
+   "video": "video_14896.mp4",
+   "answer": "0",
+   "bound": null,
+   "clip": "mvbench/clips/moving_count-126.mp4",
+   "src": "mvbench/src/moving_count-126.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_14896.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "e9918d7f154e963c6f0cc095f80f7ec9297d241b9de6cf70bb76b902f5dea600",
+   "clip_sha256": "2659c575918fbe173c332094138eb99b185aeed1165654a01ae56f265710f3c8"
+  },
+  {
+   "id": "moving_count/153",
+   "task": "moving_count",
+   "zip": "clevrer.zip",
+   "video": "video_10017.mp4",
+   "answer": "1",
+   "bound": null,
+   "clip": "mvbench/clips/moving_count-153.mp4",
+   "src": "mvbench/src/moving_count-153.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10017.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "78d48fcbdb0d2c4b9c7e478418e62b871d8240a5a1d6aa681b591b9d0130fecc",
+   "clip_sha256": "af4317db224e633544691e45195a8448c75148d7d7f9799d985b28b9c26cd60a"
+  },
+  {
+   "id": "moving_direction/15",
+   "task": "moving_direction",
+   "zip": "clevrer.zip",
+   "video": "video_11232.mp4",
+   "answer": "The object is stationary.",
+   "bound": null,
+   "clip": "mvbench/clips/moving_direction-15.mp4",
+   "src": "mvbench/src/moving_direction-15.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_11232.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "36c211e0fc646ef52dd74c3271cd023f0a60ae9fedee6e7e24193041be1fa917",
+   "clip_sha256": "0bf61bf91914b83d4d6fcbbee1f59059ce3f90543eeaf0bd182214b3bb2f5a83"
+  },
+  {
+   "id": "moving_direction/35",
+   "task": "moving_direction",
+   "zip": "clevrer.zip",
+   "video": "video_10820.mp4",
+   "answer": "Down and to the right.",
+   "bound": null,
+   "clip": "mvbench/clips/moving_direction-35.mp4",
+   "src": "mvbench/src/moving_direction-35.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10820.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "04a2717383a0077a7970b77e2431ae2ce4283784ddfe7ab0511ccb2dc132ff6a",
+   "clip_sha256": "bb54f91fe995aeda667489e7a4dad57c7eeda32fe7182c38fd8256f25c3839bd"
+  },
+  {
+   "id": "moving_direction/60",
+   "task": "moving_direction",
+   "zip": "clevrer.zip",
+   "video": "video_12576.mp4",
+   "answer": "Down and to the left.",
+   "bound": null,
+   "clip": "mvbench/clips/moving_direction-60.mp4",
+   "src": "mvbench/src/moving_direction-60.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_12576.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "283a6faa7f8d68c307244ed5d3cbba45c3d887ee9ac1e85c3e99242dcc14cc29",
+   "clip_sha256": "89624ef16119c647c0824aafa35ddef3ccaa7ee37e34a187a4526e561d96a695"
+  },
+  {
+   "id": "moving_direction/70",
+   "task": "moving_direction",
+   "zip": "clevrer.zip",
+   "video": "video_13684.mp4",
+   "answer": "Down and to the left.",
+   "bound": null,
+   "clip": "mvbench/clips/moving_direction-70.mp4",
+   "src": "mvbench/src/moving_direction-70.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_13684.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "2d64fcceb4743e40ac6d1feaccfeae36f7b5d3faf29b9c6a41f85aa7b1ac2387",
+   "clip_sha256": "86002b1679e80b5a45331a9fdf71cfbf1acd2e84126cd32b35bacb09413934c8"
+  },
+  {
+   "id": "moving_direction/74",
+   "task": "moving_direction",
+   "zip": "clevrer.zip",
+   "video": "video_12725.mp4",
+   "answer": "Up and to the left.",
+   "bound": null,
+   "clip": "mvbench/clips/moving_direction-74.mp4",
+   "src": "mvbench/src/moving_direction-74.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_12725.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "795588f5a44dcc941d90e088f662e918c6cac53c742251630ad671ab1b2a529b",
+   "clip_sha256": "f786c210c8e62c306b1daca269bdc392a032312355e99119bf64bb3e404de190"
+  },
+  {
+   "id": "moving_direction/173",
+   "task": "moving_direction",
+   "zip": "clevrer.zip",
+   "video": "video_11975.mp4",
+   "answer": "The object is stationary.",
+   "bound": null,
+   "clip": "mvbench/clips/moving_direction-173.mp4",
+   "src": "mvbench/src/moving_direction-173.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_11975.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "7beb2cc7b9e08d8fe6ca534628038ff4b806b5e1f4ae361247593ec6fbc2f730",
+   "clip_sha256": "01146a37ee6a240a6c3fa4e2d0e735ce68174408dbc4d9c72a6085ce845be3c5"
+  },
+  {
+   "id": "moving_direction/199",
+   "task": "moving_direction",
+   "zip": "clevrer.zip",
+   "video": "video_13809.mp4",
+   "answer": "Down and to the left.",
+   "bound": null,
+   "clip": "mvbench/clips/moving_direction-199.mp4",
+   "src": "mvbench/src/moving_direction-199.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_13809.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "31d84454e00a6dc9c844954ef594bb3a4a9dc7d5e96df3879e7a609da01539ae",
+   "clip_sha256": "b9b367e9cdc480966a570478f4eb32d74b9b2c8ae83a686e003c8a1adc0edaf6"
+  },
+  {
+   "id": "object_existence/15",
+   "task": "object_existence",
+   "zip": "clevrer.zip",
+   "video": "video_11081.mp4",
+   "answer": "no",
+   "bound": null,
+   "clip": "mvbench/clips/object_existence-15.mp4",
+   "src": "mvbench/src/object_existence-15.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_11081.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "a6442435e8588f266b58bd81c75858d0839c9163749e8a449ae33bca4017abb5",
+   "clip_sha256": "b946c30c42f79e90b5fe3632a6c301c5672ac8df2d045676d99a2be3c5aa07fc"
+  },
+  {
+   "id": "object_existence/21",
+   "task": "object_existence",
+   "zip": "clevrer.zip",
+   "video": "video_12492.mp4",
+   "answer": "yes",
+   "bound": null,
+   "clip": "mvbench/clips/object_existence-21.mp4",
+   "src": "mvbench/src/object_existence-21.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_12492.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "2c59bf88477a5457a9a49e3a33500a2ddcc8c9f1ea22ca6001b8d321a3b51c80",
+   "clip_sha256": "e357a7fecb5b5b92b31cdc991d05b071e6c9fafc501d18998c3436efb638a767"
+  },
+  {
+   "id": "object_existence/44",
+   "task": "object_existence",
+   "zip": "clevrer.zip",
+   "video": "video_13922.mp4",
+   "answer": "yes",
+   "bound": null,
+   "clip": "mvbench/clips/object_existence-44.mp4",
+   "src": "mvbench/src/object_existence-44.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_13922.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "75bdbecd45d502e76f0e830cd7cd121e1b539553374f34480f5786a82f789b73",
+   "clip_sha256": "665e9b83f576fab168d35cf7f711b543bf7327f3c3dc1865541b9771e3762944"
+  },
+  {
+   "id": "object_existence/73",
+   "task": "object_existence",
+   "zip": "clevrer.zip",
+   "video": "video_10086.mp4",
+   "answer": "no",
+   "bound": null,
+   "clip": "mvbench/clips/object_existence-73.mp4",
+   "src": "mvbench/src/object_existence-73.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10086.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "26fd9f47a577748bfea83acdb0508b200e0a04d2d919e137f01b9e83a458005b",
+   "clip_sha256": "d2129a4aa23de5e407f27d4861bb0a8af062f6549a557bfe455cd4e4353c19ea"
+  },
+  {
+   "id": "object_existence/77",
+   "task": "object_existence",
+   "zip": "clevrer.zip",
+   "video": "video_12341.mp4",
+   "answer": "no",
+   "bound": null,
+   "clip": "mvbench/clips/object_existence-77.mp4",
+   "src": "mvbench/src/object_existence-77.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_12341.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "ed2c1d47b28985d56e94ad84fd843919675348f541aff0696d746b4e85cb9eef",
+   "clip_sha256": "983951ec3fd22a19a6370b32ebed409debd3e0e6a67bdbf36abf82819721aee0"
+  },
+  {
+   "id": "object_existence/108",
+   "task": "object_existence",
+   "zip": "clevrer.zip",
+   "video": "video_10586.mp4",
+   "answer": "yes",
+   "bound": null,
+   "clip": "mvbench/clips/object_existence-108.mp4",
+   "src": "mvbench/src/object_existence-108.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_10586.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "47cf26f7d40b7f9dfc391fbf360f91bcfbc094f9af13dc5e08a0e695f1ca21ef",
+   "clip_sha256": "19d519e5fe5f85c83791dda8d91ac90cdf1db0c29a3c2b25de3dbd3eefd3a089"
+  },
+  {
+   "id": "object_existence/189",
+   "task": "object_existence",
+   "zip": "clevrer.zip",
+   "video": "video_12337.mp4",
+   "answer": "yes",
+   "bound": null,
+   "clip": "mvbench/clips/object_existence-189.mp4",
+   "src": "mvbench/src/object_existence-189.mp4",
+   "member": "clevrer.zip:clevrer/video_validation/video_12337.mp4",
+   "frames": 128,
+   "fps": 25.0,
+   "size": [
+    480,
+    320
+   ],
+   "src_sha256": "c281daae5ed3ddfdf2c42dc9690bf1ba1ab0da77c5479ed42f4d5f2897b0b5a3",
+   "clip_sha256": "eb6ccdf9473657a782cde6c65b160321d559ea234a495dffdbf61e85c3562c67"
+  },
+  {
+   "id": "object_interaction/73",
+   "task": "object_interaction",
+   "zip": "star.zip",
+   "video": "IAHN3.mp4",
+   "answer": "The phone/camera.",
+   "bound": [
+    6.4,
+    22.0
+   ],
+   "clip": "mvbench/clips/object_interaction-73.mp4",
+   "src": "mvbench/src/object_interaction-73.mp4",
+   "member": "star.zip:star/Charades_v1_480/IAHN3.mp4",
+   "frames": 461,
+   "fps": 29.5,
+   "size": [
+    270,
+    480
+   ],
+   "src_sha256": "aaa010d8065241f3c21b724363d74757cafc8906d243da3c4601642477ce58d1",
+   "clip_sha256": "6be8e400c4f45d692a971be83519124de098561893b7f1587174900d90230ff7"
+  },
+  {
+   "id": "object_interaction/124",
+   "task": "object_interaction",
+   "zip": "star.zip",
+   "video": "FCBEQ.mp4",
+   "answer": "The food.",
+   "bound": [
+    0.0,
+    15.4
+   ],
+   "clip": "mvbench/clips/object_interaction-124.mp4",
+   "src": "mvbench/src/object_interaction-124.mp4",
+   "member": "star.zip:star/Charades_v1_480/FCBEQ.mp4",
+   "frames": 370,
+   "fps": 24.0,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "164c856660dfe891dcb181a889bdcd6360c74fc9ad0bf1f415019fc79666f3c2",
+   "clip_sha256": "7f390525d67ab92340f1774d3ce6f0187fe651c6f0858f7a6ba8c9c2f9031217"
+  },
+  {
+   "id": "object_interaction/130",
+   "task": "object_interaction",
+   "zip": "star.zip",
+   "video": "J7BOV.mp4",
+   "answer": "The phone/camera.",
+   "bound": [
+    0.0,
+    14.3
+   ],
+   "clip": "mvbench/clips/object_interaction-130.mp4",
+   "src": "mvbench/src/object_interaction-130.mp4",
+   "member": "star.zip:star/Charades_v1_480/J7BOV.mp4",
+   "frames": 424,
+   "fps": 29.639,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "4f5480f677f1e6a7797fcee35fe7276ce9677409dca734bdc1124305ec12a24c",
+   "clip_sha256": "1cce7748fc9942c3f906208cffc5fe832045555cb0b518c6ab276d01da4f4133"
+  },
+  {
+   "id": "object_interaction/152",
+   "task": "object_interaction",
+   "zip": "star.zip",
+   "video": "P4DL9.mp4",
+   "answer": "The phone/camera.",
+   "bound": [
+    0.7676000000000016,
+    32.4324
+   ],
+   "clip": "mvbench/clips/object_interaction-152.mp4",
+   "src": "mvbench/src/object_interaction-152.mp4",
+   "member": "star.zip:star/Charades_v1_480/P4DL9.mp4",
+   "frames": 948,
+   "fps": 29.97002997002997,
+   "size": [
+    480,
+    270
+   ],
+   "src_sha256": "45a8befd47293b71abf57124769d5740253ba35351a995638e450825d6675f9a",
+   "clip_sha256": "9ff8a05c31a026957be05550ab8cf6386b484d4d0042398b56d5fe057f192be0"
+  },
+  {
+   "id": "object_interaction/155",
+   "task": "object_interaction",
+   "zip": "star.zip",
+   "video": "J6TVB.mp4",
+   "answer": "The dish.",
+   "bound": [
+    8.5,
+    25.5
+   ],
+   "clip": "mvbench/clips/object_interaction-155.mp4",
+   "src": "mvbench/src/object_interaction-155.mp4",
+   "member": "star.zip:star/Charades_v1_480/J6TVB.mp4",
+   "frames": 409,
+   "fps": 24.0,
+   "size": [
+    270,
+    480
+   ],
+   "src_sha256": "922fc49558a9fee1e41a97b280d2f11fd0e63e7134a79d07b72d89a6860a1cba",
+   "clip_sha256": "ef7505f7c1f55122fcc0c9d6c354e696a13ced1831d954c4c96acc57b0998a1f"
+  },
+  {
+   "id": "object_interaction/161",
+   "task": "object_interaction",
+   "zip": "star.zip",
+   "video": "CCCUJ.mp4",
+   "answer": "The laptop.",
+   "bound": [
+    20.6,
+    35.2
+   ],
+   "clip": "mvbench/clips/object_interaction-161.mp4",
+   "src": "mvbench/src/object_interaction-161.mp4",
+   "member": "star.zip:star/Charades_v1_480/CCCUJ.mp4",
+   "frames": 429,
+   "fps": 29.376,
+   "size": [
+    270,
+    480
+   ],
+   "src_sha256": "4c240679c266aa393f14e832cea443270ca908ffc3e6b1fc74458b56013f43e0",
+   "clip_sha256": "2876d71c7866b78fe12f1937c77a1fdfcc47bd2396a686c3becfd980f65b7c5c"
+  },
+  {
+   "id": "object_interaction/198",
+   "task": "object_interaction",
+   "zip": "star.zip",
+   "video": "3V2HJ.mp4",
+   "answer": "The bag.",
+   "bound": [
+    0.7999999999999998,
+    17.8
+   ],
+   "clip": "mvbench/clips/object_interaction-198.mp4",
+   "src": "mvbench/src/object_interaction-198.mp4",
+   "member": "star.zip:star/Charades_v1_480/3V2HJ.mp4",
+   "frames": 272,
+   "fps": 16.0,
+   "size": [
+    270,
+    480
+   ],
+   "src_sha256": "99fe74c96bcbfa1e262a63599d72389588ee65c9b10362988c3f59bb7d213a5f",
+   "clip_sha256": "653b2052007fdba7669f282c37602aa6f8d602756e599045989fd7bace37da3c"
+  },
+  {
+   "id": "scene_transition/31",
+   "task": "scene_transition",
+   "zip": "scene_qa.zip",
+   "video": "Top008_03365.mp4",
+   "answer": "From the phone to the soup lady.",
+   "bound": null,
+   "clip": "mvbench/clips/scene_transition-31.mp4",
+   "src": "mvbench/src/scene_transition-31.mp4",
+   "member": "scene_qa.zip:scene_qa/video/Top008_03365.mp4",
+   "frames": 600,
+   "fps": 30.0,
+   "size": [
+    592,
+    320
+   ],
+   "src_sha256": "7ba482f524adc5539b87efb35c135cdbf31697f9134d4095cd7caf2d6eb78a1e",
+   "clip_sha256": "aaafaee45f85cc70b632e4dae54d8cdd0c9461cf74e07e0146ace9db52201196"
+  },
+  {
+   "id": "scene_transition/47",
+   "task": "scene_transition",
+   "zip": "scene_qa.zip",
+   "video": "Top024_04925.mp4",
+   "answer": "From the street to the carriage.",
+   "bound": null,
+   "clip": "mvbench/clips/scene_transition-47.mp4",
+   "src": "mvbench/src/scene_transition-47.mp4",
+   "member": "scene_qa.zip:scene_qa/video/Top024_04925.mp4",
+   "frames": 600,
+   "fps": 30.0,
+   "size": [
+    426,
+    320
+   ],
+   "src_sha256": "400ee14f0192fa60715f54f80ef2f651bc44b1050841b942e777b1c372b949af",
+   "clip_sha256": "ae772c863f78c73e0962af0d899e4f6aaa06fbdb7e800718600f278ddca4fc23"
+  },
+  {
+   "id": "scene_transition/87",
+   "task": "scene_transition",
+   "zip": "scene_qa.zip",
+   "video": "Top136_00885.mp4",
+   "answer": "From the window to the breakfast table in the morning.",
+   "bound": null,
+   "clip": "mvbench/clips/scene_transition-87.mp4",
+   "src": "mvbench/src/scene_transition-87.mp4",
+   "member": "scene_qa.zip:scene_qa/video/Top136_00885.mp4",
+   "frames": 600,
+   "fps": 30.0,
+   "size": [
+    720,
+    306
+   ],
+   "src_sha256": "c4e8a9af50dea563f1a6cea220048897ffdbcf00101ea65dbd0c82fed6d5abf9",
+   "clip_sha256": "df6ea11de7567e8193ad6ba10977884075b605800ee61d05f75d77eb6b2d32b8"
+  },
+  {
+   "id": "scene_transition/98",
+   "task": "scene_transition",
+   "zip": "scene_qa.zip",
+   "video": "Top073_02060.mp4",
+   "answer": "From Shawn's car to a classroom.",
+   "bound": null,
+   "clip": "mvbench/clips/scene_transition-98.mp4",
+   "src": "mvbench/src/scene_transition-98.mp4",
+   "member": "scene_qa.zip:scene_qa/video/Top073_02060.mp4",
+   "frames": 600,
+   "fps": 30.0,
+   "size": [
+    568,
+    320
+   ],
+   "src_sha256": "b1b562d9d06a940b504dd9f27df8546c27e909bc2787325e39ec2bb442688a4f",
+   "clip_sha256": "0eefe1ac9a738cedecae2e16456756637e1e88592d9c2ef3706fb302a855311b"
+  },
+  {
+   "id": "scene_transition/156",
+   "task": "scene_transition",
+   "zip": "scene_qa.zip",
+   "video": "Top064_06575.mp4",
+   "answer": "From the office to the hallway.Additional sentences:1.",
+   "bound": null,
+   "clip": "mvbench/clips/scene_transition-156.mp4",
+   "src": "mvbench/src/scene_transition-156.mp4",
+   "member": "scene_qa.zip:scene_qa/video/Top064_06575.mp4",
+   "frames": 600,
+   "fps": 30.0,
+   "size": [
+    568,
+    320
+   ],
+   "src_sha256": "a7f2e9c53ba759fb2b503d314489f4236e00d76f6a1f81ad9c7d0fb9ee310c23",
+   "clip_sha256": "fb472cf9445d7c69494ab3f2f291ea91c18d3855730def20dc2f88e9854a681f"
+  },
+  {
+   "id": "scene_transition/185",
+   "task": "scene_transition",
+   "zip": "scene_qa.zip",
+   "video": "Top019_04990.mp4",
+   "answer": "From the microphone scene to the walking scene.",
+   "bound": null,
+   "clip": "mvbench/clips/scene_transition-185.mp4",
+   "src": "mvbench/src/scene_transition-185.mp4",
+   "member": "scene_qa.zip:scene_qa/video/Top019_04990.mp4",
+   "frames": 600,
+   "fps": 30.0,
+   "size": [
+    532,
+    320
+   ],
+   "src_sha256": "b9a2480b29fbff8bcd3b65299a949bdea93bc3efc209bbfe88c3d1ade7a5a9e7",
+   "clip_sha256": "a492bc9412674cc77d261855181736c6dd13bbc31119dd1ceb14057b01c78696"
+  },
+  {
+   "id": "scene_transition/198",
+   "task": "scene_transition",
+   "zip": "scene_qa.zip",
+   "video": "Top010_03375.mp4",
+   "answer": "From Molly's cabin to the mirror in front.",
+   "bound": null,
+   "clip": "mvbench/clips/scene_transition-198.mp4",
+   "src": "mvbench/src/scene_transition-198.mp4",
+   "member": "scene_qa.zip:scene_qa/video/Top010_03375.mp4",
+   "frames": 600,
+   "fps": 30.0,
+   "size": [
+    720,
+    308
+   ],
+   "src_sha256": "f459544478b0233a38c94f1166e38a69ff5e3d824533efd3ad5fa092bd3deaf1",
+   "clip_sha256": "0b6c81283c21fce79645aa1ee4bcd2a618688257f66950536a948a0f1d936392"
+  },
+  {
+   "id": "unexpected_action/36",
+   "task": "unexpected_action",
+   "zip": "FunQA_test.zip",
+   "video": "test_humor/H_H_132_1393_1497.mp4",
+   "answer": "The man ends up falling down in a hilarious position.",
+   "bound": null,
+   "clip": "mvbench/clips/unexpected_action-36.mp4",
+   "src": "mvbench/src/unexpected_action-36.mp4",
+   "member": "FunQA_test.zip:FunQA_test/test/test_humor/H_H_132_1393_1497.mp4",
+   "frames": 102,
+   "fps": 25.0,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "16740f86482409d02237def578315937f28f4aa6c9d5d243a856f056e378e016",
+   "clip_sha256": "2d5a98196f7e105d167c54a0ea9141a8857f3e1e29b390b02f01341415b28752"
+  },
+  {
+   "id": "unexpected_action/41",
+   "task": "unexpected_action",
+   "zip": "FunQA_test.zip",
+   "video": "test_humor/H_T_135_0315_0478.mp4",
+   "answer": "The individual was startled by the person hiding under the cover.",
+   "bound": null,
+   "clip": "mvbench/clips/unexpected_action-41.mp4",
+   "src": "mvbench/src/unexpected_action-41.mp4",
+   "member": "FunQA_test.zip:FunQA_test/test/test_humor/H_T_135_0315_0478.mp4",
+   "frames": 161,
+   "fps": 30.0,
+   "size": [
+    404,
+    720
+   ],
+   "src_sha256": "d2a3aac3c5c7db5748e4bc49c5af91025c945d6573eed7ccdb35b05976d0a2a4",
+   "clip_sha256": "41bca51eccb95164c4636f0afbe176b75a5912ce85b1ef3bd244448d7fb1fe68"
+  },
+  {
+   "id": "unexpected_action/47",
+   "task": "unexpected_action",
+   "zip": "FunQA_test.zip",
+   "video": "test_humor/H_A_31_0442_0688.mp4",
+   "answer": "Third woman repeatedly gets her head stuck.",
+   "bound": null,
+   "clip": "mvbench/clips/unexpected_action-47.mp4",
+   "src": "mvbench/src/unexpected_action-47.mp4",
+   "member": "FunQA_test.zip:FunQA_test/test/test_humor/H_A_31_0442_0688.mp4",
+   "frames": 244,
+   "fps": 30.0,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "8ffec61c074c98ea1a8b958fd79b867c0123717c7ff8d70d65aa4f7e23dbcbcb",
+   "clip_sha256": "8660a1d8016f58dd51a3d3ec1660b4f3707c034eb9cb339563f7978b5648e29d"
+  },
+  {
+   "id": "unexpected_action/69",
+   "task": "unexpected_action",
+   "zip": "FunQA_test.zip",
+   "video": "test_creative/C_KT_97_6421_6500.mp4",
+   "answer": "He catches the ball in his mouth after hitting it from his feet.",
+   "bound": null,
+   "clip": "mvbench/clips/unexpected_action-69.mp4",
+   "src": "mvbench/src/unexpected_action-69.mp4",
+   "member": "FunQA_test.zip:FunQA_test/test/test_creative/C_KT_97_6421_6500.mp4",
+   "frames": 1169,
+   "fps": 29.97,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "a9ccc71496b30ffe000f93f4f39d23a11143a51a4b2263fa704a902e159be849",
+   "clip_sha256": "5d7532d3131f860cf040615e3ce256a4dd505fff87a209e582cbb020c6bb1060"
+  },
+  {
+   "id": "unexpected_action/82",
+   "task": "unexpected_action",
+   "zip": "FunQA_test.zip",
+   "video": "test_creative/C_KT_9_0255_0333.mp4",
+   "answer": "Four of them enter the white cloth bags.",
+   "bound": null,
+   "clip": "mvbench/clips/unexpected_action-82.mp4",
+   "src": "mvbench/src/unexpected_action-82.mp4",
+   "member": "FunQA_test.zip:FunQA_test/test/test_creative/C_KT_9_0255_0333.mp4",
+   "frames": 1139,
+   "fps": 29.97,
+   "size": [
+    720,
+    540
+   ],
+   "src_sha256": "19c7acdaa0704f45de763d1a5388821a455a5d12534f9c2ea836db73d7bf79dd",
+   "clip_sha256": "d58d464d894abe24e8821341bed2e5b8d9aa4ef3e7fa9a24a6b6fe41e368b589"
+  },
+  {
+   "id": "unexpected_action/86",
+   "task": "unexpected_action",
+   "zip": "FunQA_test.zip",
+   "video": "test_creative/C_KT_97_6143_6339.mp4",
+   "answer": "A painting with yellow spots emerged and swayed.",
+   "bound": null,
+   "clip": "mvbench/clips/unexpected_action-86.mp4",
+   "src": "mvbench/src/unexpected_action-86.mp4",
+   "member": "FunQA_test.zip:FunQA_test/test/test_creative/C_KT_97_6143_6339.mp4",
+   "frames": 3477,
+   "fps": 29.97,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "00bf5ca31b39878ad3cf91b9e02b1fab9b79816a663d2d48a3f55881bf139eb6",
+   "clip_sha256": "4c8936cbb911e5173e438a000a4b662cf4dc50b2c84e99829ba3e29d0d5b0ccf"
+  },
+  {
+   "id": "unexpected_action/186",
+   "task": "unexpected_action",
+   "zip": "FunQA_test.zip",
+   "video": "test_magic/M_C_462_0000_0342.mp4",
+   "answer": "An object cannot simply penetrate another.",
+   "bound": null,
+   "clip": "mvbench/clips/unexpected_action-186.mp4",
+   "src": "mvbench/src/unexpected_action-186.mp4",
+   "member": "FunQA_test.zip:FunQA_test/test/test_magic/M_C_462_0000_0342.mp4",
+   "frames": 340,
+   "fps": 30.0,
+   "size": [
+    720,
+    404
+   ],
+   "src_sha256": "93c11adbcf9a07b0bea031c2fb6ede7fb8aa29d203f71d9e381476f0cccd1ef9",
+   "clip_sha256": "9d8bdd2a9b9a7d3f743413c22912553679c647cb8b12d0688da41c38c728c7a6"
+  }
+ ],
+ "revisions": {
+  "opendatalab/OmniDocBench": "aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec",
+  "OpenGVLab/MVBench": "230a2d4fac8900333c61754641c7a13e069ac9c6",
+  "seed": 20261215
+ }
+}
