@@ -1,0 +1,31 @@
+2026-12-15 04:41:33 waiting for both GPU locks before the build
+2026-12-15 04:41:42 build (ling32-vmem 6b4d7b7d2b)
+2026-12-15 04:54:53 build rc=0
+2026-12-15 04:54:56 serve: 1048576 tokens, 1 stream, --vision --decode-share 0.5
+before: gx10 116 GiB, gx11 111 GiB free
+after load: gx10 15 GiB, gx11 11 GiB free
+[tensorfold] CUDA sm_121 device 0 (NVIDIA GB10, memory shared with the host): model 97.48 GiB; 1 stream at once, 6.27 GiB each at a 1048576-token window, of 5.4 GiB left after a 6.0 GiB reserve; prompts in passes of up to 1024 rows, a 5.4 GiB prompt cache; own glue kernels
+2026-12-15 04:59:18 pages
+2026-12-15 06:03:03 pages rc=0 (low so far: gx10 15030 MiB, gx11 10807 MiB, at 06:03:01)
+2026-12-15 06:10:04 clips rc=0 (low so far: gx10 15030 MiB, gx11 10696 MiB, at 06:09:59)
+info: prompt cache: 3380 tokens, resumed at 0, kept 0; 0 states, 0 MiB and 0 MiB spare of 5492 MiB (hits 0, misses 198, evicted 0, refused 0, failed 0, trimmed 0)
+OmniDocBench text edit distance (page text, lower is better): 0.1698 over 97 pages; (1 - edit) x 100 = 83.0; 2 pages without a reply; 1 replies hit max_tokens
+  english: 0.0904 over 40 pages
+  simplified_chinese: 0.2264 over 49 pages
+MVBench accuracy: 72.0% (72 of 100); 0 clips without a reply
+  action_antonym: 5 of 8
+  action_localization: 3 of 8
+  action_prediction: 7 of 7
+  action_sequence: 5 of 7
+  counterfactual_inference: 4 of 7
+  egocentric_navigation: 3 of 7
+  fine_grained_action: 3 of 7
+  moving_attribute: 7 of 7
+  moving_count: 7 of 7
+  moving_direction: 4 of 7
+  object_existence: 6 of 7
+  object_interaction: 5 of 7
+  scene_transition: 6 of 7
+  unexpected_action: 7 of 7
+2026-12-15 06:11:16 lowest MemAvailable while serving: gx10 15030 MiB, gx11 10696 MiB, at 06:11:08 (guard trips under 4096 MiB)
+2026-12-15 06:11:16 VMEM-DONE

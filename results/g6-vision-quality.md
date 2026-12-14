@@ -79,3 +79,14 @@ so the guard removed both ranks. 26 pages were answered (text edit distance 0.24
 Chinese 0.360); the other 73 pages and the clips met a stopped serve. Not a quality result. Most of the drop came from
 a large download running on gx10 at the same time; the engine also leaves about 0.8 GiB of picture memory on rank 0
 uncounted (results/s13-vision-memory.md).
+
+## Run 2 (15 Dec 04:55-06:11, build ling32-vmem 6b4d7b7d2b; results/g6/run2-summary.txt)
+
+1M window, one stream, --vision, recipe settings; the DeepSeek archive download on gx10 had ended.
+
+| Sample | Result | Card |
+|---|---|---|
+| OmniDocBench 1.5, 100 pages, page text only | edit distance 0.170 over 97 pages, (1 - edit) x 100 = 83.0; English 0.090 (40), simplified Chinese 0.226 (49); 2 pages without a reply, 1 hit max_tokens | 92.1 overall on the full set with tables and formulas; not comparable |
+| MVBench, 100 items over 14 tasks | 72.0% (72 of 100) | none |
+
+Memory: lowest free 15.0 GiB on gx10 and 10.7 GiB on gx11 while serving; no guard trip.
