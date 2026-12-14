@@ -1,0 +1,88 @@
+16:11:39 graphs binary 4333255901a0da22f46e308e1e0f16f32762d3be26829c9088dda93b9985771f, base 95214a107c5a38d0988d6de8d1f9c6d6f449497f795afb6a1a0dd108ec4e8d49, on gx10 and gx11
+16:11:39 arm graphs: W=/home/aj/ling32-graphs -e TF_LING_MULTI_GRAPHS=on
+16:30:03 arm graphs: probe rc=0
+x1 plain: aggregate  26.13 tok/s (groups [26.3, 26.1, 26.2, 26.0, 26.3, 26.2, 26.2, 25.7]), per stream 26.08; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  42.88 tok/s (groups [39.5, 47.9, 48.5, 40.1, 44.9, 38.9, 47.7, 35.5]), per stream 42.80; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  39.46 tok/s (groups [39.6, 39.4, 39.7, 39.2]), per stream 19.77; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  50.22 tok/s (groups [50.1, 49.5, 52.0, 49.3]), per stream 28.86; spec [{'rounds': 315, 'drafted': 305, 'accepted': 196}, {'rounds': 236, 'drafted': 328, 'accepted': 275}, {'rounds': 169, 'drafted': 468, 'accepted': 342}
+x4 plain: aggregate  55.82 tok/s (groups [55.8, 55.8]), per stream 14.04; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  56.16 tok/s (groups [55.8, 56.5]), per stream 17.39; spec [{'rounds': 432, 'drafted': 131, 'accepted': 79}, {'rounds': 254, 'drafted': 292, 'accepted': 257}, {'rounds': 216, 'drafted': 395, 'accepted': 295}, {'rounds': 
+x6 plain: aggregate  51.93 tok/s (groups [64.9, 39.0]), per stream 13.06; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x6 mtp  : aggregate  53.72 tok/s (groups [60.8, 46.6]), per stream 16.25; spec [{'rounds': 453, 'drafted': 94, 'accepted': 58}, {'rounds': 314, 'drafted': 218, 'accepted': 197}, {'rounds': 210, 'drafted': 387, 'accepted': 301}, {'rounds': 4
+x8 plain: aggregate  70.52 tok/s (groups [70.5]), per stream  8.91; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  62.01 tok/s (groups [62.0]), per stream  9.43; spec [{'rounds': 417, 'drafted': 133, 'accepted': 94}, {'rounds': 432, 'drafted': 99, 'accepted': 79}, {'rounds': 206, 'drafted': 408, 'accepted': 305}, {'rounds': 423, 'dr
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+info: steps.SharedKey graphs: 65 captured, 34 updated, 3803 replayed, 3 held
+info: steps.SharedKey graphs: 129 captured, 93 updated, 5560 replayed, 15 held
+info: steps.SharedKey graphs: 193 captured, 156 updated, 6715 replayed, 27 held
+16:30:05 arm all: W=/home/aj/ling32-graphs -e TF_LING_MULTI_GRAPHS=on -e TF_LING_MTP_DRAFTS_BUSY=4 -e TF_LING_PAIR_ROWS=on
+16:48:27 arm all: probe rc=0
+x1 plain: aggregate  26.22 tok/s (groups [26.4, 26.2, 26.3, 26.1, 26.4, 26.3, 26.3, 25.8]), per stream 26.17; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  43.05 tok/s (groups [39.5, 48.2, 49.0, 40.2, 45.0, 38.9, 47.9, 35.7]), per stream 42.96; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  39.54 tok/s (groups [39.7, 39.5, 39.8, 39.2]), per stream 19.81; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  49.91 tok/s (groups [48.8, 49.5, 51.8, 49.5]), per stream 29.03; spec [{'rounds': 329, 'drafted': 279, 'accepted': 182}, {'rounds': 251, 'drafted': 301, 'accepted': 260}, {'rounds': 170, 'drafted': 468, 'accepted': 341}
+x4 plain: aggregate  55.97 tok/s (groups [56.2, 55.7]), per stream 14.08; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  56.67 tok/s (groups [57.7, 55.6]), per stream 17.41; spec [{'rounds': 406, 'drafted': 164, 'accepted': 105}, {'rounds': 304, 'drafted': 229, 'accepted': 207}, {'rounds': 222, 'drafted': 387, 'accepted': 289}, {'rounds':
+x6 plain: aggregate  52.02 tok/s (groups [65.1, 39.0]), per stream 13.08; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x6 mtp  : aggregate  54.03 tok/s (groups [61.1, 47.0]), per stream 15.83; spec [{'rounds': 453, 'drafted': 93, 'accepted': 58}, {'rounds': 354, 'drafted': 169, 'accepted': 157}, {'rounds': 223, 'drafted': 372, 'accepted': 288}, {'rounds': 4
+x8 plain: aggregate  68.69 tok/s (groups [68.7]), per stream  8.67; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  64.34 tok/s (groups [64.3]), per stream  9.74; spec [{'rounds': 460, 'drafted': 79, 'accepted': 51}, {'rounds': 429, 'drafted': 100, 'accepted': 82}, {'rounds': 225, 'drafted': 367, 'accepted': 286}, {'rounds': 408, 'dr
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+info: steps.SharedKey graphs: 65 captured, 26 updated, 3793 replayed, 4 held
+info: steps.SharedKey graphs: 129 captured, 51 updated, 5460 replayed, 5 held
+info: steps.SharedKey graphs: 193 captured, 84 updated, 6669 replayed, 11 held
+16:48:29 arm off: W=/home/aj/ling32-graphs 
+17:07:45 arm off: probe rc=0
+x1 plain: aggregate  26.11 tok/s (groups [26.3, 26.1, 26.1, 26.0, 26.3, 26.1, 26.2, 25.7]), per stream 26.06; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  42.87 tok/s (groups [39.1, 47.9, 48.6, 40.0, 44.9, 38.9, 47.8, 35.7]), per stream 42.79; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  34.82 tok/s (groups [34.9, 34.8, 35.0, 34.6]), per stream 17.43; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  47.85 tok/s (groups [46.3, 50.6, 48.2, 46.2]), per stream 27.84; spec [{'rounds': 330, 'drafted': 299, 'accepted': 181}, {'rounds': 214, 'drafted': 354, 'accepted': 297}, {'rounds': 173, 'drafted': 465, 'accepted': 338}
+x4 plain: aggregate  49.63 tok/s (groups [49.7, 49.6]), per stream 12.47; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  54.50 tok/s (groups [56.3, 52.7]), per stream 16.48; spec [{'rounds': 368, 'drafted': 218, 'accepted': 143}, {'rounds': 246, 'drafted': 299, 'accepted': 265}, {'rounds': 193, 'drafted': 448, 'accepted': 318}, {'rounds':
+x6 plain: aggregate  46.07 tok/s (groups [57.7, 34.4]), per stream 11.58; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x6 mtp  : aggregate  52.62 tok/s (groups [59.0, 46.3]), per stream 15.31; spec [{'rounds': 394, 'drafted': 167, 'accepted': 117}, {'rounds': 294, 'drafted': 239, 'accepted': 217}, {'rounds': 221, 'drafted': 396, 'accepted': 290}, {'rounds':
+x8 plain: aggregate  61.29 tok/s (groups [61.3]), per stream  7.73; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  59.14 tok/s (groups [59.1]), per stream  8.87; spec [{'rounds': 459, 'drafted': 85, 'accepted': 52}, {'rounds': 286, 'drafted': 249, 'accepted': 225}, {'rounds': 222, 'drafted': 394, 'accepted': 289}, {'rounds': 426, 'd
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+17:07:47 arm base: W=/home/aj/ling32-m2 
+17:27:06 arm base: probe rc=0
+x1 plain: aggregate  26.00 tok/s (groups [26.3, 26.1, 26.1, 26.0, 26.3, 26.2, 25.8, 25.0]), per stream 25.95; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'a
+x1 mtp  : aggregate  42.32 tok/s (groups [38.7, 47.1, 47.5, 39.3, 44.2, 38.4, 47.7, 35.6]), per stream 42.23; spec [{'rounds': 242, 'drafted': 483, 'accepted': 269}, {'rounds': 193, 'drafted': 406, 'accepted': 318}, {'rounds': 164, 'drafted
+x2 plain: aggregate  34.73 tok/s (groups [34.9, 34.6, 34.9, 34.5]), per stream 17.39; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds':
+x2 mtp  : aggregate  47.54 tok/s (groups [46.9, 50.5, 46.6, 46.1]), per stream 26.79; spec [{'rounds': 323, 'drafted': 307, 'accepted': 188}, {'rounds': 206, 'drafted': 373, 'accepted': 305}, {'rounds': 176, 'drafted': 464, 'accepted': 335}
+x4 plain: aggregate  49.61 tok/s (groups [49.7, 49.5]), per stream 12.47; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x4 mtp  : aggregate  52.87 tok/s (groups [54.1, 51.7]), per stream 16.62; spec [{'rounds': 362, 'drafted': 208, 'accepted': 149}, {'rounds': 258, 'drafted': 291, 'accepted': 253}, {'rounds': 178, 'drafted': 463, 'accepted': 333}, {'rounds':
+x6 plain: aggregate  46.15 tok/s (groups [57.9, 34.4]), per stream 11.60; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'draft
+x6 mtp  : aggregate  52.45 tok/s (groups [58.7, 46.2]), per stream 15.07; spec [{'rounds': 432, 'drafted': 125, 'accepted': 79}, {'rounds': 276, 'drafted': 264, 'accepted': 235}, {'rounds': 221, 'drafted': 388, 'accepted': 290}, {'rounds': 
+x8 plain: aggregate  63.30 tok/s (groups [63.3]), per stream  7.99; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0
+x8 mtp  : aggregate  59.86 tok/s (groups [59.9]), per stream  8.98; spec [{'rounds': 436, 'drafted': 106, 'accepted': 75}, {'rounds': 352, 'drafted': 180, 'accepted': 159}, {'rounds': 223, 'drafted': 396, 'accepted': 288}, {'rounds': 442, '
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+17:27:08 shas: each arm against base, per prompt, stream count and arm
+graphs: 80 of 80 replies equal base's
+all: 80 of 80 replies equal base's
+off: 80 of 80 replies equal base's
+base x1 drafted: 2.19 drafts and 1.35 accepted a stream round
+base x2 drafted: 1.32 drafts and 0.93 accepted a stream round
+base x4 drafted: 0.74 drafts and 0.55 accepted a stream round
+base x6 drafted: 0.71 drafts and 0.52 accepted a stream round
+base x8 drafted: 0.48 drafts and 0.37 accepted a stream round
+graphs x1 drafted: 2.19 drafts and 1.35 accepted a stream round
+graphs x2 drafted: 1.30 drafts and 0.92 accepted a stream round
+graphs x4 drafted: 0.69 drafts and 0.52 accepted a stream round
+graphs x6 drafted: 0.66 drafts and 0.48 accepted a stream round
+graphs x8 drafted: 0.45 drafts and 0.34 accepted a stream round
+all x1 drafted: 2.19 drafts and 1.35 accepted a stream round
+all x2 drafted: 1.29 drafts and 0.92 accepted a stream round
+all x4 drafted: 0.69 drafts and 0.52 accepted a stream round
+all x6 drafted: 0.58 drafts and 0.43 accepted a stream round
+all x8 drafted: 0.46 drafts and 0.36 accepted a stream round
+off x1 drafted: 2.19 drafts and 1.35 accepted a stream round
+off x2 drafted: 1.45 drafts and 1.02 accepted a stream round
+off x4 drafted: 0.83 drafts and 0.61 accepted a stream round
+off x6 drafted: 0.81 drafts and 0.60 accepted a stream round
+off x8 drafted: 0.43 drafts and 0.32 accepted a stream round
+17:27:08 GRAPHS-DONE

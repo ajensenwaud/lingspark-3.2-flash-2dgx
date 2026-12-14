@@ -89,3 +89,20 @@ Results go to `~/ling32-graphs/out/summary.txt`, with `GRAPHS-DONE` last.
   (M3) or fewer expert bytes.
 - **The draft pass on one GPU.** A bench of the shared draft pass needs the whole model with its MTP layer, or a
   layer cut that also loads the MTP layer.
+
+## Served on two Sparks (14 Dec 16:11-17:27; results/m5/served-summary.txt)
+
+Total tok/s, 8 prompts x 512 tokens greedy, 8-slot serve, release settings with TF_LING_MULTI=draft and
+--decode-share 0.5. Base is the ling32-m2 build; off is the graphs build with the new settings off.
+
+| Streams | base plain | base drafted | graphs plain | graphs drafted | all plain | all drafted |
+|---|---|---|---|---|---|---|
+| 1 | 26.0 | 42.3 | 26.1 | 42.9 | 26.2 | 43.1 |
+| 2 | 34.7 | 47.5 | 39.5 | 50.2 | 39.5 | 49.9 |
+| 4 | 49.6 | 52.9 | 55.8 | 56.2 | 56.0 | 56.7 |
+| 6 | 46.2 | 52.5 | 51.9 | 53.7 | 52.0 | 54.0 |
+| 8 | 63.3 | 59.9 | 70.5 | 62.0 | 68.7 | 64.3 |
+
+all = graphs + TF_LING_MTP_DRAFTS_BUSY=4 + TF_LING_PAIR_ROWS=on. Every arm passes concurrent == solo and drafted ==
+plain; graphs, all and off each give 80 of 80 replies equal to base. Kept for the release: all (best drafted total
+at 4 and 8 streams, +7% and +7% on base). At 8 streams drafting still trails plain by 6%.
