@@ -23,3 +23,11 @@ build_ffmpeg.sh, and TensorFold's video library (libtfvideo.so) over it. The tes
 reference frames as lossless RGB H.264 at 2 fps (tools/vision_clip.py). The library decodes all eight frames byte-equal
 to the PNGs, and equal to PyAV's, both as built and as shipped in the recipe image lingspark32:c9c456b52ac6-video
 (tools/vision_clip_check.py). The clip and the library are on gx10 and gx11 for the served test.
+
+## Served on two Sparks (14 Dec 15:41-15:54; results/s11/served.txt)
+
+- Red picture: 98 prompt tokens (processor 98), answer 'Red', drafted == plain. PASS.
+- Invoice: 381 prompt tokens (processor 381), answer 'The invoice total is **1,284.50 EUR**.', drafted == plain. PASS.
+- Text battery on the vision build: 8 of 8 replies equal the release build's. PASS.
+- Video: refused with 400, 'Unexpected item type in content list': Ling's chat template rejects the video_url item
+  type the server passes through. Being fixed.
