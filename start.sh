@@ -17,13 +17,15 @@ need_hosts HEAD WORKER MASTER NCCL_IFNAME NCCL_HCA
 SERVE_ARGS="serve /model --host $HOST --port $PORT --name $SERVED_NAME --context $CONTEXT --parallel $PARALLEL"
 SERVE_ARGS="$SERVE_ARGS --max-tokens $MAX_TOKENS $SAMPLING_ARGS $SERVE_FLAGS"
 rank_args() {   # RANK: docker run arguments for one rank
-  local ifname=$NCCL_IFNAME hca=$NCCL_HCA name=$CONTAINER
+  local ifname=$NCCL_IFNAME hca=$NCCL_HCA name=$CONTAINER reserve=$MEMORY_RESERVE_GIB
   [[ $1 == 1 ]] && ifname=${WORKER_IFNAME:-$NCCL_IFNAME} hca=${WORKER_HCA:-$NCCL_HCA} name=$CONTAINER-follow
+  # rank 0 holds the vision tower: it leaves VISION_RESERVE_GIB more free (scripts/config.sh)
+  [[ $1 == 0 && " $SERVE_FLAGS " == *" --vision "* ]] && reserve=$((MEMORY_RESERVE_GIB + VISION_RESERVE_GIB))
   echo "--name $name --gpus all --network host --device /dev/infiniband --cap-add IPC_LOCK --ulimit memlock=-1" \
        "--user $(id -u):$(id -g) -e HOME=/tmp" \
        "-e TF_LING_RANK=$1 -e TF_LING_WORLD=2 -e NCCL_COMM_ID=$MASTER:$TP_PORT -e TF_RANK_SECRET_FILE=/secret/rank.secret" \
        "-e NCCL_SOCKET_IFNAME=$ifname -e NCCL_IB_HCA=$hca -e NCCL_IB_GID_INDEX=$NCCL_GID" \
-       "-e TENSORFOLD_MEMORY_RESERVE_GIB=$MEMORY_RESERVE_GIB -e TF_LING_MTP_DRAFTS=$MTP_DRAFTS -e TF_LING_GRAPHS=$GRAPHS" \
+       "-e TENSORFOLD_MEMORY_RESERVE_GIB=$reserve -e TF_LING_MTP_DRAFTS=$MTP_DRAFTS -e TF_LING_GRAPHS=$GRAPHS" \
        "$LING_ENV $ZIG_ENV -v $PACK_DIR:/model:ro -v $(dirname "$RANK_SECRET"):/secret:ro $IMAGE $SERVE_ARGS"
 }
 if [[ -n "${DRY_RUN:-}" ]]; then

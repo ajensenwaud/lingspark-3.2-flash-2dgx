@@ -50,13 +50,18 @@ TP_PORT="${TP_PORT:-29701}"                           # rank rendezvous on MASTE
 # the native 262,144). 8x128k: eight streams of 131,072 tokens each, for parallel agents.
 SHAPE="${SHAPE:-1m}"
 case "$SHAPE" in
-  1m)     CONTEXT="${CONTEXT:-1048576}"; PARALLEL="${PARALLEL:-1}" ;;
-  8x128k) CONTEXT="${CONTEXT:-131072}";  PARALLEL="${PARALLEL:-8}" ;;
+  1m)     CONTEXT="${CONTEXT:-1048576}"; PARALLEL="${PARALLEL:-1}"; VISION_RESERVE_GIB="${VISION_RESERVE_GIB:-1}" ;;
+  8x128k) CONTEXT="${CONTEXT:-131072}";  PARALLEL="${PARALLEL:-8}"; VISION_RESERVE_GIB="${VISION_RESERVE_GIB:-0}" ;;
   *) echo "SHAPE must be 1m or 8x128k, not $SHAPE" >&2; exit 2 ;;
 esac
 MAX_TOKENS="${MAX_TOKENS:-32768}"                     # reply budget when a request leaves max_tokens out
 SAMPLING_ARGS="${SAMPLING_ARGS:-}"                    # empty: the pack's generation_config.json
 MEMORY_RESERVE_GIB="${MEMORY_RESERVE_GIB:-6}"         # memory the engine leaves free on each node
+# With --vision, rank 0 leaves VISION_RESERVE_GIB more free (set by SHAPE above: 1 at 1m, 0 at 8x128k). The engine in
+# this image does not count two things the vision tower takes there: the kernels cuBLASLt loads on first use (about
+# 0.3 GiB) and the largest request's pixels (0.5 GiB). At 1m the margin over the memory guard is only 2 GiB, so the
+# extra GiB comes out of rank 0's prompt cache instead (results/s13-vision-memory.md). Set it to 0 once the image
+# carries TensorFold branch ling32-vmem, which counts both.
 # The release settings. MTP_DRAFTS: tokens the MTP layer drafts a round (0 turns drafting off). GRAPHS: CUDA graphs.
 MTP_DRAFTS="${MTP_DRAFTS:-2}"
 GRAPHS="${GRAPHS:-1}"
