@@ -15,7 +15,7 @@ need_hosts HEAD WORKER MASTER NCCL_IFNAME NCCL_HCA
 
 [[ "${1:-}" == restart ]] && ./stop.sh
 SERVE_ARGS="serve /model --host $HOST --port $PORT --name $SERVED_NAME --context $CONTEXT --parallel $PARALLEL"
-SERVE_ARGS="$SERVE_ARGS --max-tokens $MAX_TOKENS $SAMPLING_ARGS"
+SERVE_ARGS="$SERVE_ARGS --max-tokens $MAX_TOKENS $SAMPLING_ARGS $SERVE_FLAGS"
 rank_args() {   # RANK: docker run arguments for one rank
   local ifname=$NCCL_IFNAME hca=$NCCL_HCA name=$CONTAINER
   [[ $1 == 1 ]] && ifname=${WORKER_IFNAME:-$NCCL_IFNAME} hca=${WORKER_HCA:-$NCCL_HCA} name=$CONTAINER-follow

@@ -60,7 +60,15 @@ MEMORY_RESERVE_GIB="${MEMORY_RESERVE_GIB:-6}"         # memory the engine leaves
 # The release settings. MTP_DRAFTS: tokens the MTP layer drafts a round (0 turns drafting off). GRAPHS: CUDA graphs.
 MTP_DRAFTS="${MTP_DRAFTS:-2}"
 GRAPHS="${GRAPHS:-1}"
-LING_ENV="${LING_ENV:--e TF_LING_MTP_WINDOW=8192 -e TF_LING_TFQ6_WINDOW=group -e TF_LING_KV8=on -e TF_LING_KV_SPLIT=off}"
+# TF_LING_MULTI=draft drafts for every stream of a shared round in one MTP pass (several streams only).
+LING_ENV="${LING_ENV:--e TF_LING_MTP_WINDOW=8192 -e TF_LING_TFQ6_WINDOW=group -e TF_LING_KV8=on -e TF_LING_KV_SPLIT=off -e TF_LING_MULTI=draft}"
+# TODO: settings still under test on two Sparks. Add them to LING_ENV and SERVE_FLAGS once they pass.
+# LING_ENV="$LING_ENV -e TF_LING_KEEP_ROWS=slot"     # with --decode-share 0.5 in SERVE_FLAGS
+# LING_ENV="$LING_ENV -e TF_LING_MULTI_GRAPHS=on"
+# LING_ENV="$LING_ENV -e TF_LING_MTP_DRAFTS_BUSY=4"
+# LING_ENV="$LING_ENV -e TF_LING_PAIR_ROWS=on"
+# Extra serve flags for both ranks. --vision loads the vision tower for picture and video input.
+SERVE_FLAGS="${SERVE_FLAGS:---vision}"
 ZIG_ENV="${ZIG_ENV:-}"                                # extra "-e NAME=value ..." for both ranks
 CONTAINER="${CONTAINER:-lingspark32}"                 # rank 1: $CONTAINER-follow on the worker
 GPU_LOCK="${GPU_LOCK:-$MODELS_ROOT/locks/gpu.lock}"   # flock'd by each rank for its container's life
