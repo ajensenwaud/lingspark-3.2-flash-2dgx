@@ -1,0 +1,27 @@
+red preprocessing: grid 16x16 (reference 16x16)
+  pixels: 256 rows, max|d| 1.192e-7, rel 5.624e-8, cosine 1.000000, worst row 1.000000
+doc preprocessing: grid 32x44 (reference 32x44)
+  pixels: 1408 rows, max|d| 1.501e-2, rel 1.037e-4, cosine 1.000000, worst row 0.999999
+red positions: 98 tokens, delta -56, equal
+  shared plan positions: delta -56, equal
+doc positions: 381 tokens, delta -330, equal
+  shared plan positions: delta -330, equal
+video positions: 318 tokens, delta -224, equal
+  shared plan positions: delta -224, equal
+  pair: grid 16x16, 64 tokens, at 0.25 s
+  pair: grid 16x16, 64 tokens, at 1.25 s
+  pair: grid 16x16, 64 tokens, at 2.25 s
+  pair: grid 16x16, 64 tokens, at 3.25 s
+video preprocessing: 4 pairs, 1572864 values (reference 1572864), max diff 2.384e-7
+mrope kernel: equal positions byte-equal to tf_mla_rope; 3D positions worst diff 3.851e-3
+red tower: 64 tokens in 144.1 ms
+  against fp32: 64 rows, max|d| 2.307e-1, rel 1.030e-1, cosine 0.994705, worst row 0.880122
+  against bf16: 64 rows, max|d| 1.094e-1, rel 8.171e-2, cosine 0.996674, worst row 0.953169
+doc tower: 352 tokens in 126.9 ms
+  against fp32: 352 rows, max|d| 2.725e-2, rel 2.798e-2, cosine 0.999609, worst row 0.974380
+  against bf16: 352 rows, max|d| 4.297e-2, rel 2.632e-2, cosine 0.999654, worst row 0.976379
+video tower: 256 tokens in 49.3 ms
+  against fp32: 256 rows, max|d| 2.104e-1, rel 4.775e-2, cosine 0.998860, worst row 0.986313
+  against bf16: 256 rows, max|d| 2.124e-1, rel 3.939e-2, cosine 0.999229, worst row 0.990247
+FAIL
+gate rc=1

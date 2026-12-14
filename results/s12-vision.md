@@ -44,3 +44,31 @@ to the PNGs, and equal to PyAV's, both as built and as shipped in the recipe ima
   the two video placeholders and their count in the picture path. On nv01 it compiled and the rendering passed;
   the last run of it with test-ling, test-ling-host and test-environment-host was queued behind another build.
 - The fixed source is on gx10 (`~/ling32-vision/tf`); `tools/vision_served.sh` rebuilds there before the rerun.
+
+## Video prompt size fix (14 Dec)
+
+- Symptom: the served clip was answered correctly, but its prompt had 126 tokens where the checkpoint's processor
+  gives 318.
+- Cause: the server sized clip frames with Qwen3-VL's rule, which caps the whole clip at 174,080 pixels. The
+  checkpoint's own video reader (`v1_fetch_video`, its default) sizes each frame on its own, between 43,008 pixels
+  and the frame's share of 4,718,592 pixels for the clip. The eight 256 x 256 frames came out at 128 x 128, so each
+  of the four frame pairs had 16 tokens instead of 64.
+- The earlier one-GPU check had the same fault. It printed 8 x 8 grids and 393,216 of the reference's 1,572,864
+  pixel values and ended in FAIL (results/s11/gate2.log); the note above that it matched was wrong.
+- The comparison is fair. I ran the checkpoint's own reader and processor on clip.mp4 itself
+  (tools/vision_clip_ref.py, inkspark-exl3, results/s12/clipref.txt). They give 8 frames, 256 x 256, 4 pairs, 318
+  tokens, and the same ids and pixels as the reference made from the PNG frames.
+- Fix: TensorFold branch ling32-vfix, commit 4c4145107b. Ling now samples frames, sizes them and times each pair the
+  way the checkpoint's reader does. That also drops the 4-frame minimum the reader does not have, truncates frame
+  positions as numpy does, and takes pair times from the sampled rate.
+- Test: `zig build test-ling-host` pins the clip (8 frames, 256 x 256, 4 pairs of 64 tokens at 0.25 to 3.25 s) and
+  five other clip shapes to numbers from the checkpoint's code.
+- On nv01, in Docker: the format check, test-ling, test-ling-host, test-environment-host, test-ling-video-host and
+  test-ling-chat-host passed; the server, libtfvideo and tf-ling-vision built (results/s12/vfix-build.log).
+- tf-ling-vision now gives 4 pairs of 16 x 16, 64 tokens each, at 0.25, 1.25, 2.25 and 3.25 s. All 1,572,864 pixel
+  values match, worst difference 2.4e-7 (results/s12/vfix-gate.log). The check still ends in FAIL only on the old
+  bf16 tower bar, as before.
+- The fixed source is on gx10 (`~/ling32-vision/tf`); the served test has not been rerun.
+- Still different: frames that need resizing. The checkpoint resizes with OpenCV's bicubic and the server with
+  torch's antialiased bicubic, so pixels can differ slightly. Token counts are unaffected. The test clip needs no
+  resize.

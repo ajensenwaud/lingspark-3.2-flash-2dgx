@@ -1,0 +1,16 @@
+  warnings.warn(
+bailing-native-utils using torchvision to read video.
+fetch_video: v1_fetch_video reader: torchvision
+/ref/clip.mp4
+fetch_video: smp_fps=2.0, num_frames=8, (256, 256) => (256, 256)
+frames (8, 3, 256, 256) resmp_fps 2.0 ts [np.float64(0.0), np.float64(0.5), np.float64(1.0), np.float64(1.5), np.float64(2.0), np.float64(2.5), np.float64(3.0), np.float64(3.5)]
+grid [[1, 16, 16], [1, 16, 16], [1, 16, 16], [1, 16, 16]] tokens 318 (png reference 318 )
+labels ['0.2 seconds>', '1.2 seconds>', '2.2 seconds>', '3.2 seconds>']
+pixels (1024, 1536) png reference (1024, 1536) max diff 0.0
+ids equal the png reference: True
+case 8 frames 2.000 fps 256x256: 8 frames [0, 1, 2, 3, 4, 5, 6, 7] -> 256x256, times ['0.2', '1.2', '2.2', '3.2']
+case 300 frames 30.000 fps 360x640: 20 frames [0, 15, 31, 47, 62, 78, 94, 110, 125, 141, 157, 173, 188, 204, 220, 236, 251, 267, 283, 299] -> 352x640, times ['0.2', '1.2', '2.2', '3.2', '4.2', '5.2', '6.2', '7.2', '8.2', '9.2']
+case 1816 frames 29.970 fps 480x854: 32 frames [0, 58, 117, 175, 234, 292, 351, 409, 468, 526, 585, 644, 702, 761, 819, 878, 936, 995, 1053, 1112, 1170, 1229, 1288, 1346, 1405, 1463, 1522, 1580, 1639, 1697, 1756, 1815] -> 384x704, times ['0.9', '4.7', '8.5', '12.3', '16.1', '19.9', '23.7', '27.5', '31.2', '35.0', '38.8', '42.6', '46.4', '50.2', '54.0', '57.8']
+case 30 frames 30.000 fps 64x64: 2 frames [0, 29] -> 224x224, times ['0.2']
+case 90 frames 30.000 fps 1080x1920: 6 frames [0, 17, 35, 53, 71, 89] -> 928x1664, times ['0.2', '1.2', '2.2']
+case 7 frames 2.000 fps 100x300: 6 frames [0, 1, 2, 3, 4, 6] -> 128x384, times ['0.3', '1.5', '2.6']
