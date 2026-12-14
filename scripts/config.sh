@@ -35,7 +35,7 @@ BUILD_JOBS="${BUILD_JOBS:-16}"
 # Our TFQ6 pack with the fine-tuned MTP layer: 82 files plus vision/, 174 GB. Not published yet: PACK_REPO and
 # PACK_REV are placeholders until it is.
 PACK_NAME="${PACK_NAME:-Ling-3.2-flash-TFQ6-xt-mtpft}"
-PACK_REPO="${PACK_REPO:-__PACK_REPO__}"               # TODO: the Hugging Face repo, once it is chosen
+PACK_REPO="${PACK_REPO:-ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw}"   # Hugging Face
 PACK_REV="${PACK_REV:-}"                              # TODO: its commit sha, once the upload is final
 PACK_FILES=82                                         # top-level files in the pack (fetch_pack.sh checks)
 PACK_GB=174
