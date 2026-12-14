@@ -87,11 +87,11 @@ estimates from the source commits, after the clean-up above.
 | 4 | MoE: Faster group-limited routing for a few rows on CUDA | main | ~40 | 104 |
 | 5 | TFQ6: Faster MoE experts for several streams on CUDA | 2 | ~260 | 121 |
 | 6 | Server: Test Ling-3.2-flash reasoning and tool calls | main | ~250 | |
-| 7 | Ling-3.2-flash: Read the model's config and find its MTP layer | #2340 | ~190 | |
-| 8 | Ling-3.2-flash: Load TFQ6 packs on CUDA | 7 | ~560 | |
-| 9 | Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s | 8 | ~450 | |
-| 10 | Ling-3.2-flash: Faster drafted decode on CUDA | 2, 4, 9 | ~230 | |
-| 11 | Ling-3.2-flash: Add the MTP drafter | 10 | ~480 | |
+| 7 | Ling-3.2-flash: Read the model's config and find its MTP layer | #2340 | 182 | |
+| 8 | Ling-3.2-flash: Load TFQ6 packs on CUDA | 7 | 587 | |
+| 9 | Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s | 8 | 186 | |
+| 10 | Ling-3.2-flash: Faster drafted decode on CUDA | 1, 2, 4, 9 | 51 | |
+| 11 | Ling-3.2-flash: Add the MTP drafter | 10 | 405 | |
 | 12 | Ling-3.2-flash: Faster long context on CUDA | 3, 11 | ~250 | 92 |
 | 13 | Ling-3.2-flash: Add the 1M context window | 12 | ~420 | |
 | 14 | Ling-3.2-flash: Faster decode with several streams | 5, 13 | ~230 | |
@@ -99,7 +99,8 @@ estimates from the source commits, after the clean-up above.
 | 16 | Add vision capability to Ling-3.2-flash on CUDA | 15 | ~360 | |
 | 17 | Ling-3.2-flash: Images and video on the server | 16 | ~520 | 22 |
 
-The split latent cache (`TF_LING_KV_SPLIT`) is not in the table; see the open questions.
+Rows 1, 2 and 7-11 are cut and measured; PR 7 also adds the 266-line config fixture. The split latent cache
+(`TF_LING_KV_SPLIT`, ~240 lines) goes in with 13, and the MTP layer's draft window moves from 11 to 12.
 
 ### Files by PR
 
@@ -115,13 +116,14 @@ The split latent cache (`TF_LING_KV_SPLIT`) is not in the table; see the open qu
 6. `src/server/ling_reply_test.zig` (new), `server/root.zig`, `build/server.zig`.
 7. `families/ling/config.zig`, `config_test.zig`, `fixtures/config_3_2.json`, `weights.zig`, `weights_cut.zig`,
    `weights_proj.zig`, `native.zig`, `core/profile.zig`.
-8. `families/ling/weights_tfq.zig` (new), `weights_tfq_test.zig` (new), `weights.zig`, `weights_proj.zig`.
-9. `families/ling/block_ffn.zig`, `block_mla_prompt.zig`, `cuda.zig`, `engine.zig`, `graph.zig`, `forward.zig`,
-   `native.zig`, `state.zig`, `tests/cuda/ling_tp.zig`, `docs/recipes/ling-3.2-flash-cuda.md` (new).
-10. `families/ling/block_ffn.zig`, `block_kda.zig`, `graph.zig`, `ops.zig`, `tests/cuda/ling_route.zig`,
-    `tests/cuda/ling_tp.zig` (row checks only).
+8. `families/ling/weights_tfq.zig` (new), `weights_tfq_test.zig` (new), `weights.zig`, `weights_proj.zig`,
+   `weights_cut.zig`, `config.zig`, `engine.zig`, `graph.zig`, `state.zig`, `block_ffn.zig`, `block_mla_prompt.zig`,
+   `cuda.zig`, `native.zig`, `tests/cuda/ling_weights_tests.zig`, `ling_clamp.zig`, `ling_exl3_clamp.zig`.
+9. `families/ling/weights.zig`, `weights_proj.zig`, `graph.zig`, `block_ffn.zig`, `weights_tfq.zig`,
+   `weights_tfq_test.zig`.
+10. `families/ling/block_ffn.zig`, `block_kda.zig`, `graph.zig`, `ops.zig`, `tests/cuda/ling_route.zig`.
 11. `families/ling/mtp.zig` (new), `engine.zig`, `kept.zig`, `lanes.zig`, `steps.zig`, `tp.zig`, `native.zig`,
-    settings rows for the draft count.
+    `native/cuda_refusal.zig`.
 12. `families/ling/ops.zig`, `block_mla_prompt.zig`, `engine.zig`, `graph.zig`, `kernels/cuda/ling_kvb.cuh` (new),
     `ling_glue.cu`, contract records for `tf_ling_kvb`.
 13. `families/ling/rope.zig` (new), `config.zig`, `block_mla.zig`, `engine.zig`, `graph.zig`, `native.zig`,
@@ -213,6 +215,78 @@ Changes made while cutting, against the tested heads:
   line of it that the source head carried unformatted.
 - The plan kernels for several streams stay out of both; they belong to PR 5.
 
+## Branches 7 to 11
+
+Cut on 15 December from `ling32-release` (`4c4145107b`) onto #2340's head `536eb68b1`, in worktrees
+`/home/aj/code/tf-up-ling-7` to `-11`. Each branch stacks on the one before. Zig lines are the branch's own commits.
+
+| Branch | Head | Zig | CUDA | Host checks on nv01 |
+| --- | --- | --- | --- | --- |
+| `up-ling-7` | `61649fc84` | 182, plus the 266-line config fixture | | fmt clean, lean 48, the rest running |
+| `up-ling-8` | `c44415076` | 587 | | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
+| `up-ling-9` | `658966681` | 186 | | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
+| `up-ling-10` | `7c8a2c3e1` | 51 of its own; 855 with PRs 1, 2 and 4 | 735 with PRs 1, 2 and 4 | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
+| `up-ling-11` | `e79bc3697` | 405 | | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
+
+On #2340's head itself: lean 44, `test-cuda-host` passes, compile-cuda-tests 12/12, with 44 lean problems. No touched Zig file passes 600 lines (`slice_check.py lines`), and the stack's
+diff carries no host names, home paths or removed `TF_LING_*` switches.
+
+Commits:
+
+- **7.** `3c6dc661e` reads the config inside its vision wrapper and registers `bailing_moe_v3_vl`; `37d6b6a69` finds
+  and loads the MTP layer the config leaves out; `61649fc84` tests that.
+- **8.** `c44415076` loads TFQ6 packs, whole or cut for two GPUs, and refuses mixed row-block rates; the engine
+  refuses TFQ6 weights until 9.
+- **9.** `72794752b` cuts the KDA layers of a TFQ6 pack across two GPUs; `bd3f54493` runs TFQ6 projections and
+  experts; `5a8f49b15` reads A8 packs; `658966681` runs an A8 pack's prompt rows on the int8 kernels.
+- **10.** The six commits of PRs 1 and 2 and the two of PR 4, then `0a698e543` (the top-k adds the router's
+  slices) and `7c8a2c3e1` (a verify window reads each TFQ6 matrix once).
+- **11.** `28b9c4c60` drafts with the MTP layer; `90d9810ff` prices rounds by measured windows; `ab89c6fa2` makes two
+  drafts the default; `e79bc3697` takes the count from `--mtp-drafts`.
+
+Changes against the plan and the source, made while cutting:
+
+- **8 and 9 split differently.** The loader alone came to 627 lines. The KDA cut for two GPUs moved to 9, and so did
+  the TFQ6 kernel calls; 8 keeps the type changes, with `error.FormatNotBuilt` where 9 runs the kernels.
+- **TFQ6 switches gone.** `TF_LING_TFQ6_PROMPT`, `_DECODE` and `_WINDOW` are not carried. An A8 pack's prompt rows
+  run on int8 and decode on bf16 activations; a window always takes the rows kernel and the grouped experts, with
+  one launch of the one-row kernels past four rows. The int8 decode arm is gone.
+- **Graphs always on.** `TF_LING_GRAPHS` is not carried; the engine creates its graphs as #2340 does.
+- **Draft count.** `TF_LING_MTP_DRAFTS` became main's existing `--mtp-drafts` flag. Main's server refused that flag
+  for Ling, so 11 allows it there (0 turns drafts off, up to 6) and refuses `--mtp-confidence`, with a host test.
+- **MTP logging.** The `ling mtp timing` and `windows by drafts kept` lines are gone; the timings that price rounds
+  stay.
+- **Draft window moved to 12.** `TF_LING_MTP_WINDOW` (`7544a3637`) is written into the split-cache attention, YaRN
+  and the 8-bit cache. It becomes an `--mtp-window` flag, default 8,192, in 12 with the long-context work.
+- **PR 4's commits.** 10 carries the source commits `826b78a132` and `631b0845ee` for PR 4, as cherry-picks. If
+  PR 4 is cut differently, rebase 10 onto it and check with `patch_equal.py`.
+- **Left out.** `TF_LING_PAIR_ROWS` (`cuda.tfq6.pair`) is not on the clean-up list and not in these branches;
+  it needs a decision. The `ling-tp` window timing (`7244684ce3`) stays in the recipe.
+- **Commit messages.** Cherry-pick trailers are gone, and bodies no longer describe removed switches or logs.
+
+Device receipts:
+
+- **One GB10.** Not run yet. `tools/upstream/pr7-11-gpu-nv01.sh` (on nv01 as `~/up-ling/s711/gpu.sh`) runs `ling-tp`
+  on the TFQ6 pack at TP=1 for PRs 9-11, plain and with windows of four rows, and PR 10's three contract tests.
+  Run it under the GPU lock once `check.sh` has built the runners.
+
+- **Two GB10s.** `tools/upstream/pr7-11-tp2-gx10.sh` is ready and not started. Copy it to gx10 as
+  `~/up-ling-s711/pr7-11-tp2-gx10.sh`; it fetches the nv01 runners, waits until both GPU locks are free, and runs
+  `ling-tp` at TP=2 on PRs 9-11, plain and with windows of four rows.
+
+Owed before 7-11 open:
+
+- **Lean findings.** The lean checker reports new findings on every branch: two- and three-line comments and one
+  start-of-file comment past 120 columns (44 on #2340; 48 on 7, 49 on 8, 51 on 9, 56 on 10, 61 on 11). They come
+  from the source commits and must be joined or shortened in the commit that adds each, then 8-11 rebased.
+  `moe_glue.cu:279` belongs to PR 4. Until then the bodies' Lint lines do not hold.
+- A served run of 11 at TP=2 with `--mtp-drafts 2` for acceptance and decode speed; it needs a server image of
+  `up-ling-11`, which nothing here builds.
+- The TP=2 `ling-tp` run above, and its digests against TP=1.
+- The recipe doc for Ling-3.2-flash; it now lands with 13, once 1M is in.
+- A decision on `TF_LING_PAIR_ROWS`.
+- PR 4's own branch, then the rebase of 10 onto it.
+
 ## Draft PR texts
 
 ### 1. TFQ6: Faster decode of several rows on CUDA
@@ -291,7 +365,97 @@ One row at width 1536 swung between 152 and 172 us on the earlier head, so I cla
 batched expert kernels compile to main's instructions on this head.
 </details>
 
-### 3-17
+### 7. Ling-3.2-flash: Read the model's config and find its MTP layer
+
+Serving Ling-3.2-flash with the Ling family on CUDA stops before any weight loads. Its config wraps the text model
+inside a vision config and does not list the MTP layer the checkpoint ships, so the family finds neither. This PR
+fixes that.
+
+Stacked on #2340; only the three commits above it are new.
+
+**What this changes**
+- **Config.** The family reads the text model from the config's `text_config` and accepts Ling-3.2-flash's model
+  type.
+- **MTP layer.** The loader finds the MTP layer from its weights when the config leaves it out. Nothing drafts with
+  it until a later PR.
+
+**Checks**
+- **Tests.** A host test parses the published config from a byte-for-byte fixture, and another finds an MTP layer
+  that the config leaves out.
+- **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
+
+### 8. Ling-3.2-flash: Load TFQ6 packs on CUDA
+
+Ling-3.2-flash is published as a TFQ6 pack, which the Ling family on CUDA cannot read. TFQ6 keeps the weights in
+its own shard files beside the config, a layout the family's loader does not know. This PR teaches the loader to
+read them.
+
+Stacked on #7; only the commit above it is new.
+
+**What this changes**
+- **Loading.** The loader reads a TFQ6 pack's projections and experts whole on one GPU, or cut in half for two GPUs
+  along whole 128-wide blocks.
+- **Refusals.** A matrix with mixed rates inside it is refused by name. The engine refuses to run TFQ6 weights until
+  the next PR adds the kernel calls.
+
+**Checks**
+- **Tests.** Host tests in `weights_tfq_test.zig` cover the pack reader and its cuts.
+- **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
+
+### 9. Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s
+
+With TFQ6 packs loading, the Ling family on CUDA still cannot run them. Nothing sends a TFQ6 matrix to main's TFQ6
+kernels, and on two GPUs the KDA layers stay whole. This PR fixes that.
+
+Stacked on #8; only the four commits above it are new.
+
+**What this changes**
+- **Kernels.** Projections and experts run on main's TFQ6 kernels. An A8 pack's prompt rows run on the int8
+  kernels, and its decode rows on bf16 activations.
+- **Two GPUs.** The KDA layers are cut in half across the two ranks, like the other layers.
+
+**Checks**
+- **Device.** To be measured: `ling-tp` on one GB10, and at TP=2.
+- **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
+
+### 10. Ling-3.2-flash: Faster drafted decode on CUDA
+
+Decoding Ling-3.2-flash with drafts on two GB10s ran at 25-30 tokens a second. Every row of a verify window read
+each TFQ6 weight matrix again, so checking four draft tokens cost nearly four plain steps. This PR has a window read
+each matrix once, which took drafted decode to 31.5-37.2 tokens a second on the source branch.
+
+Stacked on #9, with the commits of #1, #2 and #4 below its own; only the last two commits are new.
+
+**What this changes**
+- **Projections.** A window's rows run on the rows kernel from #1 and write straight into place.
+- **Experts.** A window's experts share one launch, and rows that pick the same expert share its decode (#2).
+- **Routing.** The router's partial sums go straight into the top-k from #4, so no sum kernel runs between them.
+
+**Checks**
+- **Device.** To be measured: every row of a four-row window against plain decode.
+- **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
+
+### 11. Ling-3.2-flash: Add the MTP drafter
+
+Serving Ling-3.2-flash, a reply only gets drafts when it repeats text from the context. The model ships an MTP
+layer, a small extra layer that guesses the next tokens, but the server cannot use it. This PR drafts with it, two
+tokens a round by default.
+
+Stacked on #10; only the four commits above it are new.
+
+**What this changes**
+- **Drafts.** Each round the MTP layer drafts, and the model checks the drafts in one window. Drafts copied from
+  the context stay on beside it.
+- **Setting.** `--mtp-drafts` sets the drafts a round, up to 6, and 0 turns drafting off. `--mtp-confidence` is
+  refused, since the layer does not use it.
+- **Pricing.** Each stream times its own windows and draft steps and drafts as deep as those times pay for. A
+  stream that shares its round with others drafts from the context only.
+
+**Checks**
+- **Tests.** A host test checks that the server passes `--mtp-drafts` to Ling and refuses `--mtp-confidence`.
+- **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
+
+### 3-6 and 12-17
 
 Each opens with Context, Issue, Resolution in three sentences, then Checks. Openings for review:
 
@@ -304,16 +468,6 @@ Each opens with Context, Issue, Resolution in three sentences, then Checks. Open
   every stream's rows by expert through a plan, so an expert's weights are read once a round.
 - **6.** Ling-3.2-flash writes reasoning and tool calls in its own format. This PR adds host tests that the server
   already separates them correctly.
-- **7.** The server refuses Ling-3.2-flash because its config wraps the text model and leaves out the MTP layer.
-  This PR reads the wrapped config and finds the MTP layer from the weights.
-- **8.** Ling-3.2-flash ships as a TFQ6 pack, which the Ling family cannot load. This PR loads TFQ6 packs at TP=1
-  and TP=2 and refuses mixed row-block rates by name.
-- **9.** With the loader in place the family still runs every projection as EXL3. This PR runs TFQ6 projections and
-  experts, with prompt rows on the int8 kernels.
-- **10.** A verify window on TFQ6 re-reads every weight per row. This PR runs windows on the rows kernels and the
-  grouped experts from #1, #2 and #4.
-- **11.** The server cannot use the model's own MTP layer, so drafts come only from repeated text. This PR drafts
-  with the MTP layer, two tokens a round by default.
 - **12.** Deep prompts and deep decode are slow on main's MLA kernels. This PR uses #3's decode kernel and a
   tensor-core kernel for the prompt keys.
 - **13.** The model card allows 1M tokens through YaRN, but the family stops at 262,144. This PR adds YaRN behind
