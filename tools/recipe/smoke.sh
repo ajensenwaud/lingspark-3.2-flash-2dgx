@@ -29,6 +29,7 @@ if [ "$(layers)" != "$want" ] || [ "$(layers $P1)" != "$want" ]; then
   for i in $(seq 1 1440); do both_free && break; sleep 60; done
   [ "$(layers)" = "$want" ] || ssh -n $B "docker save $IMG" | flock -n "$L" docker load >> "$O" 2>&1
   [ "$(layers $P1)" = "$want" ] || ssh -n $B "docker save $IMG" | ssh $P1 "flock -n $L docker load" >> "$O" 2>&1
+  for i in 1 2 3 4 5 6; do [ "$(layers)" = "$want" ] && [ "$(layers $P1)" = "$want" ] && break; sleep 30; done
   [ "$(layers)" = "$want" ] && [ "$(layers $P1)" = "$want" ] || { log "FAIL: could not copy $IMG (a lock was busy?)"; exit 1; }
 fi
 log "image $IMG on both nodes"
