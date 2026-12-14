@@ -147,5 +147,6 @@ shipped pack adds the fine-tuned MTP layer, which these scores do not read.
 
 ## Licence
 
-The model and the pack are under inclusionAI's MIT licence. `patches-zig/` modify TensorFold and keep its Apache-2.0
+The recipe's own scripts are under the BSD 3-Clause licence in `LICENSE`. The model and the pack are under
+inclusionAI's MIT licence. `patches-zig/` modify TensorFold and keep its Apache-2.0
 licence. The image carries FFmpeg 9.0.2, built without GPL parts, under the LGPL 2.1 or later; see `NOTICE`.
