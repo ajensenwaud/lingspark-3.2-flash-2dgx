@@ -1,0 +1,64 @@
+06:11:16 waiting for VMEM-DONE in ~/ling32-vmem/out/summary.txt
+06:11:16 nonce ab128fixed01; before: old build 35.86 (131,271-token prompt, 14 Dec), shipped 262K 33.73 (124,178 tokens)
+06:15:23 ship: up, env TF_LING_GRAPHS=1 TF_LING_KEEP_ROWS=slot TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_DRAFTS_BUSY=4 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI=draft TF_LING_MULTI_GRAPHS=on TF_LING_PAIR_ROWS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--vision --decode-share 0.5'
+06:22:22 ship: deep rc=0
+== ship: 131072: MEAN of 3 requests plain 23.69 drafted 34.62 tok/s (drafted 34.2-34.8), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.57 drafted 34.84 plain 23.97 drafted 34.83 
+  ALL 3 drafted: 34.68 tok/s, 2.573 tok/round, 74.2 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 59.3 ms, verify16 166.4 ms, draft2 5.03 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+06:26:58 oldbuild: up, env -e TF_LING_MTP_WINDOW=8192 -e TF_LING_TFQ6_WINDOW=group -e TF_LING_KV8=on -e TF_LING_KV_SPLIT=off
+06:33:59 oldbuild: deep rc=0
+== oldbuild: 131072: MEAN of 3 requests plain 23.68 drafted 33.56 tok/s (drafted 33.1-34.0), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.68 drafted 33.97 plain 23.77 drafted 33.55 
+  ALL 3 drafted: 33.62 tok/s, 2.573 tok/round, 76.5 ms/round; MTP 2.35 tok/round over 354 rounds; copy 703 tokens in 243 rounds; verify3 59.7 ms, verify16 190.6 ms, draft2 5.02 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+06:38:18 oldset: up, env TF_LING_GRAPHS=1 TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_WINDOW=8192 TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags ''
+06:45:19 oldset: deep rc=0
+== oldset: 131072: MEAN of 3 requests plain 23.73 drafted 33.56 tok/s (drafted 33.0-34.0), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.72 drafted 34.02 plain 23.89 drafted 33.68 
+  ALL 3 drafted: 33.62 tok/s, 2.573 tok/round, 76.5 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 59.3 ms, verify16 191.0 ms, draft2 5.10 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+06:49:29 novision: up, env TF_LING_GRAPHS=1 TF_LING_KEEP_ROWS=slot TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_DRAFTS_BUSY=4 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI=draft TF_LING_MULTI_GRAPHS=on TF_LING_PAIR_ROWS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--decode-share 0.5'
+06:56:27 novision: deep rc=0
+== novision: 131072: MEAN of 3 requests plain 23.68 drafted 34.68 tok/s (drafted 34.2-35.1), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.62 drafted 35.09 plain 23.83 drafted 34.73 
+  ALL 3 drafted: 34.74 tok/s, 2.573 tok/round, 74.1 ms/round; MTP 2.21 tok/round over 366 rounds; copy 726 tokens in 231 rounds; verify3 59.0 ms, verify16 165.2 ms, draft2 5.04 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+07:00:42 noshare: up, env TF_LING_GRAPHS=1 TF_LING_KEEP_ROWS=slot TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_DRAFTS_BUSY=4 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI=draft TF_LING_MULTI_GRAPHS=on TF_LING_PAIR_ROWS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--vision'
+07:07:40 noshare: deep rc=0
+== noshare: 131072: MEAN of 3 requests plain 23.76 drafted 34.69 tok/s (drafted 34.3-35.0), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.67 drafted 34.99 plain 23.92 drafted 34.81 
+  ALL 3 drafted: 34.75 tok/s, 2.573 tok/round, 74.0 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 59.2 ms, verify16 166.3 ms, draft2 4.97 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+07:12:00 nokeep: up, env TF_LING_GRAPHS=1 TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_DRAFTS_BUSY=4 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI=draft TF_LING_MULTI_GRAPHS=on TF_LING_PAIR_ROWS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--vision --decode-share 0.5'
+07:19:02 nokeep: deep rc=0
+== nokeep: 131072: MEAN of 3 requests plain 23.73 drafted 34.64 tok/s (drafted 34.2-35.0), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.62 drafted 35.02 plain 23.92 drafted 34.65 
+  ALL 3 drafted: 34.71 tok/s, 2.573 tok/round, 74.1 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 59.3 ms, verify16 166.4 ms, draft2 5.00 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+07:23:22 nopair: up, env TF_LING_GRAPHS=1 TF_LING_KEEP_ROWS=slot TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_DRAFTS_BUSY=4 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI=draft TF_LING_MULTI_GRAPHS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--vision --decode-share 0.5'
+07:30:22 nopair: deep rc=0
+== nopair: 131072: MEAN of 3 requests plain 23.77 drafted 34.65 tok/s (drafted 34.2-35.0), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.73 drafted 35.05 plain 23.94 drafted 34.68 
+  ALL 3 drafted: 34.71 tok/s, 2.573 tok/round, 74.1 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 59.1 ms, verify16 168.2 ms, draft2 4.98 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+07:34:42 nographs: up, env TF_LING_GRAPHS=1 TF_LING_KEEP_ROWS=slot TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_DRAFTS_BUSY=4 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI=draft TF_LING_PAIR_ROWS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--vision --decode-share 0.5'
+07:41:42 nographs: deep rc=0
+== nographs: 131072: MEAN of 3 requests plain 23.69 drafted 34.49 tok/s (drafted 34.0-34.9), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.59 drafted 34.9 plain 23.92 drafted 34.62 
+  ALL 3 drafted: 34.56 tok/s, 2.573 tok/round, 74.5 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 59.5 ms, verify16 166.3 ms, draft2 5.15 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+07:45:56 nomulti: up, env TF_LING_GRAPHS=1 TF_LING_KEEP_ROWS=slot TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI_GRAPHS=on TF_LING_PAIR_ROWS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--vision --decode-share 0.5'
+07:53:06 nomulti: deep rc=0
+== nomulti: 131072: MEAN of 3 requests plain 23.40 drafted 32.80 tok/s (drafted 31.5-33.9), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.51 drafted 33.86 plain 23.13 drafted 31.54 
+  ALL 3 drafted: 32.83 tok/s, 2.573 tok/round, 78.4 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 61.1 ms, verify16 191.5 ms, draft2 5.25 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+07:57:20 ship2: up, env TF_LING_GRAPHS=1 TF_LING_KEEP_ROWS=slot TF_LING_KV8=on TF_LING_KV_SPLIT=off TF_LING_MTP_DRAFTS=2 TF_LING_MTP_DRAFTS_BUSY=4 TF_LING_MTP_WINDOW=8192 TF_LING_MULTI=draft TF_LING_MULTI_GRAPHS=on TF_LING_PAIR_ROWS=on TF_LING_RANK=0 TF_LING_RANK=1 TF_LING_TFQ6_WINDOW=group TF_LING_WORLD=2 flags '--vision --decode-share 0.5'
+08:04:21 ship2: deep rc=0
+== ship2: 131072: MEAN of 3 requests plain 23.66 drafted 34.58 tok/s (drafted 33.9-35.0), drafted == plain 3/3
+   prompts and plain shas: prompt 124172 sha de61a76e243658a7 
+   plain 23.58 drafted 35.03 plain 23.81 drafted 34.78 
+  ALL 3 drafted: 34.64 tok/s, 2.573 tok/round, 74.3 ms/round; MTP 2.26 tok/round over 538 rounds; copy 321 tokens in 59 rounds; verify3 59.4 ms, verify16 166.0 ms, draft2 5.07 ms; plain shas 09f38e53d942 4ea648f421b8 53a64e803045 74861dea6fd4 74e5e278b63a
+08:04:24 arms done: compare tok/round and plain shas against ship and ship2; the old build is the 35.9 reference
+08:04:24 AB128-DONE

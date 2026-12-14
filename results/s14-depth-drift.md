@@ -98,3 +98,22 @@ How to read it:
 - Arms with equal plain shas produced the same text, so their tokens a round compare directly.
 
 Start: `ssh gx10 'setsid nohup ~/ling32-final/ab128.sh > ~/ling32-final/ab128.out 2>&1 < /dev/null &'`
+
+## A/B served (15 Dec 06:11-08:04; results/s14/ab128-summary.txt)
+
+One fixed prompt (124,172 tokens, same plain sha in every arm), 262K window, 128K deep test, mean of 3 requests,
+drafted == plain 3/3 in every arm.
+
+| Arm | Drafted tok/s | ms a round | verify16 ms |
+|---|---|---|---|
+| ship | 34.62 | 74.2 | 166.4 |
+| ship2 (repeat) | 34.58 | 74.3 | 166.0 |
+| oldbuild (ling32-prefill binary) | 33.56 | 76.5 | 190.6 |
+| oldset (old settings, shipped image) | 33.56 | 76.5 | 191.0 |
+| novision / noshare / nokeep / nopair | 34.65-34.69 | 74.0-74.1 | 165-168 |
+| nographs | 34.49 | 74.5 | 166.3 |
+| nomulti | 32.80 | 78.4 | 191.5 |
+
+No regression: on the same prompt the shipped image is 3% faster than the old build (34.6 against 33.6). The gain is
+TF_LING_MULTI=draft making the 16-row copy windows cheaper (166 against 191 ms). The 35.9 on 14 Dec was one draw of
+reply text with more copy rounds. Plain is 23.7 in every arm.
