@@ -21,7 +21,7 @@ IMG=$(source scripts/config.sh; echo "$IMAGE"); B=nv01   # the image is built on
 log "smoke: image $IMG"
 # The image from $B to both nodes, each node's load under its GPU lock, once both locks are free. Skipped on a node
 # that already has the same layers.
-layers() { if [ -n "$1" ]; then ssh -n "$1" "docker image inspect -f '{{json .RootFS.Layers}}' $IMG" 2>/dev/null
+layers() { if [ -n "${1:-}" ]; then ssh -n "$1" "docker image inspect -f '{{json .RootFS.Layers}}' $IMG" 2>/dev/null
   else docker image inspect -f '{{json .RootFS.Layers}}' "$IMG" 2>/dev/null; fi; }
 want=$(layers $B); [ -n "$want" ] || { log "FAIL: $B has no $IMG"; exit 1; }
 if [ "$(layers)" != "$want" ] || [ "$(layers $P1)" != "$want" ]; then
