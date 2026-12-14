@@ -14,7 +14,7 @@ tags:
 # Ling-3.2-flash TFQ6, 2.61 bits a weight
 
 inclusionAI's [Ling-3.2-flash](https://huggingface.co/inclusionAI/Ling-3.2-flash) quantised to TensorFold's TFQ6
-format, sized to serve on two NVIDIA DGX Sparks (GB10) with tensor parallelism. It is the pack the LingSpark 3.2
+format, sized to serve on two NVIDIA DGX Sparks (GB10) with tensor parallelism. It is the pack the [LingSpark 3.2](https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx)
 recipe serves; the recipe's README has the full speed and quality tables.
 
 ## What is in it
@@ -36,7 +36,7 @@ recipe serves; the recipe's README has the full speed and quality tables.
 ## Serving
 
 The pack needs TensorFold with the Ling-3.2-flash patches; it does not load in transformers or vLLM. Use the
-LingSpark 3.2 recipe (Docker, `start.sh` / `stop.sh`, 1M x 1 or 8 x 128K).
+[LingSpark 3.2 recipe](https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx) (Docker, `start.sh` / `stop.sh`, 1M x 1 or 8 x 128K).
 
 ## Licence and credits
 
