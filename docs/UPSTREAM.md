@@ -92,12 +92,12 @@ estimates from the source commits, after the clean-up above.
 | 9 | Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s | 8 | 186 | |
 | 10 | Ling-3.2-flash: Faster drafted decode on CUDA | 1, 2, 4, 9 | 51 | |
 | 11 | Ling-3.2-flash: Add the MTP drafter | 10 | 405 | |
-| 12 | Ling-3.2-flash: Faster long context on CUDA | 3, 11 | ~250 | 92 |
-| 13 | Ling-3.2-flash: Add the 1M context window | 12 | ~420 | |
-| 14 | Ling-3.2-flash: Faster decode with several streams | 5, 13 | ~230 | |
-| 15 | Ling-3.2-flash: Keep each conversation's cache with many agents | 14 | ~180 | |
-| 16 | Add vision capability to Ling-3.2-flash on CUDA | 15 | ~360 | |
-| 17 | Ling-3.2-flash: Images and video on the server | 16 | ~520 | 22 |
+| 12 | Ling-3.2-flash: Faster long context on CUDA | 3, 11 | 271 | 297 |
+| 13 | Ling-3.2-flash: Add the 1M context window | 12 | 578 | |
+| 14 | Ling-3.2-flash: Faster decode with several streams | 5, 13 | 479 | 117 |
+| 15 | Ling-3.2-flash: Keep each conversation's cache with many agents | 14 | 214 | |
+| 16 | Add vision capability to Ling-3.2-flash on CUDA | 15 | 461 | |
+| 17 | Ling-3.2-flash: Images and video on the server | 16 | 666 | 20 |
 
 Rows 1, 2 and 7-11 are cut and measured; PR 7 also adds the 266-line config fixture. The split latent cache
 (`TF_LING_KV_SPLIT`, ~240 lines) goes in with 13, and the MTP layer's draft window moves from 11 to 12.
@@ -288,6 +288,178 @@ Owed before 7-11 open:
 - The recipe doc for Ling-3.2-flash; it now lands with 13, once 1M is in.
 - A decision on `TF_LING_PAIR_ROWS`.
 - PR 4's own branch, then the rebase of 10 onto it.
+
+## Branches 12 to 17
+
+Cut on 15 December from `ling32-release` (`4c4145107b`) and `ling32-vmem` (`6b4d7b7d2b`) onto `up-ling-11`
+(`e79bc3697`), in one worktree, `/home/aj/code/tf-up-ling-12`. Each branch stacks on the one before. Zig and CUDA lines
+are the branch's own commits, tests included.
+
+| Branch | Head | Zig | CUDA | Host checks on nv01 |
+| --- | --- | --- | --- | --- |
+| `up-ling-12` | `e91a861b4` | 271, 174 of them PR 3's | 297, 207 of them PR 3's | queued |
+| `up-ling-13` | `b12406f80` | 578 | | queued |
+| `up-ling-14` | `57d48ffba` | 479, 167 of them PR 5's | 117, all PR 5's | queued |
+| `up-ling-15` | `3580c5993` | 214 | | queued |
+| `up-ling-16` | `f8d0d4fda` | 461 | | queued |
+| `up-ling-17` | `17e7c9319` | 666, over the cap | 20 | queued |
+
+Commits:
+
+- **12.** `af60fe402` is PR 3's commit; `3f4e3ad23` runs decode attention on its 16-key stages over wide chunks;
+  `65fd9d72d` runs the expanded prompt form's keys and values on the tensor-core kernel `tf_ling_kvb`; `e91a861b4` adds
+  `--mtp-window`, 8,192 by default, through the server's flag tables, with host tests.
+- **13.** `b12406f80` adds YaRN behind main's `--rope-yarn`, splits the latent cache over two ranks past 262,144, and
+  adds `docs/recipes/ling-3.2-flash-cuda.md`.
+- **14.** `5298181b6` is PR 5's commit; `97d382b89` is `62d4c2d228`, the shared lanes change that caps a busy round at
+  one draft a stream; `57d48ffba` drafts for every stream in shared rounds.
+- **15.** `3580c5993` keeps each kept state's rows in its slot, with the resume fix of `d0d6e7cd66` and its test.
+- **16.** `f8d0d4fda` adds the tower (narrower first merger Linear), `vision_rope.zig` with frame sampling and sizing as
+  the checkpoint does, and `tf-ling-vision`.
+- **17.** `17e7c9319` adds `pictures.zig`, MRoPE in the MLA layers (`ling_rope3.cu`), the video part type, the rank-1
+  row broadcast and the memory counting from `ling32-vmem`.
+
+Changes against the plan and the source, made while cutting:
+
+- **Switches gone.** No `TF_LING_*` switch is read on any branch. `TF_LING_ATTN` (16-key stages on wide chunks only),
+  `TF_LING_MLA_PROMPT` (tensor cores only), `TF_LING_YARN` (main's `--rope-yarn`), `TF_LING_KV_SPLIT` (split at two
+  ranks past 262,144), `TF_LING_MTP_WINDOW` (`--mtp-window`), `TF_LING_MULTI` and `TF_LING_MULTI_GRAPHS` (always on),
+  `TF_LING_MTP_DRAFTS_BUSY` (fixed at 4 streams), `TF_LING_KEEP_ROWS` (slot only), `TF_LING_DRAFT_VOCAB`,
+  `TF_LING_PAIR_ROWS` and `TF_LING_KV8` are not carried. The added lines carry no host names or home paths.
+- **`--rope-yarn`.** It takes main's existing float flag. Without it Ling's context ceiling is 262,144; with it, the
+  factor times 262,144, up to 4 (1M). A config with its own yarn factor must match the flag.
+- **Shared lanes change.** Busy rounds need `Model.busy_streams` from `62d4c2d228`, which is not on main. 14 carries it;
+  its `shared_round.zig` hunk was fitted to #2340's base.
+- **Pair rows kernel: left out.** `results/m4-adapt.md` measured the projections of a round of 16-64 rows 4-7% faster
+  on one rank, which it estimates at about 2% of a drafted 8-stream round (about 61.5 tok/s against 60.6). That was
+  never served on its own, and `results/m5-graphs.md` does not separate it. It would add `tfq6_pair.cuh`, its launch
+  file, records and a contract test, so it does not earn its lines now.
+- **Decode share.** No Ling code: the recipe doc points at the server's `--decode-share`.
+- **Left out of 17.** `tf-ling-vmem` (`e8f24e3aab`), a measurement tool. #2340's base lacks main's Qwen video groups, so
+  only the video part type line of `5c01847cd5` lands in `cuda_vision_offer.zig`, and main's ERNIE test step is dropped.
+- **Comments.** A script joined every multi-line comment these commits add into one line within 120 columns, cutting
+  longer doc blocks to what fits. `lean_check.py` counts 58 on 17 as on 11 (local run). Read the shortened comments.
+- **`cuda_refusal.zig`.** At 595 lines on 11; the Ling checks fit in its existing test, so it stays at 599.
+
+Checks:
+
+- **Queued.** `tools/upstream/s1217-check.sh` (on nv01 as `~/up-ling/s1217/check.sh`, log `check.log`), waiting for the
+  build lock behind the 7-11 run: fmt, lean, `env_names.py`, `test-ling-host`, `test-ling-video-host` (17),
+  `test-cuda-host`, `compile-cuda-tests` as cut and with PR 10's `ernie5_5_tfq6.zig` line dropped in the copy, so the
+  Ling module compiles, and nvcc 13.0 register and shared usage of `tf_ling_kvb` and `tf_ling_rope3` for the records.
+- **One GB10.** `tools/upstream/pr12-17-gpu-nv01.sh` (on nv01 as `~/up-ling/s1217/gpu.sh`), not started: ReleaseSafe
+  runners, then `ling-tp` at TP=1 on 11-17, `mla-k16w`, `tfq6-expert-rows`, `ling-lanes` and `tf-ling-vision`
+  (set `LING_VISION_REF`).
+- **Two GB10s.** `tools/upstream/pr12-17-tp2-gx10.sh`, not started: copy to gx10 as `~/up-ling-s1217/`; it fetches the
+  nv01 runners and waits until both GPU locks are free.
+
+Owed before 12-17 open:
+
+- **Compile.** None of the Ling code in 12-17 has been compiled yet; the queued check is the first.
+- **PR 11.** `mtp.zig` sets `h.g.rope_scale`, `sm`, `split` and `table`, and `kept.zig` reads `h.below` and `q.at`,
+  none of which exist on 11 or 12; 13 adds them. 11 must drop or fix those lines, then 12-17 rebase onto it.
+- **PR 10.** It lists main's `ernie5_5_tfq6.zig`, which #2340's base lacks, so `compile-cuda-tests` fails on 10-17.
+- **Records.** `tf_ling_kvb` (12) and `tf_ling_rope3` (17) need records from the check's usage lines, and
+  `tf_ling_kvb` a gate test of its keys and values against the lane path.
+- **17's size.** Move MRoPE in the MLA layers (`ops.rope3`, `turn`, the state fields, `ling_rope3.cu`, about 50 lines)
+  with its kernel test into 16, or the video part type (about 140 lines) into a PR of its own.
+- **1M receipt.** `ling-tp` has no `--rope-yarn`, so YaRN and the split need a served TP=2 run with `--rope-yarn 4
+  --context 1048576`, which needs a server image of `up-ling-13` or later.
+- **Device runs.** Both scripts above.
+
+### 12. Ling-3.2-flash: Faster long context on CUDA
+
+Decoding Ling-3.2-flash at long context spends most of each token in attention over the latent cache, and a long
+prompt spends its time building keys and values on the decode path. The MTP layer also reads every key, so its drafts
+slow down as the context grows. This PR runs decode attention on #3's kernel, builds prompt keys on tensor cores and
+lets the MTP layer read only its newest keys.
+
+Stacked on #11, with #3's commit below its own; only the last three commits are new.
+
+**What this changes**
+- **Decode.** Attention reads the cache in 16-key stages on wide chunks (#3). Each row equals its one-row launch.
+- **Prompts.** A new kernel, `tf_ling_kvb`, builds each prompt chunk's keys and values on tensor cores.
+- **Drafts.** `--mtp-window` sets the newest keys the MTP layer reads, 8,192 by default; 0 reads them all.
+
+**Checks**
+- **Tests.** Host tests cover the flag's parsing and its refusal for other families.
+- **Lint.** `zig fmt` is clean, and the lean checker counts as on #11.
+
+### 13. Ling-3.2-flash: Add the 1M context window
+
+The model card serves Ling-3.2-flash up to 1M tokens with YaRN, but the family stops at 262,144. Past that a bf16
+latent cache does not fit beside the weights on one GB10 of a pair. This PR adds YaRN behind `--rope-yarn`, so a
+longer `--context` alone never changes a reply, and splits the cache over the two ranks past 262,144.
+
+Stacked on #12; only the commit above it is new.
+
+**What this changes**
+- **YaRN.** `--rope-yarn 4` turns it on at the card's factor; without it a context past 262,144 is refused.
+- **Cache.** At TP=2 past 262,144 each rank keeps every other 512-key chunk, so 1M fits in bf16.
+- **Recipe.** `docs/recipes/ling-3.2-flash-cuda.md` gives the one- and two-GB10 settings.
+
+**Checks**
+- **Tests.** Host tests check YaRN's tables against transformers' formula, the config's yarn entries, the flag's
+  ceiling and the split's chunk layout.
+- **Device.** To be measured: a served 1M run at TP=2.
+
+### 14. Ling-3.2-flash: Faster decode with several streams
+
+With several streams on Ling-3.2-flash, only a lone stream drafts, and each stream's experts read their weights on
+their own. Shared rounds also launch every kernel one by one. This PR drafts for every stream in one MTP pass, runs
+shared rounds as CUDA graphs and groups the streams' experts through #5's plan.
+
+Stacked on #13, with #5's commit and a shared lanes commit below its own; only the last commit is Ling's.
+
+**What this changes**
+- **Drafts.** Every stream of a shared round drafts; rounds of four streams or more draft one token a stream.
+- **Graphs.** Shared rounds and the shared draft pass replay as CUDA graphs, with the same bytes as eager runs.
+- **Experts.** Rows that pick the same expert across streams share its decode (#5).
+
+**Checks**
+- **Device.** To be measured: served decode at 1-8 streams, plain and drafted.
+
+### 15. Ling-3.2-flash: Keep each conversation's cache with many agents
+
+With eight agents at 128K, each kept conversation state copied its cache rows and ran the GPU out of room. A copy is
+needed only when another conversation takes the slot. This PR keeps those rows in the conversation's slot.
+
+Stacked on #14; only the commit above it is new.
+
+**What this changes**
+- **Kept rows.** A kept state copies its small recurrent part; its cache rows stay in the slot.
+- **Slots.** A returning conversation gets its own slot back when free, else one no kept state needs.
+- **Safety.** A write below a kept position or a freed slot retires the state, so it is never restored stale.
+
+**Checks**
+- **Tests.** A host test covers the slot choice; `ling-lanes` checks a resumed state against a fresh pass.
+
+### 16. Add vision capability to Ling-3.2-flash on CUDA
+
+Ling-3.2-flash ships a vision tower, which the family on CUDA cannot load. The tower is main's Qwen tower with a
+narrower first merger, and pictures and video need positions in time, height and width. This PR loads the tower and
+gives pictures and video frames their positions, sampled and sized as the checkpoint does.
+
+Stacked on #15; only the commit above it is new.
+
+**Checks**
+- **Tests.** `tf-ling-vision` checks the tower and its preprocessing against the checkpoint's own outputs; host tests
+  cover the positions.
+
+### 17. Ling-3.2-flash: Images and video on the server
+
+With the tower loaded, the server still cannot send pictures or video to Ling-3.2-flash. The MLA layers need the
+rope at each row's 3D position, and at TP=2 the second rank never sees the tower's rows. This PR fixes that.
+
+Stacked on #16; only the commit above it is new.
+
+**What this changes**
+- **Server.** Image and video parts reach the model, a video part reaches the template as type video.
+- **Rope.** A new kernel, `tf_ling_rope3`, ropes picture prompts at each row's time, height and width.
+- **Two GPUs.** Rank 0 broadcasts the tower's rows to rank 1, and counts the tower's memory and a request's pixels.
+
+**Checks**
+- **Tests.** Host tests cover video parts in the template; `tf-ling-vision` checks frames, positions and the kernel.
 
 ## Branches 3 to 6
 
