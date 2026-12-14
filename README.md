@@ -59,8 +59,11 @@ Settings: 1M window, one conversation unless noted, 512-token replies, greedy un
 | Decode, short prompt, temperature 1.0 (tok/s) | 26.0 | 41.2 |
 | Decode at 128K (tok/s) | 23.7 | 33.3 |
 | Decode at 256K (tok/s) | 22.1 | 29.0 |
+| Decode at 512K (tok/s) | 18.9 | |
+| Decode at 900K (tok/s) | 15.9 | |
 | Decode, 8 x 128K shape, 8 conversations, total (tok/s) | 68.6 | 62.6 |
 | Prompt read, 128K cold (tok/s) | 412 | 412 |
+| Prompt read, 512K cold (tok/s) | 258 | 258 |
 
 ## Quality
 
@@ -74,7 +77,7 @@ Settings: 1M window. GSM8K with thinking on; pictures and video greedy with thin
 | OmniDocBench page text, 100 pages, 1 - edit distance | 83.0 | |
 | MVBench video, 100 questions | 72% | |
 
-# Credits
+## Credits
 
 Thanks to inclusionAI for Ling-3.2-flash, to Ash Hart ([@ashxhart](https://x.com/ashxhart)) for
 [TensorFold](https://github.com/ashhart/TensorFold), and to Tech2Wild for
