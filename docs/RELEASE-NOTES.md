@@ -45,3 +45,8 @@ processor, and drafted replies equal plain ones.
 - Video frames that need resizing use a slightly different bicubic filter from the checkpoint's.
 - Answer agreement with the FP8 model on OmniDocBench and video questions has not been measured.
 - `scripts/fetch_pack.sh` refuses to run until the pack's revision is pinned in `scripts/config.sh`.
+
+## Credits
+
+inclusionAI for the model, Ash Hart for TensorFold, and Tech2Wild for the vLLM recipe whose ideas shaped our serving
+work. See `CREDITS.md`.

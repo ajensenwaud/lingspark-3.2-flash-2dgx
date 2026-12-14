@@ -147,6 +147,13 @@ shipped pack adds the fine-tuned MTP layer, which these scores do not read.
 - **Tool-call ids.** Two identical requests get the same tool-call ids, because TensorFold derives them from the
   request.
 
+## Credits
+
+Thanks to inclusionAI for Ling-3.2-flash, to Ash Hart ([@ashxhart](https://x.com/ashxhart)) for
+[TensorFold](https://github.com/ashhart/TensorFold), and to Tech2Wild for
+[Ling-3.2-flash-NVFP4-4x-DGX-Spark](https://github.com/tonyd2wild/Ling-3.2-flash-NVFP4-4x-DGX-Spark), whose ideas
+shaped our serving work. Details in `CREDITS.md`.
+
 ## Licence
 
 The recipe's own scripts are under the BSD 3-Clause licence in `LICENSE`. The model and the pack are under
