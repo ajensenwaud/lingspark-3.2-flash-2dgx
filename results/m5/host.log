@@ -1,0 +1,22 @@
+test-ling-host
++- run test w
+mixF64 vs kda_inner.py worst abs 8.257790007348831e-10 (16 heads, 2 rows)
+mixAs f32 no-bf16 vs dump 2^-16 margin 43.60x (16 heads, 2 rows)
+mix vs dump row 0 worst abs 0.004143 (16 heads)
+mix vs dump row 1 worst abs 0.007375 (16 heads)
+mixF64 vs kda_inner.py worst abs 1.0972596165004234e-9 (16 heads, 4 rows)
+mixAs f32 no-bf16 vs dump 2^-16 margin 31.34x (16 heads, 4 rows)
+mix vs dump row 0 worst abs 0.003533 (16 heads)
+mix vs dump row 1 worst abs 0.006835 (16 heads)
+mix vs dump row 2 worst abs 0.008783 (16 heads)
+mix vs dump row 3 worst abs 0.018985 (16 heads)
+failed command: ./.zig-cache/o/d56d9cc5475ea1bc9832ae9bc512186d/test --cache-dir=./.zig-cache --seed=0x76a860fa --listen=-
+
+test-ling
++- run test w
+[default] (warn): m: both the mcg and the mul1 codebook markers
+[default] (warn): m: the config declares the mcg codebook, the markers make it inst3
+[default] (warn): m: the config declares the mcg codebook, the markers make it mul1
+[default] (warn): proj: mixed row-block rates are not read yet
+failed command: ./.zig-cache/o/b9c84883ad7aaed547b49308e7f1e15e/test --cache-dir=./.zig-cache --seed=0x76a860fa --listen=-
+

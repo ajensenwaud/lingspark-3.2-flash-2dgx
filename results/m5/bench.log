@@ -1,0 +1,22 @@
+info: ling: 4096 positions, rope plain, latent cache whole, 8-bit
+info: ling: shared rounds run as CUDA graphs
+RESULT ling-shared-bench: 8 layers, kv8, TF_LING_MULTI=draft, group experts
+info: steps.SharedKey graphs: 1 captured, 0 updated, 0 replayed, 1 held
+RESULT streams 1 rows 1: eager 9.06 ms, replay 8.46 ms, updated 8.55 ms, launch and idle 0.60 ms (7%); graphs captured 4, updated 10, replayed 10
+RESULT streams 2 rows 1: eager 10.97 ms, replay 10.22 ms, updated 10.35 ms, launch and idle 0.75 ms (7%); graphs captured 4, updated 10, replayed 10
+RESULT streams 4 rows 1: eager 14.87 ms, replay 13.86 ms, updated 13.99 ms, launch and idle 1.01 ms (7%); graphs captured 4, updated 10, replayed 10
+RESULT streams 8 rows 1: eager 23.09 ms, replay 21.37 ms, updated 21.49 ms, launch and idle 1.72 ms (7%); graphs captured 4, updated 10, replayed 10
+RESULT streams 1 rows 2: eager 10.22 ms, replay 9.60 ms, updated 9.70 ms, launch and idle 0.62 ms (6%); graphs captured 4, updated 10, replayed 10
+RESULT streams 2 rows 2: eager 13.41 ms, replay 12.64 ms, updated 12.79 ms, launch and idle 0.77 ms (6%); graphs captured 4, updated 10, replayed 10
+RESULT streams 4 rows 2: eager 20.40 ms, replay 19.31 ms, updated 19.44 ms, launch and idle 1.10 ms (5%); graphs captured 4, updated 10, replayed 10
+RESULT streams 8 rows 2: eager 37.41 ms, replay 35.49 ms, updated 35.76 ms, launch and idle 1.93 ms (5%); graphs captured 4, updated 10, replayed 10
+RESULT streams 1 rows 3: eager 11.30 ms, replay 10.70 ms, updated 10.77 ms, launch and idle 0.60 ms (5%); graphs captured 4, updated 10, replayed 10
+RESULT streams 2 rows 3: eager 15.84 ms, replay 15.37 ms, updated 15.13 ms, launch and idle 0.46 ms (3%); graphs captured 4, updated 10, replayed 10
+RESULT streams 4 rows 3: eager 29.41 ms, replay 28.29 ms, updated 28.47 ms, launch and idle 1.12 ms (4%); graphs captured 4, updated 10, replayed 10
+RESULT streams 8 rows 3: eager 49.96 ms, replay 48.15 ms, updated 48.58 ms, launch and idle 1.81 ms (4%); graphs captured 4, updated 10, replayed 10
+RESULT streams 1 rows 1-2: eager 9.62 ms, replay 9.34 ms, updated 9.46 ms, launch and idle 0.28 ms (3%); graphs captured 8, updated 6, replayed 6
+RESULT streams 2 rows 1-2: eager 12.33 ms, replay 11.79 ms, updated 11.74 ms, launch and idle 0.53 ms (4%); graphs captured 4, updated 20, replayed 0
+RESULT streams 4 rows 1-2: eager 17.93 ms, replay 17.20 ms, updated 17.07 ms, launch and idle 0.73 ms (4%); graphs captured 4, updated 20, replayed 0
+info: steps.SharedKey graphs: 65 captured, 166 updated, 126 replayed, 21 held
+RESULT streams 8 rows 1-2: eager 32.67 ms, replay 31.74 ms, updated 31.50 ms, launch and idle 0.93 ms (3%); graphs captured 4, updated 20, replayed 0
+FAIL ling-shared-bench: NoDraftHead
