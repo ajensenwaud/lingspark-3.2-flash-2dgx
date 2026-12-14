@@ -269,6 +269,10 @@ engine reads. Branch `ling` in `~/code/TFQ`:
 2. Pass: the agent-serving gate (tool calls, long sessions, no running out of memory). One stream decodes >= 35
    tok/s at the 1M window with drafts. Quality on 500 GSM8K items within 2 points of the FP8 card numbers or
    LingSpark 3.1's 97.6%.
+3. The run: `tools/gate/release_gate.sh` on gx10 (`~/ling32-gate`). It serves the final image at 1M for the agent
+   probes, the speed check and GSM8K, then at 8 x 128K for four agent probes at once, and writes one pass line per
+   criterion to `~/ling32-gate/out/summary.txt`. The Ling-3.2-flash card gives no GSM8K figure, so the bar is
+   95.6%, LingSpark 3.1's 97.6% less 2 points, on the same 500 items and settings.
 
 ### G8 Upstream (alongside G1-G6)
 
