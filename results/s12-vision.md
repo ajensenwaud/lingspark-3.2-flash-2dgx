@@ -31,3 +31,16 @@ to the PNGs, and equal to PyAV's, both as built and as shipped in the recipe ima
 - Text battery on the vision build: 8 of 8 replies equal the release build's. PASS.
 - Video: refused with 400, 'Unexpected item type in content list': Ling's chat template rejects the video_url item
   type the server passes through. Being fixed.
+
+## Video request fix (14 Dec)
+
+- Cause: the server passed OpenAI's `video_url` part type through to Ling's chat template, which accepts only image,
+  video and text parts. Pictures already worked because Ling's vision offer renames `image_url` to `image`.
+- Fix (TensorFold, branch ling32-vision): a vision offer can name the part type its template reads for a video.
+  Ling's names `video`, so `video_url` parts and plain `video` parts reach the template as `video` and each becomes
+  one video placeholder for the offer's frame groups. Other families keep `video_url` and still refuse a plain
+  `video` part.
+- Test: `zig build test-ling-video-host` renders a chat with both kinds through Ling's own content macro and checks
+  the two video placeholders and their count in the picture path. On nv01 it compiled and the rendering passed;
+  the last run of it with test-ling, test-ling-host and test-environment-host was queued behind another build.
+- The fixed source is on gx10 (`~/ling32-vision/tf`); `tools/vision_served.sh` rebuilds there before the rerun.
