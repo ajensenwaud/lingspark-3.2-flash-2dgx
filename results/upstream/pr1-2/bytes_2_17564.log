@@ -1,0 +1,74 @@
+RESULT tfq6-bytes dense 2048x2048 rate 3 rows 1 sha256 a1b071f9f219d60ade109886540569a24efb9c414a831e5c0223fb589b20fb5a
+RESULT tfq6-bytes dense 2048x2048 rate 3 rows 4 sha256 6f3f5ed79089f4e107d5091bcb124f37518df64cdd5b52b541fe6e0c6dfe08ad
+RESULT tfq6-bytes dense 2048x2048 rate 4 rows 1 sha256 0146c0f86de1c75133536df97a9c23881e4405c4c0ceb0f2436ba0837592124a
+RESULT tfq6-bytes dense 2048x2048 rate 4 rows 4 sha256 342007d5bab4be004a0d6dba5e1397f225f6920a96a4138b3e15fd534c0483d1
+RESULT tfq6-bytes dense 2048x2048 rate 5 rows 1 sha256 a7678d3bfca4e20a8010196bda40ba9554f3146f26411eb0a66253b3357fc616
+RESULT tfq6-bytes dense 2048x2048 rate 5 rows 4 sha256 565f6d22de560858c92057618e9e3c131802cd6adcef68efc972fa0b15f0d39e
+RESULT tfq6-bytes dense 2048x2048 rate 6 rows 1 sha256 bfc516ad2c0c82b6e61b05fea21b0eec4593d8eb19559bfbca788abdf806c5dc
+RESULT tfq6-bytes dense 2048x2048 rate 6 rows 4 sha256 a61b15c66ef6409672bb6b7bd5884038a16681d9ae9ab8cb1c4ea47130f01ba0
+RESULT tfq6-bytes dense 2048x2048 rate 7 rows 1 sha256 11659d8f5f0f8eae7a09cb84132b9cd407ea1387d1a8d67e513395e02096e82c
+RESULT tfq6-bytes dense 2048x2048 rate 7 rows 4 sha256 9b1b550ac1f20329de721586808d63cc4d6901e45fa6d919b6f81c4931d772a6
+RESULT tfq6-bytes dense 2048x2048 rate 8 rows 1 sha256 f1318d596616db4121df1f3a6100d8aeb9e1d631621420f7dbaac84e2ed9703c
+RESULT tfq6-bytes dense 2048x2048 rate 8 rows 4 sha256 bf9af277714ff60a42c2ac128359238bf7a4e0812d93d137cc2455bc82253880
+RESULT tfq6-bytes time dense 2048x2048 rate 8 one row 12.11 us a launch (median of 7 x 200)
+RESULT tfq6-bytes dense 2048x2048 rate 9 rows 1 sha256 28089f71adc2ea5a57f4b8d625185c538eecba067e88799092eac3548d545ce5
+RESULT tfq6-bytes dense 2048x2048 rate 9 rows 4 sha256 bf8b081e0244a8b064a0754e0020bd30b74e5c59134eec836775cda84c793bc2
+RESULT tfq6-bytes dense 2048x2048 rate 10 rows 1 sha256 84b8b421d4679161cafe67d4f93db495fc55baaa7c6af75aa826250a7284f7b9
+RESULT tfq6-bytes dense 2048x2048 rate 10 rows 4 sha256 eaca825038207fcb918eee54a3df8463103636d23a5f24aced782c982d78699c
+RESULT tfq6-bytes time dense 2048x2048 rate 10 one row 14.04 us a launch (median of 7 x 200)
+RESULT tfq6-bytes dense 2048x2048 rate 11 rows 1 sha256 260ecea56a1c310c8ca0a2e614503bfa9c5e26cfa1926c0860502eae0a7828e8
+RESULT tfq6-bytes dense 2048x2048 rate 11 rows 4 sha256 e8e036a086041a11f7fc4d4625e8d63a12b44f2e5f6333d1b65a47df1ce4e915
+RESULT tfq6-bytes dense 2048x2048 rate 12 rows 1 sha256 050fd67af85ef16a4f21aae57d7afdc3c9c0b7d2b70468950e46d0024f9e7bef
+RESULT tfq6-bytes dense 2048x2048 rate 12 rows 4 sha256 4ebbef842df80d9108f889f2fe25dd541bb7eb335b3fda78e21b904a93d481cb
+RESULT tfq6-bytes dense 8192x2048 rate 3 rows 1 sha256 91fb07399220ad488a4f165d7908dc03f7c7c50124d1d35dff2f08d2c6ce653c
+RESULT tfq6-bytes dense 8192x2048 rate 3 rows 4 sha256 3fc3822864b02d9bb88ab8c27dfa6edd082f46d55240649f31db7a061b071bc7
+RESULT tfq6-bytes dense 8192x2048 rate 4 rows 1 sha256 a9697fd8fb5aa90eba7164ca7afbfdb58c7e3d012d112d2649af87f6d765b4d5
+RESULT tfq6-bytes dense 8192x2048 rate 4 rows 4 sha256 8b9ccecfa8bbf8d63a8989b7553353488ba79248b988b308d50ad3fcf43c032a
+RESULT tfq6-bytes dense 8192x2048 rate 5 rows 1 sha256 25a83ae5d88c59772d28ee1a855a64a43902cca5ac278b3f390c11ce7ff7792d
+RESULT tfq6-bytes dense 8192x2048 rate 5 rows 4 sha256 e5455346baea1eaf0ae4987fbdaab4744b46f7c68452dd9e1b481a1324798c43
+RESULT tfq6-bytes dense 8192x2048 rate 6 rows 1 sha256 1285e34785888e994908ea2b7bf553128cc733a8b3ad0c05c3f31f0b6529c0c6
+RESULT tfq6-bytes dense 8192x2048 rate 6 rows 4 sha256 30342aa008929e600cfe22ac1d39f8e41529c60864599f53eae589844d7719e4
+RESULT tfq6-bytes dense 8192x2048 rate 7 rows 1 sha256 42d555a3e155e05c66cfdacb0249a8bc10fa3fcb40d85888f11e5b93b66261e7
+RESULT tfq6-bytes dense 8192x2048 rate 7 rows 4 sha256 58a08b4941db82bd8832c6740532a652aad079ff83e61668c4a12f1c8d681876
+RESULT tfq6-bytes dense 8192x2048 rate 8 rows 1 sha256 88126405d9ea1c8077e4f0030c6b5591f0862315f2cca282693bf15bcea2c7e6
+RESULT tfq6-bytes dense 8192x2048 rate 8 rows 4 sha256 933f2921cc1dd072ebfbba2c759b79bd66b3b7e06eb6794ce0a41ef5615af85c
+RESULT tfq6-bytes time dense 8192x2048 rate 8 one row 28.65 us a launch (median of 7 x 200)
+RESULT tfq6-bytes dense 8192x2048 rate 9 rows 1 sha256 b98173da03b5845072a784cd6dbeacceed6e45a1475dbe64a6cd84f0a1597cec
+RESULT tfq6-bytes dense 8192x2048 rate 9 rows 4 sha256 1124f12e7ddd9888094539b3a798a394995da33d6a8cc69d1be8d23594744d78
+RESULT tfq6-bytes dense 8192x2048 rate 10 rows 1 sha256 31efddba6bf10df42112bd654302b6abfaf5766fc18fc520c81bd84a50d3abc3
+RESULT tfq6-bytes dense 8192x2048 rate 10 rows 4 sha256 4a69aafbd9c2275d161abc8dfa33c803ab51c76a886e6d94f1333f615ccfdc6d
+RESULT tfq6-bytes time dense 8192x2048 rate 10 one row 32.67 us a launch (median of 7 x 200)
+RESULT tfq6-bytes dense 8192x2048 rate 11 rows 1 sha256 7c3a78705c2b10437a90d4901c9cfc3fc39db1bcd2d71a5d8ece9d3e60e815c0
+RESULT tfq6-bytes dense 8192x2048 rate 11 rows 4 sha256 953ff3694aea07ea2ccb84df9911080601d9834de521028bea361d354cfa7879
+RESULT tfq6-bytes dense 8192x2048 rate 12 rows 1 sha256 77ad07c533b9031aac6f40d450b671b7bdfffb91293f725cb73db1230a8263ef
+RESULT tfq6-bytes dense 8192x2048 rate 12 rows 4 sha256 77f37bca3e372e262410ce707ad271a9c764016cfb95d57bfca6c21f41fc3a05
+RESULT tfq6-bytes dense 2048x4096 rate 3 rows 1 sha256 32b96357217ee75bd2160ff6a082cb8ac9c06a5acac67d8db8a1a199a170aec9
+RESULT tfq6-bytes dense 2048x4096 rate 3 rows 4 sha256 02acf403ed59f3a85955c9ca90ebd2eb30060f4f78ae8416df00275ea803142e
+RESULT tfq6-bytes dense 2048x4096 rate 4 rows 1 sha256 05089fe4253824a43b9c454a63c938310c19e36638de76c798f65f99222f8015
+RESULT tfq6-bytes dense 2048x4096 rate 4 rows 4 sha256 4a3ec131e5a51e442ad465c5bba149fce9c301b12affcfba904c0485c619473d
+RESULT tfq6-bytes dense 2048x4096 rate 5 rows 1 sha256 6275556ffd69412c219089abb5a1a0f0eaacbabbe0d3639a32c26c9e5df7a35c
+RESULT tfq6-bytes dense 2048x4096 rate 5 rows 4 sha256 39bfd64aa46b8a0aadfad80ed1199e605f89fe661246b02fd9b3001609ca7893
+RESULT tfq6-bytes dense 2048x4096 rate 6 rows 1 sha256 882fbc47ac8376d36119d3ca6b2b35221143256c3f99cdb40d5b989fffec12a1
+RESULT tfq6-bytes dense 2048x4096 rate 6 rows 4 sha256 bffecbe1fb0e0cb3cf43f02aae704631bcd1624d3f50d16c6e3a2597cb2bc37f
+RESULT tfq6-bytes dense 2048x4096 rate 7 rows 1 sha256 7101eabeed88764afd87fc50eb8c6afced86f55721b5194b3f34a5d9cd9b226e
+RESULT tfq6-bytes dense 2048x4096 rate 7 rows 4 sha256 34ed41d51788c0f7fd74bf4087c76ab11cbebe9d7f6412409d2d7770fe35810f
+RESULT tfq6-bytes dense 2048x4096 rate 8 rows 1 sha256 68ea8c817d349d1895d60b7109732767212f8fd883237f35b73860da6434bf5e
+RESULT tfq6-bytes dense 2048x4096 rate 8 rows 4 sha256 32caced97a19f30cc1984643ded74e480e9e3ae08b4885740e6cb087c0a4add6
+RESULT tfq6-bytes time dense 2048x4096 rate 8 one row 18.18 us a launch (median of 7 x 200)
+RESULT tfq6-bytes dense 2048x4096 rate 9 rows 1 sha256 ea7938c56aaf575012dd7bb5ab869e7ee959037a2d201b917f2af5b5c1f243d9
+RESULT tfq6-bytes dense 2048x4096 rate 9 rows 4 sha256 cf3c500640b86ebdf9b9623005e1039611d861e5f5e87b4c877a04f68f8c4b07
+RESULT tfq6-bytes dense 2048x4096 rate 10 rows 1 sha256 779dff8d72ba4fad52e4969335920d0b8943c82e634e0485c8cde43487e0285b
+RESULT tfq6-bytes dense 2048x4096 rate 10 rows 4 sha256 101eb8c0c9579880148219c4539ac71bb2b820e2284c4f01f3a8da120605565a
+RESULT tfq6-bytes time dense 2048x4096 rate 10 one row 20.27 us a launch (median of 7 x 200)
+RESULT tfq6-bytes dense 2048x4096 rate 11 rows 1 sha256 9a4598661cd2fb40b1d8f81c924d2302d1e09c4a3423d00dbdca4c87f61453d9
+RESULT tfq6-bytes dense 2048x4096 rate 11 rows 4 sha256 f066c08aa63598f92766f3a8f0a28e02d5ce918711b45ee5537d5533cca77aa8
+RESULT tfq6-bytes dense 2048x4096 rate 12 rows 1 sha256 0950e5132425a52b77de487e5e50fb8e95279a9b9228b9afd0d816f8f43c9680
+RESULT tfq6-bytes dense 2048x4096 rate 12 rows 4 sha256 cf1c106d77b2d411b16aa304e6a54719ba2539f7175c48cb077377a1458ee895
+RESULT tfq6-bytes experts inter 512 rows 1 sha256 3491f8f69c3ae61547cceb8d1ca2a1d5a66f5332a2ec4993c0b67f5a871f1cd6
+RESULT tfq6-bytes time experts inter 512 rows 1 58.52 us a launch (median of 7 x 200)
+RESULT tfq6-bytes experts inter 512 rows 4 sha256 c4c4b27cc5013c333331abf97673369e8b819cc9f44a3fcf550c62664bfc0214
+RESULT tfq6-bytes time experts inter 512 rows 4 285.50 us a launch (median of 7 x 200)
+RESULT tfq6-bytes experts inter 1536 rows 1 sha256 f703566344e76441f56866b14a771abbba488281cce1f67aa711deb2cd4d5aa6
+RESULT tfq6-bytes time experts inter 1536 rows 1 149.94 us a launch (median of 7 x 200)
+RESULT tfq6-bytes experts inter 1536 rows 4 sha256 32f6babddffa8766d7ca348708ef2367509618f57b71ad3213a28122879adb27
+RESULT tfq6-bytes time experts inter 1536 rows 4 602.99 us a launch (median of 7 x 200)

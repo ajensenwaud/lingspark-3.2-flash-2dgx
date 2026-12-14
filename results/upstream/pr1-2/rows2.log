@@ -1,0 +1,11 @@
+PASS nonfinite cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): the stated rule holds: each row's single-row launch's bytes: a NaN or an infinity in a row's x reaches that row's outputs alike
+PASS repeat cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): five runs byte-identical (16384 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): 13 shapes bit-equal to the kernel it replaces (worst 0.000 of the bound), 0 edges refused by the kernel
+PASS sums cuda tfq6 A16 decode at rate 8, 2-16 rows (tf_tfq6_decode_a16_rows_r8): within its bound at k 4096; fp16 sums would miss infx, bf16 1.0x (K sums of int8 weights times rotated fp32 x: no input makes them exact in fp32, so gate 4 proves fp16's miss alone)
+PASS nonfinite cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): the stated rule holds: each row's single-row launch's bytes: a NaN or an infinity in a row's x reaches that row's outputs alike
+PASS repeat cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): five runs byte-identical (16384 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): 13 shapes bit-equal to the kernel it replaces (worst 0.000 of the bound), 0 edges refused by the kernel
+PASS sums cuda tfq6 A16 decode at rate 10, 2-16 rows (tf_tfq6_decode_a16_rows_r10): within its bound at k 4096; fp16 sums would miss infx, bf16 1.3x (K sums of int8 weights times rotated fp32 x: no input makes them exact in fp32, so gate 4 proves fp16's miss alone)
+FAIL shapes control: tfq6 A16 decode with main's row-count split posing as its rows' single-row launches: at 3x5120x4096 its bytes differ from each row's single-row tf_tfq6_decode_a16 launch's from byte 10186
+CONTROL control: tfq6 A16 decode with main's row-count split posing as its rows' single-row launches: red at shapes, as planted
+SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed

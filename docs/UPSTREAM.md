@@ -63,15 +63,16 @@ Each item is either deleted or kept in the recipe as its own patch.
 
 Work that is missing rather than extra:
 
-- **Kernel contract.** None of the new kernels has contract records yet: TFQ6 rows `r3`-`r12` and its mixed form,
-  `moe_gu_half`, `moe_gu_finish`, `moe_gu_group`, `moe_down_group`, the plan kernels, MLA `k16`/`k16w`,
+- **Kernel contract.** PRs 1 and 2 now register theirs (TFQ6 rows `r3`-`r12`, `moe_gu_half`, `moe_gu_finish`,
+  `moe_gu_group`, `moe_down_group`). Still without records: the plan kernels, MLA `k16`/`k16w`,
   `moe_glue`'s top-k, `tf_ling_kvb` and `tf_ling_rope3`. Each kernel PR needs its records, nvcc 13.0 and 13.3
   limits and a GB10 `SUMMARY` line.
 - **A reduction-order change.** The 16-key MLA stages differ from main's tiles by 1.2e-4 to 2.4e-4. CONTRIBUTING
   asks for an FP64 reference per projection class before such a kernel lands.
-- **Shared-path receipts.** Two edits change kernels other families run: the TFQ6 word loads (bit-equal by
-  design) and narrow one-row experts splitting gate and up into their own blocks. Each needs main-against-branch
-  token hashes and decode speed on an existing TFQ6 family.
+- **Shared-path receipts.** Two edits change kernels other families run: the TFQ6 word loads and narrow one-row
+  experts splitting gate and up into their own blocks. Kernel-level hashes and times against main are in the PR
+  1 and 2 receipts below. Token hashes and decode speed on a served TFQ6 family still need a Qwen4-35B-A3B TFQ
+  pack: the smallest, `TensorFold/Qwen4-35B-A3B-TFQ-2.00` at `e452f940`, is 34.0 GB and none is on the bench node.
 
 ## The series
 
@@ -80,8 +81,8 @@ estimates from the source commits, after the clean-up above.
 
 | # | Title | Base | Zig | CUDA |
 | --- | --- | --- | --- | --- |
-| 1 | TFQ6: Faster decode of several rows on CUDA | main | 363 | 213 |
-| 2 | TFQ6: Faster MoE experts for several rows on CUDA | 1 | 120 (+~200 test owed) | 413 |
+| 1 | TFQ6: Faster decode of several rows on CUDA | main | 387 | 197 |
+| 2 | TFQ6: Faster MoE experts for several rows on CUDA | 1 | 382 | 413 |
 | 3 | MLA: Faster decode attention at long context on CUDA | main | ~310 | ~180 |
 | 4 | MoE: Faster group-limited routing for a few rows on CUDA | main | ~40 | 104 |
 | 5 | TFQ6: Faster MoE experts for several streams on CUDA | 2 | ~260 | 121 |
@@ -103,9 +104,11 @@ The split latent cache (`TF_LING_KV_SPLIT`) is not in the table; see the open qu
 ### Files by PR
 
 1. `kernels/cuda/tfq6_rows.cuh` (new), `tfq6.cu`, `tfq6_common.cuh`, `src/cuda/tfq6.zig`,
-   `tests/cuda/contract_tfq6_rows.zig` (new), `tests/cuda/main.zig`, `main_usage.zig`.
+   `tests/cuda/contract_tfq6_rows.zig` (new), `tests/cuda/main.zig`, `main_usage.zig`, `contract_after.zig`,
+   `core/contract/tfq6_rows_records.zig` (new), `registry_joins.zig`, `docs/kernel-contract.md`.
 2. `kernels/cuda/tfq6_moe.cuh`, `tfq6_moe_half.cuh` (new), `tfq6_moe_group.cuh` (new), `tfq6_common.cuh`, `tfq6.cu`,
-   `src/cuda/tfq6.zig`, `tfq6_moe.zig`, `tfq6_moe_launch.zig`, `tfq6_moe_group.zig` (new); owed: a contract test.
+   `src/cuda/tfq6.zig`, `tfq6_moe.zig`, `tfq6_moe_launch.zig`, `tfq6_moe_group.zig` (new),
+   `tests/cuda/contract_tfq6_expert_rows.zig` (new), `core/contract/tfq6_moe_rows_records.zig` (new), the same lists.
 3. `kernels/cuda/common/mla_occ.cuh` (new), `mla.cu`, `src/cuda/mla.zig`, a contract test with an FP64 reference.
 4. `kernels/cuda/moe_glue.cu`, `src/cuda/moe_glue.zig`, `families/glm/cuda_glue.zig`, `tests/cuda/contract_moe.zig`.
 5. `kernels/cuda/tfq6_moe_plan.cuh` (new), `tfq6.cu`, `src/cuda/tfq6.zig`, `tfq6_moe_plan.zig` (new), a contract test.
@@ -138,8 +141,14 @@ Cut by hand from the tested heads onto main `bf6ef5563`, in worktrees `tf-up-lin
 
 | Branch | Head | Zig | CUDA | Lean | Host checks on nv01 |
 | --- | --- | --- | --- | --- | --- |
-| `up-ling-1` | `d0a596040` | 363 | 213 | 43, as main | pass, as main |
-| `up-ling-2` | `f73c514d2` | 120 | 413 | 43, as main | pass, as main |
+| `up-ling-1` | `059dbc8da` | 387 | 197 | 43, as main | pass, as main |
+| `up-ling-2` | `cce005d48` | 382 | 413 | 43, as main | pass, as main |
+
+Commits on `up-ling-1`: `d0a596040` decodes 2-8 rows with one read of the weights; `de42f29fa` sends mixed-rate
+weights row by row, which drops the mixed rows kernel; `059dbc8da` registers the rows kernels with the contract.
+On `up-ling-2`: `abb9576d0` lets experts take a window of rows in one launch; `cce005d48` adds the expert-rows
+contract test and records. Host checks below were last run on the earlier heads; `zig fmt` and the lean checker
+were rerun on these.
 
 Host checks ran in `qwen4spark-zig:0.17.0` with no GPU, on each branch and on main `bf6ef5563` itself:
 
@@ -149,7 +158,11 @@ Host checks ran in `qwen4spark-zig:0.17.0` with no GPU, on each branch and on ma
 - **Kernels.** `nvcc` builds `tfq6.cu` for sm_121a on both branches.
 - **Lint.** `zig fmt --check` is clean, `env_names.py` reports 0 problems, `lean_check.py` counts 43 as on main,
   and `tools/pr_check.py` reports no errors.
-- **Not run.** The device contract (`tfq6-rows-contract`) needs a GB10 and was not run, by design.
+- **Device.** On a GB10, nvcc 13.0, both contract tests pass and every main-against-branch hash matches; see
+  the receipts under each draft and `results/upstream/pr1-2/`. The device runs predate only a comment edit and
+  the filled records, so the kernels and tests measured are the heads'.
+- **Mixed rates.** No family reaches the rows path with mixed row-block rates: Ling refuses them, Qwen4's CUDA
+  pack refuses them, and ERNIE 5.5 does not call the rows path. The mixed rows kernel is gone.
 
 Changes made while cutting, against the tested heads:
 
@@ -172,30 +185,72 @@ four-row window costs nearly four times one row. On Ling-3.2-flash at TP=2 an ex
 held drafted decode to 25-30 tokens a second. This PR adds a decode kernel that reads each matrix once for up to
 eight rows and gives every row the same bytes as its own one-row launch.
 
-- **What this changes.** `matvecDecodeA16Rows` runs 2-8 rows from one read of the weights; one row, or an A8
-  matrix, takes main's kernel as before.
+- **What this changes.** `matvecDecodeA16Rows` runs 2-8 rows from one read of the weights. One row, an A8 matrix
+  or mixed-rate weights take main's kernel as before. No family on main calls it yet; Ling-3.2-flash will.
 - **Exactness.** `tfq6-rows-contract` checks each row of a window against its one-row launch at rates 8 and 10,
-  with NaN and infinities in the input, and keeps main's row-split as a red control.
-- **Checks.** `test-cuda-host` matches main, `compile-cuda-tests` passes, `tfq6.cu` builds for sm_121a, no new
-  lint findings.
+  with NaN and infinities in the input, and keeps main's row split as a planted control.
+- **Other families.** Main's one-row kernels now load their weight words through a shared helper. On a GB10 all
+  64 output hashes of main's TFQ6 dense and expert kernels equal main's, and one-row decode times match within 1%.
+- **Checks.** `zig fmt` is clean, the lean checker counts 43 as on main, and the new kernels compile for all five
+  SMs under nvcc 13.0 and 13.3.
 
 <details><summary>Receipts</summary>
 
-Device results so far come from the Ling-3.2 work on main `ac51fc065e` plus #2340, with this PR and the next one
-together: an extra verify row went from 18.1 to 8.2 ms on a GB10, and drafted decode from 25-30 to 31.5-37.2
-tokens a second, with plain decode unchanged. They must be rerun on this head, alone. The contract's `SUMMARY`
-line and main-against-branch hashes on an existing TFQ6 family are still owed.
+GB10, CUDA 13.0 kernels, the kernels and tests of `059dbc8da`.
+
+- **Contract.** `SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed`
+- **Limits.** From `kernel-contract-limits` on five-SM fatbins: every rows kernel uses 80 registers and 20,480
+  static shared bytes on sm_80, 86, 89, 120 and 121. nvcc 13.3 compiles the same registers and shared bytes.
+- **Hashes.** `tfq6-bytes` (a receipt tool kept outside the PR) hashes one-row and four-row dense decode at all ten
+  rates on three shapes, and routed experts at widths 512 and 1536. All 64 hashes equal main `bf6ef5563`'s.
+
+| One launch, us | main, two runs | this PR |
+| --- | --- | --- |
+| Dense 2048 x 2048, rate 8 | 12.14, 12.08 | 12.02 |
+| Dense 8192 x 2048, rate 10 | 32.69, 32.68 | 32.67 |
+| Dense 2048 x 4096, rate 10 | 20.26, 20.23 | 20.21 |
+| Experts 2048 x 512, 8 picks, one row | 64.53, 64.49 | 64.47 |
+
+Ling-3.2 results from the source branch (this PR and the next together): an extra verify row went from 18.1 to
+8.2 ms, and drafted decode from 25-30 to 31.5-37.2 tokens a second. They return with the Ling PRs.
 </details>
 
 ### 2. TFQ6: Faster MoE experts for several rows on CUDA
 
-A TFQ6 MoE window runs its routed experts one row at a time, and narrow experts leave most of the GPU idle. This
-PR lets a window's rows share one launch, runs gate and up in their own blocks when experts are narrow, and lets
-rows that pick the same expert share one decode of its weights. Every row keeps the bytes of its own one-row
-launch.
+Decoding a TFQ6 MoE model on one GB10 runs each token's routed experts as one small launch, and narrow experts
+leave most of the GPU idle. A verify window makes it worse, since its rows run one after another. This PR runs
+gate and up in their own blocks when experts are narrow, lets a window's rows share one launch, and lets rows
+that pick the same expert share one decode of its weights, with every row keeping its one-row bytes.
 
-- Stacked on #PR1; only the commit above it is new.
-- **Checks.** As for #PR1. A contract test for expert rows is owed before this opens.
+- Stacked on PR 1; only the two commits above it are new.
+- **Exactness.** `tfq6-expert-rows` runs windows of 1 to 32 picks on a narrow and a wide layer, five times each,
+  with NaN and infinities in the input. Every row equals its own one-row launch, and a control that reads the
+  next row's picks goes red.
+- **Other families.** Qwen4-35B-A3B's experts are narrow, so its one-row decode takes the split gate and up. On a
+  GB10 their outputs hash as on main, and one row of experts at its width runs 9% faster.
+- **Checks.** As for PR 1.
+
+<details><summary>Receipts</summary>
+
+GB10, CUDA 13.0 kernels, the kernels and tests of `cce005d48`.
+
+- **Contract.** `SUMMARY tfq6 expert rows 56 cases: 56 equal the one-row launches, 0 differ; 2 controls: 2 red as
+  planted, 0 missed`; a window of 33 picks is refused.
+- **Limits.** `moe_gu_half` 80 registers, `moe_gu_finish` 30-32, `moe_gu_group` 110-128 and `moe_down_group`
+  106-128 across the five SMs; nvcc 13.3 compiles the same registers and shared bytes.
+- **Hashes.** All 64 `tfq6-bytes` hashes equal main `bf6ef5563`'s.
+
+| One launch, us | main, two runs | this PR, two runs |
+| --- | --- | --- |
+| Experts 2048 x 512, 8 picks, one row | 64.53, 64.49 | 58.52, 58.72 |
+| Experts 2048 x 1536, 8 picks, one row | 155.47, 160.95 | 149.94, 146.86 |
+| Experts 2048 x 512, 8 picks, four rows | 266.72, 267.93 | 285.50, 275.25 |
+| Experts 2048 x 1536, 8 picks, four rows | 597.79, 599.94 | 602.99, 603.63 |
+| Dense 2048 x 2048, rate 8 | 12.14, 12.08 | 12.11, 12.11 |
+</details>
+
+Before PR 2 opens: four batched rows at width 512 ran 3-7% slower than main in both runs. The likely cause is the
+grouped word loads now shared by main's several-row expert kernels; keep them to one row, or show it is noise.
 
 ### 3-17
 
@@ -240,5 +295,5 @@ Each opens with Context, Issue, Resolution in three sentences, then Checks. Open
    split cache over two ranks (PR 13b, ~240 lines), or ship 1M at TP=2 without it if memory allows?
 3. Make `slot` the only behaviour for kept rows (PR 15), or keep `copy` as the default?
 4. `TF_LING_MTP_DRAFTS` and `TF_LING_MTP_WINDOW`: a server flag, a registered setting, or fixed at 2 and 8,192?
-5. Keep the mixed-rate rows kernel in PR 1? Ling refuses mixed rates, so nothing reaches it yet.
+5. Settled: the mixed-rate rows kernel is out of PR 1, since no family reaches it.
 6. Open PRs 1-6 on main now, ahead of the family?
