@@ -1,0 +1,6 @@
+agent serving: PASS  lint PASS 0 fail, 0 warn over 1 template(s); tool calls thinking on 72/73, off 72/73; prompt cache HEALTHY; 8x128k: 8 of 8 probes at once pass, serve up after. Only ids-unique-across-replies may fail: TensorFold hashes the request into the call id, engine design.
+memory: PASS  1m low point gx10 9253 MiB, gx11 5570 MiB; 8x128k low point gx10 11588 MiB, gx11 7418 MiB; trips under 4096 MiB.
+speed: PASS  drafted 42.82 tok/s mean (40.1-46.1) over 6 short prompts, one stream, 512 tokens, greedy, 1M window; plain 25.69; drafted == plain 6/6; needs >= 35.
+gsm8k: PASS  485/500 correct (97.0%, +-1.5), truncated 1, unparsed 1, mean 532.8 tokens; needs >= 95.6% (LingSpark 3.1 97.6% on the same 500 items and settings; the Ling-3.2-flash card gives no GSM8K figure).
+G7: PASS
+00:06:43 GATE-DONE
