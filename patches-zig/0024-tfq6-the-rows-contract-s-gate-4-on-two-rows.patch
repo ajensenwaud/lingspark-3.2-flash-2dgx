@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 22:40:03 +1100
-Subject: [PATCH 24/62] tfq6: the rows contract's gate 4 on two rows
+Subject: [PATCH 24/63] tfq6: the rows contract's gate 4 on two rows
 
 ---
  zig/tests/cuda/contract_tfq6_rows.zig | 3 ++-

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <anders@jensenwaud.com>
 Date: Mon, 14 Dec 2026 17:13:48 +1100
-Subject: [PATCH 59/62] Merge branch 'ling32-vision' into ling32-release
+Subject: [PATCH 59/63] Merge branch 'ling32-vision' into ling32-release
 
 - vision: let the Qwen tower take a narrower first merger Linear
 - ling: 3D rope positions and tower settings for pictures and video

@@ -19,8 +19,8 @@ MODELS_ROOT="${MODELS_ROOT:-$HOME/ling32}"    # state, locks, the engine source;
 # trees do not. scripts/make-patches.sh writes all three from a branch; do not edit them by hand.
 TF_REPO="${TF_REPO:-https://github.com/ashhart/TensorFold}"
 TF_COMMIT="ac51fc065e699532d6b3dffc13096bd1ad6d5899"   # main, 9 Dec 2026
-ZIG_TREE="93f203a8ceb57320d2e0ca1cab5be46ed5c05a0e"    # TF_COMMIT + patches-zig/
-TF_BRANCH="ling32-release 087de1d17b"                 # where patches-zig/ came from (for the record)
+ZIG_TREE="401e05f0379fa0954bfefcce3d6e1de84988156a"    # TF_COMMIT + patches-zig/
+TF_BRANCH="ling32-release 4c4145107b"                 # where patches-zig/ came from (for the record)
 TF_SRC="${TF_SRC:-$MODELS_ROOT/engine/tensorfold}"    # the clone build-image.sh patches
 # The image: TensorFold built at ZIG_TREE on BASE_IMAGE (CUDA 13.3, Zig 0.17.0, the JPEG and WebP decoders), with
 # the video library over a static, decode-only FFmpeg. build-image.sh builds FFmpeg into FFMPEG_PREFIX, inside

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 14:54:57 +1100
-Subject: [PATCH 12/62] ling: the MTP layer drafts
+Subject: [PATCH 12/63] ling: the MTP layer drafts
 
 The layer reads each prompt row with the next token, then a verify's
 kept rows, and chains up to six drafts a round (three by default). Its

@@ -1,0 +1,218 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anders Jensen-Waud <anders@jensenwaud.com>
+Date: Mon, 14 Dec 2026 19:50:43 +1100
+Subject: [PATCH 63/63] ling: sample and size video frames as the checkpoint
+ does
+
+Ling-3.2's own video reader sizes each frame on its own, between 43,008
+pixels and its share of 4,718,592 pixels for the clip. The server used
+Qwen3-VL's rule instead, which caps the whole clip at 174,080 pixels. An
+eight-frame 256 x 256 clip came out at 128 x 128, so the prompt had 126
+tokens where the checkpoint's processor gives 318.
+
+Ling now samples frames, sizes them and times each pair the way the
+checkpoint's reader does. The host test pins the test clip and five other
+clip shapes to numbers from the checkpoint's own code.
+---
+ zig/src/core/qwen_vl/video.zig        |   6 +-
+ zig/src/families/ling/pictures.zig    |  10 +--
+ zig/src/families/ling/vision_rope.zig | 118 ++++++++++++++++++++++++--
+ zig/tests/ling_vision_more.zig        |   2 +-
+ 4 files changed, 120 insertions(+), 16 deletions(-)
+
+diff --git a/zig/src/core/qwen_vl/video.zig b/zig/src/core/qwen_vl/video.zig
+index 230f780b73..83e6b9e249 100644
+--- a/zig/src/core/qwen_vl/video.zig
++++ b/zig/src/core/qwen_vl/video.zig
+@@ -137,7 +137,11 @@ pub const Prepared = struct { groups: []Pair, times: []f64 };
+ 
+ /// `s` decoded, resized as it decodes, then normalized and cut into pairs (allocated in `a`).
+ pub fn prepare(a: std.mem.Allocator, s: Source, c: Config, max_tokens: u32, most: u32) anyerror!Prepared {
+-    const p = try plan(a, s, c, max_tokens, most);
++    return preparePlan(a, s, c, try plan(a, s, c, max_tokens, most));
++}
++
++/// `s` decoded at a family's own plan `p`, then normalized and cut into pairs (allocated in `a`).
++pub fn preparePlan(a: std.mem.Allocator, s: Source, c: Config, p: Plan) anyerror!Prepared {
+     const frames = try a.alloc(u8, p.distinct.len * p.frameBytes());
+     var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+     defer arena.deinit();
+diff --git a/zig/src/families/ling/pictures.zig b/zig/src/families/ling/pictures.zig
+index 31a0a5f3a4..363c50ab8a 100644
+--- a/zig/src/families/ling/pictures.zig
++++ b/zig/src/families/ling/pictures.zig
+@@ -97,7 +97,7 @@ pub const Vision = struct {
+             .io = io,
+             .tower = t,
+             .module = module,
+-            .processor = lv.processor(vc),
++            .processor = vc,
+             .limits = limits,
+             .marks = .{ .open = vc.vision_start, .image = vc.image_token, .close = vc.vision_end },
+             .mark_ids = .{ vc.vision_start, vc.image_token, vc.vision_end },
+@@ -124,11 +124,11 @@ pub const Vision = struct {
+         return vl.geometry.prepare(v.io, a, bytes, v.processor, @min(max_tokens, shared.max_patches / 4));
+     }
+ 
+-    /// A clip's sampled frames as pairs (at most 32 frames), each pair within one tower call's patches.
++    /// A clip's frames as pairs, sampled and sized as the checkpoint's own video reader does (vision_rope.zig), each
++    /// pair within one tower call's patches.
+     pub fn prepareVideo(v: *const Vision, a: std.mem.Allocator, s: video.Source, max_tokens: u32, max_frames: u32) !video.Prepared {
+-        const most = @min(max_frames, lv.video_frames);
+-        const pairs = ((try video.sample(a, s, most)).len + 1) / 2;
+-        return video.prepare(a, s, v.processor, @intCast(@min(max_tokens, pairs * (shared.max_patches / 4))), most);
++        const p = try lv.clipPlan(video.Plan, a, s, max_tokens, @min(max_frames, lv.video_frames), shared.max_patches / 4);
++        return video.preparePlan(a, s, v.processor, p);
+     }
+ 
+     pub fn explain(err: anyerror) ?[]const u8 {
+diff --git a/zig/src/families/ling/vision_rope.zig b/zig/src/families/ling/vision_rope.zig
+index cec504328a..1ff3f8aab7 100644
+--- a/zig/src/families/ling/vision_rope.zig
++++ b/zig/src/families/ling/vision_rope.zig
+@@ -7,19 +7,79 @@ pub const Grid = struct { h: u32, w: u32 };
+ 
+ pub const Axis = enum(u2) { t, h, w };
+ 
+-/// The checkpoint's video sampling: two frames a second, 4 to 32 frames, 43,008 to 174,080 pixels a frame.
+-pub const video_pixels = [2]u64{ 43008, 174080 };
++/// At most this many frames a clip: the checkpoint's FPS_MAX_FRAMES.
+ pub const video_frames: u32 = 32;
+ /// The rope pairs that read height and width (mrope_section [8, 12, 12]): the MRoPE kernel's `hw`.
+ pub const hw_pairs: c_int = 24;
+ 
+-/// The checkpoint's image processor with Ling's video bounds; an odd frame count repeats the last frame.
+-pub fn processor(c: anytype) @TypeOf(c) {
+-    var p = c;
+-    p.video_min_pixels = video_pixels[0];
+-    p.video_max_pixels = video_pixels[1];
+-    p.video_pad_frames = true;
+-    return p;
++/// The checkpoint's own video reader (bailingmm_utils_video.py, v1_fetch_video, its default) samples and sizes a
++/// clip unlike Qwen3-VL's video processor: frames at two a second with no minimum, and each frame sized on its own,
++/// at least 43,008 pixels and at most its share of 4,718,592 pixels for the clip, in multiples of 32.
++pub const video_fps = 2.0;
++pub const video_min_pixels: u64 = 43008;
++pub const video_total_pixels: u64 = 4718592;
++const factor = 32; // a token is 32 x 32 pixels of a pair of frames: 16-pixel patches, merged 2 x 2
++
++/// numpy's and Python's round: a half goes to the even neighbour.
++fn roundEven(x: f64) f64 {
++    const r = @round(x);
++    return if (@abs(x - @trunc(x)) == 0.5 and @mod(r, 2) != 0) r - std.math.sign(x) else r;
++}
++
++/// v1_smart_nframes and v1_sample_frames: the frames read from a clip of `frames` at `rate` a second, at most `most`.
++pub fn clipFrames(a: std.mem.Allocator, frames: u64, rate: f64, most: u32) error{ VideoTooShort, OutOfMemory }![]u32 {
++    if (frames == 0 or !(rate > 0)) return error.VideoTooShort;
++    const top: f64 = @floatFromInt(@max(1, @min(most, frames) / 2 * 2));
++    const want = @max(1.0, @as(f64, @floatFromInt(frames)) / rate * video_fps);
++    const n: usize = @intFromFloat(@min(@min(want, top), @as(f64, @floatFromInt(frames))));
++    const out = try a.alloc(u32, n);
++    // np.linspace(0, frames - 1, n, dtype=int): truncated, the last frame last
++    const last: f64 = @floatFromInt(frames - 1);
++    const step = if (n > 1) last / @as(f64, @floatFromInt(n - 1)) else 0;
++    for (out, 0..) |*o, i| o.* = @intFromFloat(if (n > 1 and i == n - 1) last else @trunc(@as(f64, @floatFromInt(i)) * step));
++    return out;
++}
++
++/// smart_resize at v1_fetch_video's bounds for `n` frames, within `pair_tokens` tokens a pair of frames.
++pub fn clipSize(n: usize, height: u32, width: u32, pair_tokens: u64) error{VideoTooLarge}![2]u32 {
++    const h: f64 = @floatFromInt(height);
++    const w: f64 = @floatFromInt(width);
++    if (n == 0 or pair_tokens == 0 or height == 0 or width == 0 or @max(h, w) / @min(h, w) > 200) return error.VideoTooLarge;
++    const share = @as(f64, @floatFromInt(video_total_pixels)) / @as(f64, @floatFromInt(n)) * 2;
++    const hi = @min(@max(share, @floor(@as(f64, @floatFromInt(video_min_pixels)) * 1.05)), @as(f64, @floatFromInt(pair_tokens * factor * factor)));
++    const lo = @min(@as(f64, @floatFromInt(video_min_pixels)), hi);
++    var hb = @max(factor, roundEven(h / factor) * factor);
++    var wb = @max(factor, roundEven(w / factor) * factor);
++    if (hb * wb > hi) {
++        const beta = @sqrt(h * w / hi);
++        hb = @floor(h / beta / factor) * factor;
++        wb = @floor(w / beta / factor) * factor;
++    } else if (hb * wb < lo) {
++        const beta = @sqrt(lo / (h * w));
++        hb = @ceil(h * beta / factor) * factor;
++        wb = @ceil(w * beta / factor) * factor;
++    }
++    if (hb < factor or wb < factor) return error.VideoTooLarge;
++    return .{ @intFromFloat(hb), @intFromFloat(wb) };
++}
++
++/// What v1_fetch_video and the processor make of clip `s` (a qwen_vl video Source) as `Plan`: its frames, their
++/// size within `max_tokens` for the clip and `pair_most` a pair, and each pair's time, the mean of its two frames'
++/// times at the sampled rate (an odd last frame counted twice).
++pub fn clipPlan(comptime Plan: type, a: std.mem.Allocator, s: anytype, max_tokens: u32, most: u32, pair_most: u32) !Plan {
++    const rate = @as(f64, @floatFromInt(s.rate_num)) / @as(f64, @floatFromInt(s.rate_den));
++    const indices = try clipFrames(a, s.frames, rate, most);
++    const pairs = (indices.len + 1) / 2;
++    const size = try clipSize(indices.len, s.height, s.width, @min(max_tokens / pairs, pair_most));
++    var distinct: std.ArrayList(u32) = .empty;
++    for (indices) |i| if (distinct.items.len == 0 or distinct.items[distinct.items.len - 1] != i) try distinct.append(a, i);
++    const sampled = @as(f64, @floatFromInt(indices.len)) / @as(f64, @floatFromInt(s.frames)) * rate;
++    const times = try a.alloc(f64, pairs);
++    for (times, 0..) |*t, g| {
++        const second = @min(2 * g + 1, indices.len - 1);
++        t.* = (@as(f64, @floatFromInt(2 * g)) / sampled + @as(f64, @floatFromInt(second)) / sampled) / 2.0;
++    }
++    return .{ .indices = indices, .distinct = distinct.items, .times = times, .width = s.width, .height = s.height, .h = size[0], .w = size[1] };
+ }
+ 
+ /// The position a rope frequency pair reads. Ling's "video rope" gives the first height + width pairs to height and
+@@ -114,3 +174,43 @@ test "Ling vision: video frame pairs split by timestamps each start at the runni
+     const short = positions(&ids, 157157, vid, &.{ g, g, g }, 2, .{ &p[0], &p[1], &p[2] });
+     try std.testing.expectError(error.BadVisionSpans, short);
+ }
++
++test "video: the checkpoint's v1_fetch_video frames, sizes and pair times" {
++    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    // The served test clip (tools/vision_clip.py): eight 256 x 256 frames at 2 fps. The checkpoint's processor reads
++    // all eight unresized: four pairs of 16 x 16 patches, 64 tokens each, at 0.25, 1.25, 2.25 and 3.25 seconds,
++    // so the prompt has 62 text tokens and 256 visual ones, 318 in all (results/s12-vision.md).
++    const Plan = struct { indices: []u32, distinct: []u32, times: []f64, width: u32, height: u32, h: u32, w: u32 };
++    const clip = .{ .frames = @as(u64, 8), .rate_num = @as(u64, 2), .rate_den = @as(u64, 1), .width = @as(u32, 256), .height = @as(u32, 256) };
++    const p = try clipPlan(Plan, a, clip, 16384, video_frames, 4096);
++    try std.testing.expectEqualSlices(u32, &.{ 0, 1, 2, 3, 4, 5, 6, 7 }, p.indices);
++    try std.testing.expectEqual([2]u32{ 256, 256 }, [2]u32{ p.h, p.w });
++    try std.testing.expectEqualSlices(f64, &.{ 0.25, 1.25, 2.25, 3.25 }, p.times);
++    try std.testing.expectEqual(@as(u32, 4 * 64), @as(u32, @intCast(p.times.len)) * (p.h / factor) * (p.w / factor));
++    // Other clip shapes, pinned to the checkpoint's own functions (tools/vision_clip_ref.py): frames, rate, height,
++    // width; then the frames read, their size, and each pair's time in tenths as the prompt prints it.
++    const Case = struct { frames: u64, num: u64, den: u64, h: u32, w: u32, n: usize, first: [3]u32, last: u32, size: [2]u32, tenths: []const u32 };
++    const cases = [_]Case{
++        .{ .frames = 300, .num = 30, .den = 1, .h = 360, .w = 640, .n = 20, .first = .{ 0, 15, 31 }, .last = 299, .size = .{ 352, 640 }, .tenths = &.{ 2, 12, 22, 32, 42, 52, 62, 72, 82, 92 } },
++        .{ .frames = 1816, .num = 30000, .den = 1001, .h = 480, .w = 854, .n = 32, .first = .{ 0, 58, 117 }, .last = 1815, .size = .{ 384, 704 }, .tenths = &.{ 9, 47, 85, 123, 161, 199, 237, 275, 312, 350, 388, 426, 464, 502, 540, 578 } },
++        .{ .frames = 30, .num = 30, .den = 1, .h = 64, .w = 64, .n = 2, .first = .{ 0, 29, 29 }, .last = 29, .size = .{ 224, 224 }, .tenths = &.{2} },
++        .{ .frames = 90, .num = 30, .den = 1, .h = 1080, .w = 1920, .n = 6, .first = .{ 0, 17, 35 }, .last = 89, .size = .{ 928, 1664 }, .tenths = &.{ 2, 12, 22 } },
++        .{ .frames = 7, .num = 2, .den = 1, .h = 100, .w = 300, .n = 6, .first = .{ 0, 1, 2 }, .last = 6, .size = .{ 128, 384 }, .tenths = &.{ 3, 15, 26 } },
++    };
++    for (cases) |c| {
++        const src = .{ .frames = c.frames, .rate_num = c.num, .rate_den = c.den, .width = c.w, .height = c.h };
++        const q = try clipPlan(Plan, a, src, 16384, video_frames, 4096);
++        try std.testing.expectEqual(c.n, q.indices.len);
++        try std.testing.expectEqualSlices(u32, c.first[0..@min(3, c.n)], q.indices[0..@min(3, c.n)]);
++        try std.testing.expectEqual(c.last, q.indices[c.n - 1]);
++        try std.testing.expectEqual(c.size, [2]u32{ q.h, q.w });
++        try std.testing.expectEqual(c.tenths.len, q.times.len);
++        for (c.tenths, q.times) |want, t| try std.testing.expectEqual(@as(f64, @floatFromInt(want)), roundEven(t * 10));
++    }
++    // a short token budget shrinks the frames; one with no room for a pair is refused
++    const small = try clipPlan(Plan, a, clip, 64, video_frames, 4096);
++    try std.testing.expectEqual([2]u32{ 128, 128 }, [2]u32{ small.h, small.w });
++    try std.testing.expectError(error.VideoTooLarge, clipPlan(Plan, a, clip, 3, video_frames, 4096));
++}
+diff --git a/zig/tests/ling_vision_more.zig b/zig/tests/ling_vision_more.zig
+index 6fc55a2e45..b22327da1e 100644
+--- a/zig/tests/ling_vision_more.zig
++++ b/zig/tests/ling_vision_more.zig
+@@ -45,7 +45,7 @@ pub fn video(a: std.mem.Allocator, io: std.Io, ref: []const u8, c: vl.Config, wa
+     const w: u32 = @intCast(f.rgb[0].width);
+     const h: u32 = @intCast(f.rgb[0].height);
+     const src: vl.video.Source = .{ .frames = 8, .rate_num = 2, .rate_den = 1, .width = w, .height = h, .ctx = &f, .decode = decode };
+-    const p = try vl.video.prepare(a, src, lv.processor(c), 16384, lv.video_frames);
++    const p = try vl.video.preparePlan(a, src, c, try lv.clipPlan(vl.video.Plan, a, src, 16384, lv.video_frames, 4096));
+     var got: std.ArrayList(f32) = .empty;
+     for (p.groups, p.times) |g, t| {
+         std.debug.print("  pair: grid {d}x{d}, {d} tokens, at {d:.2} s\n", .{ g.gh, g.gw, g.tokens, t });

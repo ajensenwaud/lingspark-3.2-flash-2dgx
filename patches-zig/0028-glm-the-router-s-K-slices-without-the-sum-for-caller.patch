@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <5827908+ajensenwaud@users.noreply.github.com>
 Date: Fri, 11 Dec 2026 03:22:50 +1100
-Subject: [PATCH 28/62] glm: the router's K slices without the sum, for callers
+Subject: [PATCH 28/63] glm: the router's K slices without the sum, for callers
  that add them
 
 ---

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Anders Jensen-Waud <anders@jensenwaud.com>
 Date: Sun, 13 Dec 2026 15:00:38 +1100
-Subject: [PATCH 57/62] ling: run the MLA prompt keys on tensor cores by
+Subject: [PATCH 57/63] ling: run the MLA prompt keys on tensor cores by
  default
 
 Each prompt chunk rebuilds the keys of every earlier position. The
