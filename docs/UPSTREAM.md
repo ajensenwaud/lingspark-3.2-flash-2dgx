@@ -142,12 +142,13 @@ Cut by hand from the tested heads onto main `bf6ef5563`, in worktrees `tf-up-lin
 | Branch | Head | Zig | CUDA | Lean | Host checks on nv01 |
 | --- | --- | --- | --- | --- | --- |
 | `up-ling-1` | `b545df54a` | 387 | 197 | 43, as main | 789 of 811, as main |
-| `up-ling-2` | `e3281ac85` | 382 | 413 | 43, as main | 789 of 811, as main |
+| `up-ling-2` | `b6e35fbb3` | 382 | 413 before `b6e35fbb3`, which adds 41 and removes 8 | 43, as main | 789 of 811, as main |
 
 Commits on `up-ling-1`: `d0a596040` decodes 2-8 rows with one read of the weights; `de42f29fa` sends mixed-rate
 weights row by row, which drops the mixed rows kernel; `b545df54a` registers the rows kernels with the contract.
 On `up-ling-2`: `4aefe7093` lets experts take a window of rows in one launch; `e3281ac85` adds the expert-rows
-contract test and records. All checks below ran on these heads on 14 December.
+contract test and records; `b6e35fbb3` keeps main's word decode, so main's batched expert kernels compile as on
+main. All checks below ran on `b545df54a` and `e3281ac85` on 14 December; the checks on `b6e35fbb3` follow them.
 
 Host checks ran in `qwen4spark-zig:0.17.0` with no GPU, on each branch and on main `bf6ef5563` itself:
 
@@ -170,6 +171,35 @@ Fixed on 14 December, against the first cut:
   ran in main's batched expert kernels, where they cost time. They now run only in the one-row and window
   kernels, so main's batched kernels run main's code again. Five alternating runs on each tree before and after: four rows at width 512 took 279.44 us on main, 285.72 on the old head and 274.83 after the fix; at width 1536, 609.91, 615.14 and 611.16 us.
 - `abb9576d0` carried a placeholder author; `4aefe7093` carries Anders'.
+
+Checked and fixed on 15 December:
+
+- **PR 1 on its own.** Its rows test had failed with `BuiltWithoutKernels` because the runner was copied from the
+  newest `tf-cuda-test` in the cache, a debug build without kernels; the ReleaseSafe build was cached and older.
+  With the kernel build (296 MB) `tfq6-rows-contract` passes on `b545df54a` alone: `SUMMARY tfq6 rows 2 kernels: 2
+  pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed` (`final-rows_h1.log`).
+- **Compiled code of main's kernels.** The first comparison cut each kernel at 4,096 instructions and compared raw
+  text. `tools/upstream/sass_norm.py` compares each kernel's full SASS with addresses, encodings, branch targets,
+  relocations and constant-bank offsets dropped. On PR 1 alone every main tfq6 kernel compiles to main's
+  instructions. On `e3281ac85` main's batched, mid-size and A8 batched expert kernels did not: same length, other
+  registers and order. The cause was the split of `tfq6_decode_steps_i8_dyn` into a load and a decode in
+  `tfq6_common.cuh`, outside the grouped-loads switch; nvcc compiled the same sums differently. The block-size and
+  prefetch lines in `tfq6m_small_chunk_step` and the two new headers made no difference.
+- `b6e35fbb3` leaves main's decode as it was and gives the grouped loads their own copy. 47 of main's 50 tfq6
+  kernels now compile to main's instructions (`sass-final.log`); the other three are the one-row expert kernels
+  this PR changes on purpose. Registers and shared bytes of all 64 functions equal `e3281ac85`'s, so the limits
+  records stay current.
+- On `b6e35fbb3`: `SUMMARY tfq6 expert rows 56 cases: 56 equal the one-row launches, 0 differ; 2 controls: 2 red as
+  planted, 0 missed`, the rows test passes, and all 64 `tfq6-bytes` hashes equal main's in each of five alternating
+  runs (`alt3/`). Medians, us:
+
+| One launch | main | `e3281ac85` | `b6e35fbb3` |
+| --- | --- | --- | --- |
+| Experts 2048 x 512, one row | 64.26 | 58.07 | 57.63 |
+| Experts 2048 x 1536, one row | 164.15 | 157.63 | 145.45 |
+| Experts 2048 x 512, four rows | 267.56 | 270.05 | 266.34 |
+| Experts 2048 x 1536, four rows | 586.14 | 584.01 | 584.80 |
+| Dense 2048 x 2048, rate 8 | 12.12 | 12.10 | 12.17 |
 
 Changes made while cutting, against the tested heads:
 
@@ -241,7 +271,7 @@ that pick the same expert share one decode of its weights, with every row keepin
 
 <details><summary>Receipts</summary>
 
-GB10, CUDA 13.0 kernels, the kernels and tests of `e3281ac85`.
+GB10, CUDA 13.0 kernels, the kernels and tests of `b6e35fbb3`.
 
 - **Contract.** `SUMMARY tfq6 expert rows 56 cases: 56 equal the one-row launches, 0 differ; 2 controls: 2 red as
   planted, 0 missed`.
@@ -251,14 +281,14 @@ GB10, CUDA 13.0 kernels, the kernels and tests of `e3281ac85`.
 
 | One launch, us, median of five alternating runs | main | this PR |
 | --- | --- | --- |
-| Experts 2048 x 512, 8 picks, one row | 63.81 | 58.30 |
-| Experts 2048 x 1536, 8 picks, one row | 158.65 | 166.75 |
-| Experts 2048 x 512, 8 picks, four rows | 279.44 | 274.83 |
-| Experts 2048 x 1536, 8 picks, four rows | 609.91 | 611.16 |
-| Dense 2048 x 2048, rate 8 | 12.17 | 12.15 |
+| Experts 2048 x 512, 8 picks, one row | 64.26 | 57.63 |
+| Experts 2048 x 1536, 8 picks, one row | 164.15 | 145.45 |
+| Experts 2048 x 512, 8 picks, four rows | 267.56 | 266.34 |
+| Experts 2048 x 1536, 8 picks, four rows | 586.14 | 584.80 |
+| Dense 2048 x 2048, rate 8 | 12.12 | 12.17 |
 
-One row at width 1536 swings between 152 and 172 us on this PR against 155 to 160 on main, so I claim no
-change there.
+One row at width 1536 swung between 152 and 172 us on the earlier head, so I claim no change there. Main's
+batched expert kernels compile to main's instructions on this head.
 </details>
 
 ### 3-17
