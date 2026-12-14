@@ -76,5 +76,6 @@ two and a half hours.
 
 At SHAPE=1m with --vision, gx10's free memory sat near 4.4 GiB from the first page and fell to 4,063 MiB on page 27,
 so the guard removed both ranks. 26 pages were answered (text edit distance 0.240 over 26, English 0.109, simplified
-Chinese 0.360); the other 73 pages and the clips met a stopped serve. Not a quality result. The tower's working memory
-on rank 0 is not counted when the engine sizes its caches; being fixed (results/s13-vision-memory.md).
+Chinese 0.360); the other 73 pages and the clips met a stopped serve. Not a quality result. Most of the drop came from
+a large download running on gx10 at the same time; the engine also leaves about 0.8 GiB of picture memory on rank 0
+uncounted (results/s13-vision-memory.md).

@@ -1,0 +1,11 @@
+counted: tower weights 861 MiB, scratch at 16384 patches 700 MiB
+context: 267 MiB of MemAvailable gone; CUDA ledger 0 MiB, peak 0 MiB
+tower loaded: 1948 MiB of MemAvailable gone; CUDA ledger 1561 MiB, peak 1561 MiB
+picture 16x16 patches (64 rows): 2079 MiB of MemAvailable gone; CUDA ledger 1593 MiB, peak 1593 MiB
+picture 32x32 patches (256 rows): 2095 MiB of MemAvailable gone; CUDA ledger 1593 MiB, peak 1593 MiB
+picture 64x64 patches (1024 rows): 2143 MiB of MemAvailable gone; CUDA ledger 1593 MiB, peak 1593 MiB
+picture 96x96 patches (2304 rows): 2234 MiB of MemAvailable gone; CUDA ledger 1593 MiB, peak 1593 MiB
+picture 128x128 patches (4096 rows): 2339 MiB of MemAvailable gone; CUDA ledger 1593 MiB, peak 1593 MiB
+16 frame pairs of 32x28 patches: 2338 MiB of MemAvailable gone; CUDA ledger 1593 MiB, peak 1593 MiB
+rows of the largest request: 2500 MiB of MemAvailable gone; CUDA ledger 1753 MiB, peak 1753 MiB
+tower: counted 1561 MiB, took 1948 MiB at load, 2500 MiB after the calls (lowest point 2500 MiB under the start)
