@@ -1,0 +1,3 @@
+ERROR: ABBA pair 0 did not beat base in both mirrored arms
+ERROR: mean speedup -0.03% does not exceed noise/min floor 0.50%
+FAIL perf-receipt (2 error(s))

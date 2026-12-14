@@ -1,0 +1,6 @@
+### Performance Receipt (`843d8e8442284c14`)
+- Claim: Qwen4-35B-A3B TFQ decodes on one GB10 at main's speed or faster with identical tokens.
+- Base `bf6ef5563698` vs Head `b6e35fbb377d` | Chip: `gb10` (`linux/aarch64`) | Checkpoint: `TensorFold/Qwen4-35B-A3B-TFQ-2.00@e452f940f11c5677dfee0d6f965bfe1f5e83544d`
+- Speedup: **-0.03%** (`15.079 -> 15.075 tok/s`, base-vs-base noise `0.05%`, order `base,head,head,base`)
+- Exactness hash: `62f0947e47990760335098ce1cae8ef68b18bfeb2c895d675663cc442548606c` | Receipt hash: `843d8e8442284c142892933dad3c29389f4026aa19e8542c2bbe1ac20929c4b8`
+

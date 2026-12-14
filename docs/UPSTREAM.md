@@ -71,8 +71,8 @@ Work that is missing rather than extra:
   asks for an FP64 reference per projection class before such a kernel lands.
 - **Shared-path receipts.** Two edits change kernels other families run: the TFQ6 word loads and narrow one-row
   experts splitting gate and up into their own blocks. Kernel-level hashes and times against main are in the PR
-  1 and 2 receipts below. Token hashes and decode speed on a served TFQ6 family still need a Qwen4-35B-A3B TFQ
-  pack: the smallest, `TensorFold/Qwen4-35B-A3B-TFQ-2.00` at `e452f940`, is 34.0 GB and none is on the bench node.
+  1 and 2 receipts below. Served on one GB10, Qwen4-35B-A3B's
+  `TFQ-2.00` pack gives the same tokens on main and on PR 2 at the same decode speed; see below.
 
 ## The series
 
@@ -87,19 +87,19 @@ estimates from the source commits, after the clean-up above.
 | 4 | MoE: Faster group-limited routing for a few rows on CUDA | main | 25 | 103 |
 | 5 | TFQ6: Faster MoE experts for several streams on CUDA | 2 | 167 | 117 |
 | 6 | Server: Test Ling-3.2-flash reasoning and tool calls | main | 249 | |
-| 7 | Ling-3.2-flash: Read the model's config and find its MTP layer | #2340 | 182 | |
-| 8 | Ling-3.2-flash: Load TFQ6 packs on CUDA | 7 | 587 | |
-| 9 | Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s | 8 | 186 | |
-| 10 | Ling-3.2-flash: Faster drafted decode on CUDA | 1, 2, 4, 9 | 51 | |
-| 11 | Ling-3.2-flash: Add the MTP drafter | 10 | 405 | |
+| 7 | Ling-3.2-flash: Read the model's config and find its MTP layer | #2340 | 187 | |
+| 8 | Ling-3.2-flash: Load TFQ6 packs on CUDA | 7 | 584 | |
+| 9 | Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s | 8 | 184 | |
+| 10 | Ling-3.2-flash: Faster drafted decode on CUDA | 1, 2, 4, 9 | 846 with 1, 2 and 4 | 734 with 1, 2 and 4 |
+| 11 | Ling-3.2-flash: Add the MTP drafter | 10 | 394 | |
 | 12 | Ling-3.2-flash: Faster long context on CUDA | 3, 11 | 271 | 297 |
-| 13 | Ling-3.2-flash: Add the 1M context window | 12 | 578 | |
-| 14 | Ling-3.2-flash: Faster decode with several streams | 5, 13 | 479 | 117 |
-| 15 | Ling-3.2-flash: Keep each conversation's cache with many agents | 14 | 214 | |
-| 16 | Add vision capability to Ling-3.2-flash on CUDA | 15 | 461 | |
-| 17 | Ling-3.2-flash: Images and video on the server | 16 | 666 | 20 |
+| 13 | Ling-3.2-flash: Add the 1M context window | 12 | 584 | |
+| 14 | Ling-3.2-flash: Faster decode with several streams | 5, 13 | 478 | 117 |
+| 15 | Ling-3.2-flash: Keep each conversation's cache with many agents | 14 | 211 | |
+| 16 | Add vision capability to Ling-3.2-flash on CUDA | 15 | 591 | 20 |
+| 17 | Ling-3.2-flash: Images and video on the server | 16 | 534 | |
 
-Rows 1, 2 and 7-11 are cut and measured; PR 7 also adds the 266-line config fixture. The split latent cache
+Rows 7-17 are the re-cut heads of 15 December (see "Re-cut of 7-17" below); rows 1, 2 and 7-11 are cut and measured; PR 7 also adds the 266-line config fixture. The split latent cache
 (`TF_LING_KV_SPLIT`, ~240 lines) goes in with 13, and the MTP layer's draft window moves from 11 to 12.
 
 ### Files by PR
@@ -205,6 +205,26 @@ Checked and fixed on 15 December:
 | Experts 2048 x 1536, four rows | 586.14 | 584.01 | 584.80 |
 | Dense 2048 x 2048, rate 8 | 12.12 | 12.10 | 12.17 |
 
+Served check on Qwen4-35B-A3B, 15 December, on gx10 in `qwen4spark-zig:0.17.0`, logs in
+`results/upstream/pr1-2/qwen4/`:
+
+- **Pack.** `TensorFold/Qwen4-35B-A3B-TFQ-2.00` at `e452f940`, one GB10, `--context 32768`, prompt cache off. The
+  pack has no tokenizer of its own, so both builds read the pinned release tokenizer from the Qwen4Spark pack.
+  Main's server turns the MTP head off for this pack (`Qwen4PathDoesNotFit`), so drafting means copied drafts only.
+- **Tokens.** Six short prompts, greedy, thinking off, 192 tokens, plain and with drafting on, on three servers of
+  each build in the order main, PR, PR, main, main, PR. All 72 replies give the same token hash for each
+  prompt on both builds.
+- **Receipt tool.** `tools/perf_receipt.py`, one ABBA block each, plain and drafting on. Its 4 prompts
+  give equal token hashes on both builds, and its long logprobs prompt is skipped on both, as in the Qwen4 receipt on main. With drafting on its 4 prompts also hash the same, and a drafted reply equals its plain one. Its verifier fails only
+  on speed: the PR claims no gain on this model, and the mean moved -0.07%.
+
+| Decode, tokens a second | main | this PR |
+| --- | --- | --- |
+| Six prompts, plain, mean of three servers | 14.99 (14.87-15.09) | 15.25 (15.07-15.59) |
+| Six prompts, drafting on, mean of three servers | 14.94 (14.88-14.99) | 15.14 (14.97-15.48) |
+| `perf_receipt.py`, plain | 15.11 | 15.10 |
+| `perf_receipt.py`, drafting on | 15.08 | 15.07 |
+
 Changes made while cutting, against the tested heads:
 
 - `tfq6.cu` would have reached 617 lines. The rows kernels moved into `tfq6_rows.cuh`, included where the
@@ -288,6 +308,30 @@ Owed before 7-11 open:
 - The recipe doc for Ling-3.2-flash; it now lands with 13, once 1M is in.
 - A decision on `TF_LING_PAIR_ROWS`.
 - PR 4's own branch, then the rebase of 10 onto it.
+
+## Re-cut of 7-17
+
+On 15 December every commit of 7-17 was rebuilt from its own snapshot with the fixes below applied
+(`tools/upstream/recut717.py`, rules in the script; `extra717.py` adds the contract records). Each fix lands in the
+commit that introduced the fault, so later commits carry it without conflicts. Authors and dates are kept; the old
+heads are saved as `refs/up-ling-old/7` to `17`.
+
+- **7.** `weights.open` assigned the found MTP layer to a constant, so 7 did not compile; it is a `var` now. 7 also
+  added `bailing_moe_v3_vl` to the prompt-cache row of `profile.zig`, which broke `cuda_keep_others_test` on 8-11
+  (23 names against 22 families); the test now counts the model types a family also opens.
+- **10.** The PR 1 cherry-pick listed main's `ernie5_5-tfq6` command, whose file #2340's base lacks; the line is gone,
+  so `compile-cuda-tests` and the runners build. The PR 4 cherry-pick now carries PR 4's one-line comment and its
+  `zig fmt` layout of `moe_glue.zig`.
+- **11.** `mtp.zig` no longer sets the YaRN and split fields, and `kept.zig` counts rows below `at` directly; 13 adds
+  both back with the fields. `kept.zig` lost a mangled comment.
+- **17 split.** MRoPE in the MLA layers moved into 16: `ling_rope3.cu`, its image, `ops.rope3`, the state fields,
+  `turn` in `block_mla.zig` and the kernel's check in `tests/ling_vision_more.zig`, run by `tf-ling-vision`. 16 is
+  591 Zig lines, 17 is 534; no PR 18 is needed. 16's `ling_vision_main.zig` also takes 17's `zig fmt` fix.
+- **Comments.** Every multi-line comment 7-11 added became one line within 120 columns, and `native.zig`'s first
+  line was shortened. Read the joined lines in the script's `COMMENTS` table.
+
+Local lint of each new head, no build: `lean_check.py` counts 44 problems on every head from 7 to 17, as on #2340;
+`zig fmt --check` and `zig ast-check` are clean on each PR's own Zig files, and no touched file passes 600 lines.
 
 ## Branches 12 to 17
 
@@ -554,8 +598,8 @@ that pick the same expert share one decode of its weights, with every row keepin
   with NaN and infinities in the input. Every row equals its own one-row launch, and a control that reads the
   next row's picks goes red.
 - **Other families.** Qwen4-35B-A3B's experts are narrow, so its one-row decode takes the split gate and up. On a
-  GB10 their outputs hash as on main, and one row of experts at its width runs 9% faster. Several rows that
-  share a launch run main's batched kernels as before.
+  GB10 their outputs hash as on main, and one row of experts at its width runs 9% faster. Served, the model gives
+  the same tokens as on main at the same decode speed, about 15 tokens a second.
 - **Checks.** As for PR 1.
 
 <details><summary>Receipts</summary>
@@ -567,6 +611,17 @@ GB10, CUDA 13.0 kernels, the kernels and tests of `b6e35fbb3`.
 - **Limits.** `moe_gu_half` 80 registers, `moe_gu_finish` 30-32, `moe_gu_group` 110-128 and `moe_down_group`
   106-128 across the five SMs; nvcc 13.3 compiles the same registers and shared bytes.
 - **Hashes.** All 64 `tfq6-bytes` hashes equal main `bf6ef5563`'s in each of five runs.
+- **Serving.** `TensorFold/Qwen4-35B-A3B-TFQ-2.00` at `e452f940` on one GB10, greedy with thinking
+  off, three servers of main and of this PR in turn. All 72 replies hash the same on both, plain and
+  with drafting on. The repo's `perf_receipt.py` also finds equal token hashes; it fails only on the
+  speed gain, which this PR does not claim for Qwen4.
+
+| Decode, tokens a second | main | this PR |
+| --- | --- | --- |
+| Six prompts, plain, mean of three servers | 14.99 (14.87-15.09) | 15.25 (15.07-15.59) |
+| Six prompts, drafting on, mean of three servers | 14.94 (14.88-14.99) | 15.14 (14.97-15.48) |
+| `perf_receipt.py`, plain | 15.11 | 15.10 |
+| `perf_receipt.py`, drafting on | 15.08 | 15.07 |
 
 | One launch, us, median of five alternating runs | main | this PR |
 | --- | --- | --- |
