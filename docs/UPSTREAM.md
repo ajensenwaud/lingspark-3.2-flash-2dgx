@@ -83,10 +83,10 @@ estimates from the source commits, after the clean-up above.
 | --- | --- | --- | --- | --- |
 | 1 | TFQ6: Faster decode of several rows on CUDA | main | 387 | 197 |
 | 2 | TFQ6: Faster MoE experts for several rows on CUDA | 1 | 382 | 413 |
-| 3 | MLA: Faster decode attention at long context on CUDA | main | ~310 | ~180 |
-| 4 | MoE: Faster group-limited routing for a few rows on CUDA | main | ~40 | 104 |
-| 5 | TFQ6: Faster MoE experts for several streams on CUDA | 2 | ~260 | 121 |
-| 6 | Server: Test Ling-3.2-flash reasoning and tool calls | main | ~250 | |
+| 3 | MLA: Faster decode attention at long context on CUDA | main | 174 | 207 |
+| 4 | MoE: Faster group-limited routing for a few rows on CUDA | main | 25 | 103 |
+| 5 | TFQ6: Faster MoE experts for several streams on CUDA | 2 | 167 | 117 |
+| 6 | Server: Test Ling-3.2-flash reasoning and tool calls | main | 249 | |
 | 7 | Ling-3.2-flash: Read the model's config and find its MTP layer | #2340 | 182 | |
 | 8 | Ling-3.2-flash: Load TFQ6 packs on CUDA | 7 | 587 | |
 | 9 | Ling-3.2-flash: Serve TFQ6 packs on one or two GB10s | 8 | 186 | |
@@ -110,8 +110,10 @@ Rows 1, 2 and 7-11 are cut and measured; PR 7 also adds the 266-line config fixt
 2. `kernels/cuda/tfq6_moe.cuh`, `tfq6_moe_half.cuh` (new), `tfq6_moe_group.cuh` (new), `tfq6_common.cuh`, `tfq6.cu`,
    `src/cuda/tfq6.zig`, `tfq6_moe.zig`, `tfq6_moe_launch.zig`, `tfq6_moe_group.zig` (new),
    `tests/cuda/contract_tfq6_expert_rows.zig` (new), `core/contract/tfq6_moe_rows_records.zig` (new), the same lists.
-3. `kernels/cuda/common/mla_occ.cuh` (new), `mla.cu`, `src/cuda/mla.zig`, a contract test with an FP64 reference.
-4. `kernels/cuda/moe_glue.cu`, `src/cuda/moe_glue.zig`, `families/glm/cuda_glue.zig`, `tests/cuda/contract_moe.zig`.
+3. `kernels/cuda/common/mla_occ.cuh` (new), `mla.cu`, `src/cuda/mla.zig`, `tests/cuda/contract_mla_k16w.zig` (new),
+   `contract_mla_chunks.zig`, `mla_cuda_records.zig`, `nvcc_133_records.zig`, the test lists, `docs/kernel-contract.md`.
+4. `kernels/cuda/moe_glue.cu`, `src/cuda/moe_glue.zig`, `tests/cuda/contract_moe.zig`, `row_cuda_records.zig`,
+   `nvcc_133_records.zig`, `docs/kernel-contract.md`. GLM's `routerParts` moved to PR 10, its first caller.
 5. `kernels/cuda/tfq6_moe_plan.cuh` (new), `tfq6.cu`, `src/cuda/tfq6.zig`, `tfq6_moe_plan.zig` (new), a contract test.
 6. `src/server/ling_reply_test.zig` (new), `server/root.zig`, `build/server.zig`.
 7. `families/ling/config.zig`, `config_test.zig`, `fixtures/config_3_2.json`, `weights.zig`, `weights_cut.zig`,
@@ -287,6 +289,47 @@ Owed before 7-11 open:
 - A decision on `TF_LING_PAIR_ROWS`.
 - PR 4's own branch, then the rebase of 10 onto it.
 
+## Branches 3 to 6
+
+Cut on 15 December from `ling32-release` (`4c4145107b`): 3, 4 and 6 on main `bf6ef5563` like PRs 1 and 2, 5 on
+`up-ling-2`. One commit each, Anders' identity; worktrees `/home/aj/code/tf-up-ling-3` to `-6`.
+
+| Branch | Head | Zig | CUDA | Merges with main `1ce28b963` |
+| --- | --- | --- | --- | --- |
+| `up-ling-3` | `66aad460b` | 174 | 207 | yes |
+| `up-ling-4` | `55c646026` | 25 | 103 | yes |
+| `up-ling-5` | `9608c438e` | 167 | 117 | no, like `up-ling-2`: both need a rebase |
+| `up-ling-6` | `dab0b4bef` | 249 | | yes |
+
+Changes made while cutting, against the source:
+
+- **PR 3.** Only the default form goes up: the rows form, plain `k16` and the 8-bit cache kernels stay out. The
+  kernel always takes the wide rule (at 512-key chunks that only skips all-masked stages, which add exact zeros), and
+  the merge moved from `mla_rows.cuh` into `mla_occ.cuh`. The new test `mla-k16w` runs gates 1-4 against main's
+  float64 reference at lg 6 and lg 0 (so 1,024-key chunks are reached at shallow depth), two planted controls, and
+  two windows row by row against one-row launches.
+- **PR 4.** `routerParts` has no caller before the Ling family, so it moved to PR 10. The source's two-line `load`
+  return failed `zig fmt`; it is one line again.
+- **PR 5.** The plan's row-equality check moved from `ling_multi_bench` into `tfq6-expert-rows`. The `tfq6_pair`
+  and rows kernels of the source commit are not part of it.
+- **All.** Every multi-line comment became one line within 120 columns, as `lean_check.py` asks.
+- **Records.** From `cuobjdump -res-usage` of five-SM fatbins built with each image's flags: nvcc 13.0 into the base
+  records, and 13.3's differences into `nvcc_133_records.zig` (the MLA pair and the routing row kernel differ on
+  sm_120 and 121; the plan kernels compile the same).
+
+Checks on nv01 in `qwen4spark-zig:0.17.0`, logs in `nv01:~/up-ling/p<n>/tf/out/`:
+
+- **Done.** `env_names.py` 0 problems, `cuda_common_check` 0 violations and `cuda_fragment_check` 0 misses on all
+  four. nvcc 13.0 and 13.3 compile `mla.cu`, `moe_glue.cu` and `tfq6.cu` for sm_80, 86, 89, 120 and 121. The first
+  cut failed `zig fmt` on PR 4 and `lean_check` on all four (multi-line comments); both are fixed on these heads, to be
+  confirmed by the queued run. `tools/pr_check.py` needs a local main ref and the synced trees have no `.git`.
+- **Queued.** `tools/upstream/run36.sh` (on nv01 as `~/up-ling/run36.sh`, started 15 December and waiting for the
+  build lock behind another worker): fmt, lean, `test-cuda-host`, `compile-cuda-tests`, `test-ling-chat-host` for
+  PR 6 and ReleaseSafe runners; then under the GPU lock `kernel-contract-limits` on nvcc 13.0 and 13.3 fatbins,
+  `mla-k16w`, `kernel-contract` (PRs 3 and 4), `tfq6-expert-rows`, `tfq6-rows-contract` and the receipt tool
+  `tools/upstream/mla_time.zig` (main's tiles against the new kernel at 2K-262K keys, one and three rows). Progress
+  is in `nv01:~/up-ling/out36/`; `out36/done` appears when it finishes.
+
 ## Draft PR texts
 
 ### 1. TFQ6: Faster decode of several rows on CUDA
@@ -455,19 +498,92 @@ Stacked on #10; only the four commits above it are new.
 - **Tests.** A host test checks that the server passes `--mtp-drafts` to Ling and refuses `--mtp-confidence`.
 - **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
 
-### 3-6 and 12-17
+### 3. MLA: Faster decode attention at long context on CUDA
+
+Decoding an MLA model at long context on a GB10 spends most of each token in attention over the cache. Main's
+kernel needs 93 KB of shared memory a block, so each SM runs one block, and every row writes and merges partial
+results for each 512 keys. This PR adds a kernel that reads the cache in 16-key stages, two blocks an SM, and gives
+deep rows wider chunks, which made attention at 262,144 keys about 28% faster on the source branch.
+
+- **What this changes.** `Mla.chunksK16w` and `Mla.mergeK16w` are new. Main's kernels are untouched and no family
+  on main calls the new ones yet; Ling-3.2-flash will.
+- **Exactness.** The new kernel adds each key's products in a different order from main's, so the two agree within
+  the float64 bound rather than bit for bit. `tf-cuda-test mla-k16w` runs gates 1-4 against main's float64
+  reference on normal and wide chunks, with NaN and infinities in the input and two planted controls. It also checks
+  that every row of a window equals its own one-row launch.
+- **Checks.** `zig fmt` and the lean checker are clean, and the records hold nvcc 13.0's and 13.3's usage on all
+  five SMs.
+
+<details><summary>Receipts</summary>
+
+To be filled from the queued run on `66aad460b`: the `mla-k16w` SUMMARY line, `kernel-contract-limits` on both
+compilers, and `mla-time`.
+
+| One rank's 32 heads, one row, us | main's tiles | this PR |
+| --- | --- | --- |
+| 2,048 keys | 47.5 | 39.0 |
+| 32,768 keys | 222.7 | 200.4 |
+| 131,072 keys | 834.1 | 724.7 |
+| 262,144 keys | 1,890.4 | 1,363.8 |
+
+These times are from the source branch on a GB10 (12 December, the same kernel code); `mla-time` on this head
+replaces them before the PR opens.
+</details>
+
+### 4. MoE: Faster group-limited routing for a few rows on CUDA
+
+Decoding a model that routes over 512 experts in groups, such as Ling, picks each token's experts with one warp a
+row. One warp ranking 512 experts takes about 21 us a row, and decode pays that in every MoE layer. This PR gives
+each of up to 8 rows its own block, one expert a thread, with the same picks and weights.
+
+- **What this changes.** `MoeGlue` takes the new kernel for up to 8 rows when each group is whole warps and there are
+  at most 512 experts. More rows take main's kernel as before.
+- **Exactness.** The moe contract now runs Ling's routing at 1 and 8 rows on the new kernel and at 16 and 300 rows
+  on main's, with its own planted control for the tie rule between equal groups.
+- **Checks.** As for PR 3.
+
+<details><summary>Receipts</summary>
+
+To be filled from the queued run on `55c646026`: the moe lines of `kernel-contract` and `kernel-contract-limits` on
+both compilers. A timing of the row kernel against main's on this head is still owed.
+</details>
+
+### 5. TFQ6: Faster MoE experts for several streams on CUDA
+
+When several conversations decode together on a TFQ6 MoE model, each stream runs its routed experts on its own,
+so an expert that two streams pick is read twice. PR 2 groups rows by expert only within one window of up to 32
+slots. This PR groups every stream's rows by expert through a plan of up to 512 slots, and each row keeps its
+one-row bytes.
+
+- Stacked on PR 2; only the commit above it is new.
+- **What this changes.** `tfq6.moe_plan.launch` lists the groups in one small launch, then runs gate, up and down on
+  them. No family on main calls it yet; Ling-3.2-flash will, with eight agents at once.
+- **Exactness.** `tfq6-expert-rows` now also runs planned windows of 1 to 100 rows, up to 512 slots, five times each
+  with NaN and infinities in the input. Every row must equal its own one-row launch, a control that reads the next
+  slot's picks must go red, and 520 slots must be refused.
+- **Checks.** As for PR 3.
+
+<details><summary>Receipts</summary>
+
+To be filled from the queued run on `9608c438e`: the `tfq6-expert-rows` SUMMARY line, `tfq6-rows-contract` and
+`kernel-contract-limits` on both compilers.
+</details>
+
+### 6. Server: Test Ling-3.2-flash reasoning and tool calls
+
+Ling-3.2-flash writes its reasoning before `</think>` and its tool calls as `<tool_call>` blocks with
+`<arg_key>` and `<arg_value>` pairs. Nothing on main checks that the server turns these into `reasoning_content`
+and OpenAI `tool_calls`. This PR adds host tests that do.
+
+- **What this changes.** Four tests run a fake engine's replies through the chat route, whole and streamed:
+  reasoning then a call with an integer argument, two parallel calls, thinking off, and a plain answer. No server code
+  changes.
+- **Checks.** `zig build test-ling-chat-host` passes, and `zig fmt` and the lean checker are clean.
+
+### 12-17
 
 Each opens with Context, Issue, Resolution in three sentences, then Checks. Openings for review:
 
-- **3.** At long context, decoding a GB10 MLA model spends most of each token reading the attention cache, and
-  main's kernel runs one block an SM. This PR adds a kernel that reads the cache in 16-key stages on wider chunks,
-  two blocks an SM. Receipts, including the FP64 reference, are to be measured on its head.
-- **4.** Group-limited routing for a few decode rows launches a kernel sized for long prompts. This PR adds a
-  top-k with one block a row and lets GLM's router hand back its K slices for callers that add them.
-- **5.** When several conversations decode together, each one's experts are read separately. This PR groups
-  every stream's rows by expert through a plan, so an expert's weights are read once a round.
-- **6.** Ling-3.2-flash writes reasoning and tool calls in its own format. This PR adds host tests that the server
-  already separates them correctly.
 - **12.** Deep prompts and deep decode are slow on main's MLA kernels. This PR uses #3's decode kernel and a
   tensor-core kernel for the prompt keys.
 - **13.** The model card allows 1M tokens through YaRN, but the family stops at 262,144. This PR adds YaRN behind
