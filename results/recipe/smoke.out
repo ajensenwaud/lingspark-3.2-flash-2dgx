@@ -1,0 +1,99 @@
+12:29:19 smoke: image lingspark32:c9c456b52ac6-video
+12:29:20 FAIL: nv01 has no lingspark32:c9c456b52ac6-video
+12:29:20 SMOKE-DONE
+15:54:16 smoke: image lingspark32:c9c456b52ac6-video
+15:54:17 copying lingspark32:c9c456b52ac6-video from nv01: waiting for both GPU locks
+Loaded image: lingspark32:c9c456b52ac6-video
+Loaded image: lingspark32:c9c456b52ac6-video
+16:00:22 FAIL: could not copy lingspark32:c9c456b52ac6-video (a lock was busy?)
+16:00:22 SMOKE-DONE
+18:00:49 smoke: image lingspark32:93f203a8ceb5-video
+18:00:49 copying lingspark32:93f203a8ceb5-video from nv01: waiting for both GPU locks
+Loaded image: lingspark32:93f203a8ceb5-video
+Loaded image: lingspark32:93f203a8ceb5-video
+18:05:06 FAIL: could not copy lingspark32:93f203a8ceb5-video (a lock was busy?)
+18:05:06 SMOKE-DONE
+19:28:41 smoke: image lingspark32:93f203a8ceb5-video
+19:28:41 copying lingspark32:93f203a8ceb5-video from nv01: waiting for both GPU locks
+Loaded image: lingspark32:93f203a8ceb5-video
+19:33:29 FAIL: could not copy lingspark32:93f203a8ceb5-video (a lock was busy?)
+19:33:29 SMOKE-DONE
+19:34:36 smoke: image lingspark32:93f203a8ceb5-video
+19:34:37 copying lingspark32:93f203a8ceb5-video from nv01: waiting for both GPU locks
+19:37:37 FAIL: could not copy lingspark32:93f203a8ceb5-video (a lock was busy?)
+19:37:37 SMOKE-DONE
+19:38:21 smoke: image lingspark32:93f203a8ceb5-video
+19:38:22 copying lingspark32:93f203a8ceb5-video from nv01: waiting for both GPU locks
+19:38:54 SMOKE-DONE
+19:38:55 smoke: image lingspark32:93f203a8ceb5-video
+19:38:56 image lingspark32:93f203a8ceb5-video on both nodes
+19:38:56 1m: waiting for both GPU locks (try 1)
+Loaded image: lingspark32:93f203a8ceb5-video
+[19:40:58 start.sh] SHAPE=1m: context 1048576, 1 stream(s); rank 1 on 10.100.240.2
+[19:40:58 start.sh] rank 0 here, :8888
+[19:40:58 start.sh] loading (about 4 min): docker logs -f lingspark32
+[19:45:02 start.sh] up after 245 s
+[19:45:03 start.sh] warm-up: HTTP 200 in 0.6 s
+[19:45:03 start.sh] serving Ling-3.2-flash (1m) at http://gx10:8888/v1
+19:45:03 1m reply: Paris
+19:45:03 1m PASS
+[19:45:05 stop.sh] stopped rank 0 (log logs/lingspark32-20261214-194503.log)
+[19:45:06 stop.sh] stopped rank 1 on 10.100.240.2 (log logs/lingspark32-follow-20261214-194503.log)
+[19:45:06 stop.sh] stopped
+19:45:06 1m stopped: 0 container(s) left here
+19:45:06 8x128k: waiting for both GPU locks (try 1)
+[19:45:08 start.sh] SHAPE=8x128k: context 131072, 8 stream(s); rank 1 on 10.100.240.2
+[19:45:08 start.sh] rank 0 here, :8888
+[19:45:08 start.sh] loading (about 4 min): docker logs -f lingspark32
+kex_exchange_identification: read: Connection reset by peer
+Connection reset by 10.100.240.2 port 22
+info: the CUDA host reads 111.51 GiB free
+info: the CUDA host reads 111.49 GiB free
+info: rank 1: liveness line to rank 0 connected after 1 tries
+info: rank 1: NCCL id e61cc52b taken
+info: ling: kept states leave their cache rows in their slot
+info: the CUDA host reads 111.51 GiB free
+info: the CUDA host reads 111.49 GiB free
+info: rank 1: liveness line to rank 0 connected after 1 tries
+info: rank 1: NCCL id e61cc52b taken
+info: ling: kept states leave their cache rows in their slot
+[19:46:36 stop.sh] stopped rank 0 (log logs/lingspark32-20261214-194635.log)
+[19:46:37 stop.sh] stopped rank 1 on 10.100.240.2 (log logs/lingspark32-follow-20261214-194635.log)
+[19:46:37 stop.sh] stopped
+[19:46:37 start.sh] error: rank 1 exited
+19:46:37 8x128k: start.sh failed (rc 1)
+19:46:37 8x128k FAIL: the serve did not start
+[19:46:37 stop.sh] stopped
+19:46:37 8x128k stopped: 0 container(s) left here
+19:46:37 verdict: FAIL
+19:46:37 SMOKE-DONE
+19:54:39 smoke: image lingspark32:93f203a8ceb5-video
+19:54:40 image lingspark32:93f203a8ceb5-video on both nodes
+19:54:40 1m: waiting for both GPU locks (try 1)
+[19:54:42 start.sh] SHAPE=1m: context 1048576, 1 stream(s); rank 1 on 10.100.240.2
+[19:54:42 start.sh] rank 0 here, :8888
+[19:54:42 start.sh] loading (about 4 min): docker logs -f lingspark32
+[19:58:46 start.sh] up after 245 s
+[19:58:46 start.sh] warm-up: HTTP 200 in 0.6 s
+[19:58:46 start.sh] serving Ling-3.2-flash (1m) at http://gx10:8888/v1
+19:58:47 1m reply: Paris
+19:58:47 1m PASS
+[19:58:49 stop.sh] stopped rank 0 (log logs/lingspark32-20261214-195847.log)
+[19:58:50 stop.sh] stopped rank 1 on 10.100.240.2 (log logs/lingspark32-follow-20261214-195847.log)
+[19:58:50 stop.sh] stopped
+19:58:50 1m stopped: 0 container(s) left here
+19:58:50 8x128k: waiting for both GPU locks (try 1)
+[19:58:52 start.sh] SHAPE=8x128k: context 131072, 8 stream(s); rank 1 on 10.100.240.2
+[19:58:52 start.sh] rank 0 here, :8888
+[19:58:52 start.sh] loading (about 4 min): docker logs -f lingspark32
+[20:02:56 start.sh] up after 245 s
+[20:02:56 start.sh] warm-up: HTTP 200 in 0.6 s
+[20:02:56 start.sh] serving Ling-3.2-flash (8x128k) at http://gx10:8888/v1
+20:02:57 8x128k reply: Paris
+20:02:57 8x128k PASS
+[20:02:58 stop.sh] stopped rank 0 (log logs/lingspark32-20261214-200257.log)
+[20:03:00 stop.sh] stopped rank 1 on 10.100.240.2 (log logs/lingspark32-follow-20261214-200257.log)
+[20:03:00 stop.sh] stopped
+20:03:00 8x128k stopped: 0 container(s) left here
+20:03:00 verdict: PASS
+20:03:00 SMOKE-DONE
