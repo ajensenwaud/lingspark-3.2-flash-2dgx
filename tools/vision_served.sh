@@ -23,7 +23,7 @@ mkdir -p $V/tf/zig-out/native/lib
 cp $V/lib/libtfvideo.so $V/tf/zig-out/native/lib/ || log "no video library: the clip will be skipped"
 ssh -n $P1 "mkdir -p ling32-vision/tf"
 rsync -a --delete $V/tf/zig-out/ $P1:ling32-vision/tf/zig-out/ || { log "copy to gx11 failed"; exit 1; }
-for h in localhost $P1; do ssh -n $h "cp ~/ling32-exact/rank.secret ~/ling32-vision/rank.secret"; done
+cp ~/ling32-exact/rank.secret $V/rank.secret; ssh -n $P1 "cp ~/ling32-exact/rank.secret ~/ling32-vision/rank.secret"
 [ -f $V/ref/red.png ] || rsync -a $P1:ling32-vision/ref/ $V/ref/
 [ -f $V/ref/clip.mp4 ] || log "no ref/clip.mp4: the clip will be skipped"
 ls $PK/preprocessor_config.json $PK/vision/model.safetensors >> $S 2>&1 || { log "pack lacks the tower"; exit 1; }
