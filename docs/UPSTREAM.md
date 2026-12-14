@@ -228,7 +228,7 @@ Cut on 15 December from `ling32-release` (`4c4145107b`) onto #2340's head `536eb
 | `up-ling-10` | `7c8a2c3e1` | 51 of its own; 855 with PRs 1, 2 and 4 | 735 with PRs 1, 2 and 4 | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
 | `up-ling-11` | `e79bc3697` | 405 | | running when this was written; see `~/up-ling/s711/check.log` on nv01 |
 
-On #2340's head itself: lean 44, `test-cuda-host` passes, compile-cuda-tests 12/12, with 44 lean problems. No touched Zig file passes 600 lines (`slice_check.py lines`), and the stack's
+On #2340's head itself: lean 44, `test-cuda-host` passes, compile-cuda-tests 12/12. No touched Zig file passes 600 lines (`slice_check.py lines`), and the stack's
 diff carries no host names, home paths or removed `TF_LING_*` switches.
 
 Commits:
