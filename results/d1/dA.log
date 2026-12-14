@@ -1,0 +1,22 @@
+info: ling: 131584 positions, rope plain, latent cache whole, 8-bit
+RESULT ling-tp prompt: 131072 ids from 0 in 79478.0 ms
+RESULT ling-tp verify of 1 rows: median 12.92 ms, mean 12.94, p10 12.83, p90 13.04 over 32
+RESULT ling-tp windows of 1: every row's logits and draws sha256 b1118146a6a24678
+RESULT ling-tp world 1: 131072 prompt ids, 40 greedy rows; tokens { 93218, 360, 78645, 10684, 90731, 26077, 26077, 122123, 13334, 1229, 1229, 58970, 58970, 58970, 58970, 1229 }
+RESULT ling-tp prompt: 131072 ids from 0 in 80536.7 ms
+RESULT ling-tp verify of 3 rows: median 16.16 ms, mean 16.26, p10 15.84, p90 16.76 over 32
+RESULT ling-tp windows of 3: every row's logits and draws sha256 199b05097a537755
+RESULT ling-tp world 1: 131072 prompt ids, 40 greedy rows; tokens { 93218, 360, 78645, 10684, 90731, 26077, 26077, 122123, 13334, 1229, 1229, 58970, 58970, 58970, 58970, 1229 }
+RESULT ling-tp prompt: 131072 ids from 0 in 79650.0 ms
+RESULT ling-tp verify of 5 rows: median 22.01 ms, mean 21.88, p10 21.16, p90 22.65 over 32
+RESULT ling-tp windows of 5: every row's logits and draws sha256 c83a0c35aef7de63
+RESULT ling-tp world 1: 131072 prompt ids, 40 greedy rows; tokens { 93218, 360, 78645, 10684, 90731, 26077, 26077, 122123, 13334, 1229, 1229, 58970, 58970, 58970, 58970, 1229 }
+RESULT ling-tp prompt: 131072 ids from 0 in 79406.1 ms
+RESULT ling-tp verify of 7 rows: median 25.11 ms, mean 25.02, p10 24.48, p90 25.56 over 32
+RESULT ling-tp windows of 7: every row's logits and draws sha256 f198d68bbfb7e4dc
+RESULT ling-tp world 1: 131072 prompt ids, 40 greedy rows; tokens { 93218, 360, 78645, 10684, 90731, 26077, 26077, 122123, 13334, 1229, 1229, 58970, 58970, 58970, 58970, 1229 }
+RESULT ling-tp prompt: 131072 ids from 0 in 79121.9 ms
+RESULT ling-tp verify of 9 rows: median 34.35 ms, mean 34.26, p10 33.64, p90 35.02 over 32
+RESULT ling-tp windows of 9: every row's logits and draws sha256 d68990b9f381e00f
+RESULT ling-tp world 1: 131072 prompt ids, 40 greedy rows; tokens { 93218, 360, 78645, 10684, 90731, 26077, 26077, 122123, 13334, 1229, 1229, 58970, 58970, 58970, 58970, 1229 }
+PASS ling-tp world 1: rows saved in /w/out/dA.bin
