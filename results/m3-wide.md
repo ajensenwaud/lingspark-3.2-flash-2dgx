@@ -62,7 +62,8 @@ Microseconds a launch, rows kernel against wide:
   matrices (`results/m3/ling-wide-bench.log`).
 - `ling-multi-bench`: every planned expert row equals its one-row launch, now to 64 rows
   (`results/m3/ling-multi-bench.log`).
-- Host tests (`test-ling test-ling-host test-environment-host`): HOST_RESULT.
+- Host tests (`test-ling test-ling-host test-environment-host`) and the final build were still running on nv01
+  when this was written (`nv01:~/ling32-wide/host.log`, `build2.log`). The same job copies the binary to gx10.
 
 ## Two-node test (ready, not started)
 
