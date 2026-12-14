@@ -1,0 +1,20 @@
+BENCH multi experts streams 1 rows a stream 1 (1 rows): distinct 8.0 (19.7 MB, floor 93.7 us), wide 118.5 us, plan 131.9 us; plan == one row: true
+BENCH multi experts streams 2 rows a stream 1 (2 rows): distinct 15.9 (39.1 MB, floor 186.2 us), wide 225.7 us, plan 225.2 us; plan == one row: true
+BENCH multi experts streams 4 rows a stream 1 (4 rows): distinct 31.3 (76.8 MB, floor 365.9 us), wide 390.3 us, plan 391.8 us; plan == one row: true
+BENCH multi experts streams 8 rows a stream 1 (8 rows): distinct 60.6 (148.9 MB, floor 709.0 us), wide 717.0 us, plan 714.0 us; plan == one row: true
+BENCH multi experts streams 1 rows a stream 3 (3 rows): distinct 17.9 (44.0 MB, floor 209.6 us), wide 260.8 us, plan 246.1 us; plan == one row: true
+BENCH multi experts streams 2 rows a stream 3 (6 rows): distinct 35.5 (87.4 MB, floor 416.0 us), wide 495.8 us, plan 454.3 us; plan == one row: true
+BENCH multi experts streams 4 rows a stream 3 (12 rows): distinct 68.1 (167.5 MB, floor 797.6 us), wide 943.8 us, plan 829.2 us; plan == one row: true
+BENCH multi experts streams 8 rows a stream 3 (24 rows): distinct 127.0 (312.2 MB, floor 1486.8 us), wide 1837.0 us, plan 1491.0 us; plan == one row: true
+BENCH multi experts streams 16 rows a stream 1 (16 rows): distinct 115.3 (283.3 MB, floor 1349.3 us), wide 1393.2 us, plan 1334.3 us; plan == one row: true
+BENCH multi experts streams 32 rows a stream 1 (32 rows): distinct 201.6 (495.6 MB, floor 2359.8 us), wide 2709.4 us, plan 2306.1 us; plan == one row: true
+BENCH multi experts streams 64 rows a stream 1 (64 rows): distinct 323.6 (795.6 MB, floor 3788.5 us), wide 5375.8 us, plan 3722.4 us; plan == one row: true
+BENCH multi dense KDA projection 4096x4096 r6 rows 1: 46.2 us
+BENCH multi dense KDA projection 4096x4096 r6 rows 2: 41.1 us
+BENCH multi dense KDA projection 4096x4096 r6 rows 4: 43.4 us
+BENCH multi dense KDA projection 4096x4096 r6 rows 8: 56.6 us
+BENCH multi dense KDA projection 4096x4096 r6 rows 16: 97.6 us
+BENCH multi dense KDA projection 4096x4096 r6 rows 24: 123.7 us
+BENCH multi dense KDA projection 4096x4096 r6 rows 32: 162.0 us
+BENCH multi dense KDA projection 4096x4096 r6 rows 64: 307.7 us
+PASS ling-multi-bench: every planned row equals its one-row launch

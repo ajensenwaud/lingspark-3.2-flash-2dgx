@@ -1,0 +1,55 @@
+BENCH wide KDA projections 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 1: rows kernel 38.2 us, wide 38.6 us, x378 a round: 14.42 / 14.58 ms; equal to one row: { true, true }
+BENCH wide KDA projections 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 8: rows kernel 53.7 us, wide 53.4 us, x378 a round: 20.31 / 20.19 ms; equal to one row: { true, true }
+BENCH wide KDA projections 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 16: rows kernel 94.5 us, wide 95.5 us, x378 a round: 35.72 / 36.10 ms; equal to one row: { true, true }
+BENCH wide KDA projections 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 24: rows kernel 120.1 us, wide 138.8 us, x378 a round: 45.41 / 52.48 ms; equal to one row: { true, true }
+BENCH wide KDA projections 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 32: rows kernel 159.0 us, wide 176.5 us, x378 a round: 60.10 / 66.72 ms; equal to one row: { true, true }
+BENCH wide KDA projections 4096x4096 r6 (6.3 MB, floor 30.0 us) rows 64: rows kernel 304.9 us, wide 347.9 us, x378 a round: 115.25 / 131.50 ms; equal to one row: { true, true }
+BENCH wide MLA q 6144x4096 r10 (15.7 MB, floor 74.9 us) rows 1: rows kernel 89.3 us, wide 89.0 us, x9 a round: 0.80 / 0.80 ms; equal to one row: { true, true }
+BENCH wide MLA q 6144x4096 r10 (15.7 MB, floor 74.9 us) rows 8: rows kernel 96.5 us, wide 96.6 us, x9 a round: 0.87 / 0.87 ms; equal to one row: { true, true }
+BENCH wide MLA q 6144x4096 r10 (15.7 MB, floor 74.9 us) rows 16: rows kernel 159.2 us, wide 139.2 us, x9 a round: 1.43 / 1.25 ms; equal to one row: { true, true }
+BENCH wide MLA q 6144x4096 r10 (15.7 MB, floor 74.9 us) rows 24: rows kernel 217.3 us, wide 190.1 us, x9 a round: 1.96 / 1.71 ms; equal to one row: { true, true }
+BENCH wide MLA q 6144x4096 r10 (15.7 MB, floor 74.9 us) rows 32: rows kernel 278.7 us, wide 249.7 us, x9 a round: 2.51 / 2.25 ms; equal to one row: { true, true }
+BENCH wide MLA q 6144x4096 r10 (15.7 MB, floor 74.9 us) rows 64: rows kernel 524.6 us, wide 550.6 us, x9 a round: 4.72 / 4.96 ms; equal to one row: { true, true }
+BENCH wide MLA o 4096x4096 r10 (10.5 MB, floor 49.9 us) rows 1: rows kernel 60.4 us, wide 60.5 us, x9 a round: 0.54 / 0.54 ms; equal to one row: { true, true }
+BENCH wide MLA o 4096x4096 r10 (10.5 MB, floor 49.9 us) rows 8: rows kernel 68.6 us, wide 68.5 us, x9 a round: 0.62 / 0.62 ms; equal to one row: { true, true }
+BENCH wide MLA o 4096x4096 r10 (10.5 MB, floor 49.9 us) rows 16: rows kernel 112.8 us, wide 107.8 us, x9 a round: 1.02 / 0.97 ms; equal to one row: { true, true }
+BENCH wide MLA o 4096x4096 r10 (10.5 MB, floor 49.9 us) rows 24: rows kernel 144.7 us, wide 145.5 us, x9 a round: 1.30 / 1.31 ms; equal to one row: { true, true }
+BENCH wide MLA o 4096x4096 r10 (10.5 MB, floor 49.9 us) rows 32: rows kernel 187.9 us, wide 187.6 us, x9 a round: 1.69 / 1.69 ms; equal to one row: { true, true }
+BENCH wide MLA o 4096x4096 r10 (10.5 MB, floor 49.9 us) rows 64: rows kernel 356.6 us, wide 365.3 us, x9 a round: 3.21 / 3.29 ms; equal to one row: { true, true }
+BENCH wide shared expert gate, up 640x4096 r10 (1.6 MB, floor 7.8 us) rows 1: rows kernel 16.4 us, wide 16.4 us, x136 a round: 2.23 / 2.23 ms; equal to one row: { true, true }
+BENCH wide shared expert gate, up 640x4096 r10 (1.6 MB, floor 7.8 us) rows 8: rows kernel 24.3 us, wide 24.3 us, x136 a round: 3.31 / 3.31 ms; equal to one row: { true, true }
+BENCH wide shared expert gate, up 640x4096 r10 (1.6 MB, floor 7.8 us) rows 16: rows kernel 26.5 us, wide 28.6 us, x136 a round: 3.60 / 3.90 ms; equal to one row: { true, true }
+BENCH wide shared expert gate, up 640x4096 r10 (1.6 MB, floor 7.8 us) rows 24: rows kernel 32.8 us, wide 38.5 us, x136 a round: 4.46 / 5.23 ms; equal to one row: { true, true }
+BENCH wide shared expert gate, up 640x4096 r10 (1.6 MB, floor 7.8 us) rows 32: rows kernel 41.1 us, wide 40.8 us, x136 a round: 5.59 / 5.55 ms; equal to one row: { true, true }
+BENCH wide shared expert gate, up 640x4096 r10 (1.6 MB, floor 7.8 us) rows 64: rows kernel 65.3 us, wide 69.7 us, x136 a round: 8.88 / 9.47 ms; equal to one row: { true, true }
+BENCH wide shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 1: rows kernel 14.6 us, wide 14.5 us, x68 a round: 0.99 / 0.99 ms; equal to one row: { true, true }
+BENCH wide shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 8: rows kernel 19.9 us, wide 19.9 us, x68 a round: 1.35 / 1.35 ms; equal to one row: { true, true }
+BENCH wide shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 16: rows kernel 25.2 us, wide 28.4 us, x68 a round: 1.71 / 1.93 ms; equal to one row: { true, true }
+BENCH wide shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 24: rows kernel 32.8 us, wide 36.4 us, x68 a round: 2.23 / 2.48 ms; equal to one row: { true, true }
+BENCH wide shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 32: rows kernel 41.0 us, wide 41.0 us, x68 a round: 2.79 / 2.79 ms; equal to one row: { true, true }
+BENCH wide shared expert down 4096x640 r10 (1.6 MB, floor 7.8 us) rows 64: rows kernel 71.9 us, wide 71.8 us, x68 a round: 4.89 / 4.88 ms; equal to one row: { true, true }
+BENCH wide dense MLP gate, up 5120x4096 r8 (10.5 MB, floor 49.9 us) rows 1: rows kernel 60.7 us, wide 61.0 us, x8 a round: 0.49 / 0.49 ms; equal to one row: { true, true }
+BENCH wide dense MLP gate, up 5120x4096 r8 (10.5 MB, floor 49.9 us) rows 8: rows kernel 81.2 us, wide 81.2 us, x8 a round: 0.65 / 0.65 ms; equal to one row: { true, true }
+BENCH wide dense MLP gate, up 5120x4096 r8 (10.5 MB, floor 49.9 us) rows 16: rows kernel 111.9 us, wide 113.5 us, x8 a round: 0.90 / 0.91 ms; equal to one row: { true, true }
+BENCH wide dense MLP gate, up 5120x4096 r8 (10.5 MB, floor 49.9 us) rows 24: rows kernel 150.8 us, wide 169.9 us, x8 a round: 1.21 / 1.36 ms; equal to one row: { true, true }
+BENCH wide dense MLP gate, up 5120x4096 r8 (10.5 MB, floor 49.9 us) rows 32: rows kernel 203.6 us, wide 237.4 us, x8 a round: 1.63 / 1.90 ms; equal to one row: { true, true }
+BENCH wide dense MLP gate, up 5120x4096 r8 (10.5 MB, floor 49.9 us) rows 64: rows kernel 376.8 us, wide 417.8 us, x8 a round: 3.01 / 3.34 ms; equal to one row: { true, true }
+BENCH wide dense MLP down 4096x5120 r8 (10.5 MB, floor 49.9 us) rows 1: rows kernel 50.3 us, wide 50.1 us, x4 a round: 0.20 / 0.20 ms; equal to one row: { true, true }
+BENCH wide dense MLP down 4096x5120 r8 (10.5 MB, floor 49.9 us) rows 8: rows kernel 68.2 us, wide 67.8 us, x4 a round: 0.27 / 0.27 ms; equal to one row: { true, true }
+BENCH wide dense MLP down 4096x5120 r8 (10.5 MB, floor 49.9 us) rows 16: rows kernel 116.5 us, wide 113.2 us, x4 a round: 0.47 / 0.45 ms; equal to one row: { true, true }
+BENCH wide dense MLP down 4096x5120 r8 (10.5 MB, floor 49.9 us) rows 24: rows kernel 151.7 us, wide 174.2 us, x4 a round: 0.61 / 0.70 ms; equal to one row: { true, true }
+BENCH wide dense MLP down 4096x5120 r8 (10.5 MB, floor 49.9 us) rows 32: rows kernel 199.1 us, wide 221.0 us, x4 a round: 0.80 / 0.88 ms; equal to one row: { true, true }
+BENCH wide dense MLP down 4096x5120 r8 (10.5 MB, floor 49.9 us) rows 64: rows kernel 380.8 us, wide 439.1 us, x4 a round: 1.52 / 1.76 ms; equal to one row: { true, true }
+BENCH wide head 78592x4096 r10 (201.2 MB, floor 958.1 us) rows 1: rows kernel 1098.9 us, wide 1093.9 us, x1 a round: 1.10 / 1.09 ms; equal to one row: { true, true }
+BENCH wide head 78592x4096 r10 (201.2 MB, floor 958.1 us) rows 8: rows kernel 1132.4 us, wide 1152.4 us, x1 a round: 1.13 / 1.15 ms; equal to one row: { true, true }
+BENCH wide head 78592x4096 r10 (201.2 MB, floor 958.1 us) rows 16: rows kernel 2166.5 us, wide 1476.0 us, x1 a round: 2.17 / 1.48 ms; equal to one row: { true, true }
+BENCH wide head 78592x4096 r10 (201.2 MB, floor 958.1 us) rows 24: rows kernel 3203.5 us, wide 2059.8 us, x1 a round: 3.20 / 2.06 ms; equal to one row: { true, true }
+BENCH wide head 78592x4096 r10 (201.2 MB, floor 958.1 us) rows 32: rows kernel 4262.0 us, wide 3041.7 us, x1 a round: 4.26 / 3.04 ms; equal to one row: { true, true }
+BENCH wide head 78592x4096 r10 (201.2 MB, floor 958.1 us) rows 64: rows kernel 8482.4 us, wide 6072.6 us, x1 a round: 8.48 / 6.07 ms; equal to one row: { true, true }
+BENCH wide round projections rows 1: rows kernel 20.78 ms, wide 20.92 ms
+BENCH wide round projections rows 8: rows kernel 28.51 ms, wide 28.41 ms
+BENCH wide round projections rows 16: rows kernel 47.00 ms, wide 46.99 ms
+BENCH wide round projections rows 24: rows kernel 60.37 ms, wide 67.32 ms
+BENCH wide round projections rows 32: rows kernel 79.37 ms, wide 84.82 ms
+BENCH wide round projections rows 64: rows kernel 149.97 ms, wide 165.27 ms
+PASS ling-wide-bench: every row of the rows and wide kernels equals its one-row launch

@@ -1,0 +1,7 @@
+needle 5928-MERIDIAN-70 at char 1432231 (turn 1 holds 1687133 chars: yes), town Pellinore
+10:46:31 turn 1: sending 524039 tokens cold
+11:20:46 turn 1: prompt 524040 tokens, ttft 2027.961 s, 258.4 tok/s; decode 18.9 tok/s (512 tok), sha fb423b6370edcd18 | '# Speed summary from the notes\n\nThe notes are dominated by **exactness and qualification rules**, not by a single speed '
+11:20:47 turn 2: sending 900410 tokens in all (375858 new)
+12:06:40 turn 2: prompt 900411 tokens (~375859 new), ttft 2720.989 s, 138.1 new tok/s; decode 15.94 tok/s, sha caf796e26e61c387 | '5928-MERIDIAN-70\n\n# What the notes say about speed\n\nThe notes are dominated by exactness and qualification rules rather than a single speed story. Where speed a'
+needle: FOUND (expected 5928-MERIDIAN-70)
+12:06:51 follow-up: prompt 900961 tokens, ttft 8.805 s, decode 15.54 tok/s; second fact FOUND (expected Pellinore) | 'Pellinore.\n\nThe notes say: "the archivist who keeps the Kestrel files lives in the town of Pellinore."'
