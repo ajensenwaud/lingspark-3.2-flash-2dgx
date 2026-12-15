@@ -1,0 +1,8 @@
+23:04:45 131072: sending 124175 tokens (124175 new)
+23:09:46 131072: prompt 124176 (124176 new) ttft 289.369 s (429.1 new tok/s); plain decode 21.48 tok/s, sha 69559ae9b2f86152
+23:14:44 131072: drafted ttft 289.705 s, decode 30.36 tok/s, drafted == plain: PASS
+23:24:45 131072: request 2 plain 21.44 drafted 27.66 tok/s, drafted == plain: PASS
+23:34:45 131072: request 3 plain 21.59 drafted 26.71 tok/s, drafted == plain: PASS
+23:34:45 131072: MEAN of 3 requests plain 21.50 drafted 28.24 tok/s (drafted 26.7-30.4), drafted == plain 3/3
+needle: FOUND (expected 8920-GRANITE-23)
+23:44:29 follow-up: ttft 289.684 s; second fact FOUND (expected Wexcombe) | 'Wexcombe.\n\nThe notes state this in the OCR section: "the archivist who keeps the'

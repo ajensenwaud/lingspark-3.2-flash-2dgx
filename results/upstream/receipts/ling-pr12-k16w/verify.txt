@@ -1,0 +1,29 @@
+# verify ling-pr12-k16w, receipt 6c2b839a1fb10304
+## as CONTRIBUTING (merge base with origin/main)
+$ perf_receipt.py verify ling-pr12-k16w/perf-receipt.json --expect-base f1c412de24edd4b2d41ca656b66ffbc59aabcafc --expect-head 37b8b4146fec80339229847a9728c1c709526b33
+FAIL perf-receipt (7 error(s))
+ERROR: stale base_sha 2d6f60bd861e != expected merge-base f1c412de24ed
+ERROR: prompt 'prose_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'code_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'reasoning_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'prose_seeded' token_sha256 mismatch between base and head
+ERROR: ABBA pair 0 did not beat base in both mirrored arms
+ERROR: mean speedup -4.12% does not exceed noise/min floor 0.50%
+
+## parent PR head as base
+$ perf_receipt.py verify ling-pr12-k16w/perf-receipt.json --expect-base 2d6f60bd861eb968d6c168e3f0790792ca8e592d --expect-head 37b8b4146fec80339229847a9728c1c709526b33
+FAIL perf-receipt (6 error(s))
+ERROR: prompt 'prose_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'code_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'reasoning_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'prose_seeded' token_sha256 mismatch between base and head
+ERROR: ABBA pair 0 did not beat base in both mirrored arms
+ERROR: mean speedup -4.12% does not exceed noise/min floor 0.50%
+
+## parent PR head, --allow-no-speedup
+$ perf_receipt.py verify ling-pr12-k16w/perf-receipt.json --expect-base 2d6f60bd861eb968d6c168e3f0790792ca8e592d --expect-head 37b8b4146fec80339229847a9728c1c709526b33 --allow-no-speedup
+FAIL perf-receipt (4 error(s))
+ERROR: prompt 'prose_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'code_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'reasoning_greedy' token_sha256 mismatch between base and head
+ERROR: prompt 'prose_seeded' token_sha256 mismatch between base and head

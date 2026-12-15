@@ -6,4 +6,22 @@ ling-pr11-mtp-drafter: base 27.758 head 42.502 gain 53.113% noise 0.061% rounds 
   verify as CONTRIBUTING (merge base with origin/main): FAIL perf-receipt (1 error(s)); stale base_sha 66f3747a9356 != expected merge-base f1c412de24ed
   verify parent PR head as base: PASS perf-receipt db3b76fd3549cb23 (golden=no, signed=no); 
   verify parent PR head, --allow-no-speedup: PASS perf-receipt db3b76fd3549cb23 (golden=no, signed=no); 
-ling-pr12-k16w: no receipt yet
+ling-pr12-k16w: base 42.598 head 40.842 gain -4.122% noise 0.381% rounds [b42.679 h40.851 h40.833 b42.517] token_equal 0/5 (skips: ['logprobs_long']) draft_check True control True
+  verify as CONTRIBUTING (merge base with origin/main): FAIL perf-receipt (7 error(s)); stale base_sha 2d6f60bd861e != expected merge-base f1c412de24ed | prompt 'prose_greedy' token_sha256 mismatch between base and head | prompt 'code_greedy' token_sha256 mismatch between base and head | prompt 'reasoning_greedy' token_sha256 mismatch between base and head | prompt 'prose_seeded' token_sha256 mismatch between base and head | ABBA pair 0 did not beat base in both mirrored arms | mean speedup -4.12% does not exceed noise/min floor 0.50%
+  verify parent PR head as base: FAIL perf-receipt (6 error(s)); prompt 'prose_greedy' token_sha256 mismatch between base and head | prompt 'code_greedy' token_sha256 mismatch between base and head | prompt 'reasoning_greedy' token_sha256 mismatch between base and head | prompt 'prose_seeded' token_sha256 mismatch between base and head | ABBA pair 0 did not beat base in both mirrored arms | mean speedup -4.12% does not exceed noise/min floor 0.50%
+  verify parent PR head, --allow-no-speedup: FAIL perf-receipt (4 error(s)); prompt 'prose_greedy' token_sha256 mismatch between base and head | prompt 'code_greedy' token_sha256 mismatch between base and head | prompt 'reasoning_greedy' token_sha256 mismatch between base and head | prompt 'prose_seeded' token_sha256 mismatch between base and head
+short a1 PR 11: plain mean 25.99 drafted mean 42.72 tok/s, drafted==plain 8/8
+cold a1 PR 11: 32K first ttft_s 95.35417781793512 state cold prompt 32768 qualified True
+short b1 PR 12 unset: plain mean 25.96 drafted mean 43.20 tok/s, drafted==plain 8/8
+cold b1 PR 12 unset: 32K first ttft_s 66.29264054307714 state cold prompt 32768 qualified True
+short b2 PR 12 unset (2): plain mean 25.94 drafted mean 43.12 tok/s, drafted==plain 8/8
+deep b2 PR 12 unset (2): 128K prompt 124176 new_tps 429.1; plain [21.48, 21.44, 21.59] drafted [30.36, 27.66, 26.71] same_all True needle True
+cold b2 PR 12 unset (2): 32K first ttft_s 66.67167164105922 state cold prompt 32768 qualified True
+short shas b1 == a1 (PR 11): 0/16
+short shas b2 == a1 (PR 11): 0/16
+bench_concurrent token_sha256 b1 == a1 (PR 11): 0/8 rows
+bench_concurrent token_sha256 b2 == a1 (PR 11): 0/8 rows
+quality pin: ['quality_receipt: /tokenize: [Errno 111] Connection refused']
+quality ref: ["quality_receipt: [Errno 2] No such file or directory: 'res/q/pack.json'"]
+quality fill: ["quality_receipt: [Errno 2] No such file or directory: 'res/q/pack.json'"]
+quality compare: ["quality_receipt: [Errno 2] No such file or directory: 'res/q/pack.json'"]

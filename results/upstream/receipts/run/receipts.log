@@ -23,3 +23,41 @@
 - Exactness hash: `078715e30b887860c1885673e25c9dcc6a2519dae5b8c98165c9ff23ce88231a` | Receipt hash: `db3b76fd3549cb23d53978d2840e9994ff86f94e3ab1af4cfdf3942157c0f12b`
 
 21:45:21 receipt ling-pr12-k16w with tools
+22:15:58 receipt ling-pr12-k16w rc=0
+### Performance Receipt (`6c2b839a1fb10304`)
+- Claim: On two GB10s at TP=2, TF_LING_MLA_K16W=1 decodes faster than #11; its attention sums run in another order.
+- Base `2d6f60bd861e` vs Head `37b8b4146fec` | Chip: `gb10` (`linux/aarch64`) | Checkpoint: `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw@8a7dcb6660d4a596aa5c8ce90e43393a035705a0`
+- Speedup: **-4.12%** (`42.598 -> 40.842 tok/s`, base-vs-base noise `0.38%`, order `base,head,head,base`)
+- Exactness hash: `1229c809728cc06b9918cbdc3e070aa657e85e17bdacefe63f6a0487fba89328` | Receipt hash: `6c2b839a1fb1030439bccac7cc5ab792c3e9fb6d7d4414cb79e63287d69d91eb`
+
+22:15:58 serve w11
+22:20:08 up after 260 s; free gx10 20 GiB
+22:20:08 res/p32k.json: 32768 ids of 51856
+22:24:58 cold a1 rc=0 first ttft_s 95.35417781793512
+22:25:41 bench_concurrent a1 rc=0
+22:27:53 short a1 rc=0
+22:27:55 stopped
+22:27:55 serve w12
+22:32:06 up after 260 s; free gx10 20 GiB
+22:35:29 cold b1 rc=0 first ttft_s 66.29264054307714
+22:36:12 bench_concurrent b1 rc=0
+22:38:24 short b1 rc=0
+22:53:51 deep b1 rc=1: 
+22:53:51 quality pin rc=2: quality_receipt: /tokenize: [Errno 111] Connection refused
+22:53:51 quality ref rc=2: quality_receipt: [Errno 2] No such file or directory: 'res/q/pack.json'
+ssh: connect to host 10.100.240.2 port 22: No route to host
+22:53:54 stopped
+22:53:54 serve w12k
+22:54:04 serve w12k exited
+22:54:04 stopped
+22:54:04 serve w12
+22:58:25 up after 270 s; free gx10 20 GiB
+23:01:48 cold b2 rc=0 first ttft_s 66.67167164105922
+23:02:32 bench_concurrent b2 rc=0
+23:04:44 short b2 rc=0
+23:44:29 deep b2 rc=0: 23:34:45 131072: MEAN of 3 requests plain 21.50 drafted 28.24 tok/s (drafted 26.7-30.4), drafted == plain 3/3
+23:44:29 quality fill rc=2: quality_receipt: [Errno 2] No such file or directory: 'res/q/pack.json'
+23:44:32 stopped
+23:44:32 quality compare rc=2: quality_receipt: [Errno 2] No such file or directory: 'res/q/pack.json'
+23:44:32 all phases done
+23:44:32 RC-DONE

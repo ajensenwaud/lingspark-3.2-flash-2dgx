@@ -1,0 +1,56 @@
+{
+ "code": "8920-GRANITE-23",
+ "town": "Wexcombe",
+ "cells": [
+  {
+   "size": 131072,
+   "prompt_tokens": 124176,
+   "new_tokens": 124176,
+   "new_tps": 429.1,
+   "plain": {
+    "prompt_tokens": 124176,
+    "tokens": 256,
+    "ttft": 289.369,
+    "wall": 301.243,
+    "prompt_tps": 429.1,
+    "decode_tps": 21.48,
+    "sha": "69559ae9b2f86152",
+    "text": "# What the notes say about speed\n\nThe notes are mostly API and build documentation, but they carry a substantial body of performance material: measured throughput figures, benchmark methodology, latency definitions, scheduler and memory settings that affect speed, and a set of exactness invariants that any speed experiment must preserve. Below is the detail, grouped by topic.\n\n## 1. Measured throughput figures\n\n### Windows native runs (TensorFold on Windows)\n\n- **Qwen3.5-2B** (MLX 4-bit, RTX 4090): about **340 tokens/s** for one request, **1,500 tokens/s** across eight requests.\n- **Qwen3.8-27B** (16 GiB, RTX 4090): **40 tokens/s** plain, described as running at the card's memory bandwidth; **240 tokens/s** across eight requests.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only): a lone greedy request decodes at **80–160 tokens/s** depending on how predictable the text is (prose at the low end, code"
+   },
+   "drafted": {
+    "prompt_tokens": 124176,
+    "tokens": 256,
+    "ttft": 289.705,
+    "wall": 298.105,
+    "prompt_tps": 428.6,
+    "decode_tps": 30.36,
+    "sha": "69559ae9b2f86152",
+    "text": "# What the notes say about speed\n\nThe notes are mostly API and build documentation, but they carry a substantial body of performance material: measured throughput figures, benchmark methodology, latency definitions, scheduler and memory settings that affect speed, and a set of exactness invariants that any speed experiment must preserve. Below is the detail, grouped by topic.\n\n## 1. Measured throughput figures\n\n### Windows native runs (TensorFold on Windows)\n\n- **Qwen3.5-2B** (MLX 4-bit, RTX 4090): about **340 tokens/s** for one request, **1,500 tokens/s** across eight requests.\n- **Qwen3.8-27B** (16 GiB, RTX 4090): **40 tokens/s** plain, described as running at the card's memory bandwidth; **240 tokens/s** across eight requests.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only): a lone greedy request decodes at **80–160 tokens/s** depending on how predictable the text is (prose at the low end, code"
+   },
+   "same": true,
+   "plain_tps": [
+    21.48,
+    21.44,
+    21.59
+   ],
+   "drafted_tps": [
+    30.36,
+    27.66,
+    26.71
+   ],
+   "same_all": true,
+   "needle_found": true,
+   "follow_up": {
+    "prompt_tokens": 124583,
+    "tokens": 36,
+    "ttft": 289.684,
+    "wall": 291.42,
+    "prompt_tps": 430.1,
+    "decode_tps": 20.72,
+    "sha": "83cbc2ba0afc90f7",
+    "text": "Wexcombe.\n\nThe notes state this in the OCR section: \"the archivist who keeps the Kestrel files lives in the town of Wexcombe.\""
+   },
+   "follow_found": true
+  }
+ ]
+}
