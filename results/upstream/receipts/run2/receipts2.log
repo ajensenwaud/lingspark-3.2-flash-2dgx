@@ -1,0 +1,24 @@
+01:23:15 build 12f rc=0 in 366 s
+01:23:17 gx11 hash check 12f OK, 1 files; native 0e5d34463f68c8ef
+01:29:36 build 13 rc=0 in 379 s
+01:29:38 gx11 hash check 13 OK, 1 files; native 412b7cebdeb69840
+01:29:39 gx11 out/11 still matches res/zig-out-11.sha256
+01:29:40 receipt ling-pr12-default with tools
+02:01:06 receipt ling-pr12-default rc=0
+### Performance Receipt (`3b652f647a7ae3fe`)
+- Claim: On two GB10s at TP=2, PR 12 with TF_LING_MLA_FAST unset gives #11's tokens; its faster kernels are opt-in.
+- Base `2d6f60bd861e` vs Head `34622d73a099` | Chip: `gb10` (`linux/aarch64`) | Checkpoint: `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw@8a7dcb6660d4a596aa5c8ce90e43393a035705a0`
+- Speedup: **-0.05%** (`42.403 -> 42.382 tok/s`, base-vs-base noise `0.09%`, order `base,head,head,base`)
+- Exactness hash: `078715e30b887860c1885673e25c9dcc6a2519dae5b8c98165c9ff23ce88231a` | Receipt hash: `3b652f647a7ae3fe1ed33679cdae93b30d1c632ccfe6d2593e0924177ca7eed2`
+
+02:01:06 serve w11
+02:05:27 up after 270 s; free gx10 20 GiB
+02:10:17 cold a rc=0 first ttft_s 95.49741808604449
+02:11:01 bench_concurrent a rc=0
+02:13:14 short a rc=0
+02:13:17 stopped
+02:13:17 serve w12f
+02:17:48 up after 280 s; free gx10 20 GiB
+02:22:38 cold b rc=0 first ttft_s 95.53449623705819
+02:23:22 bench_concurrent b rc=0
+02:25:35 short b rc=0

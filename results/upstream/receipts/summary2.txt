@@ -1,0 +1,12 @@
+ling-pr12-default: receipt 3b652f647a7ae3fe base 42.403 head 42.382 gain -0.051% noise 0.094% rounds [b42.423 h42.376 h42.387 b42.383] token_equal 4/5 (skips: ['logprobs_long']) exactness 078715e30b88 draft_check True control True
+  verify as CONTRIBUTING (merge base with origin/main): FAIL perf-receipt (3 error(s)); stale base_sha 2d6f60bd861e != expected merge-base f1c412de24ed | ABBA pair 0 did not beat base in both mirrored arms | mean speedup -0.05% does not exceed noise/min floor 0.50%
+  verify parent PR head as base: FAIL perf-receipt (2 error(s)); ABBA pair 0 did not beat base in both mirrored arms | mean speedup -0.05% does not exceed noise/min floor 0.50%
+  verify parent PR head, --allow-no-speedup: PASS perf-receipt 3b652f647a7ae3fe (golden=no, signed=no); 
+ling-pr12-fast: no receipt yet
+short a PR 11: plain mean 25.55 drafted mean 42.60 tok/s, drafted==plain 8/8
+cold a PR 11: 32K first ttft_s 95.49741808604449 state cold prompt 32768 qualified True
+short b PR 12 unset: plain mean 25.86 drafted mean 42.43 tok/s, drafted==plain 8/8
+cold b PR 12 unset: 32K first ttft_s 95.53449623705819 state cold prompt 32768 qualified True
+short shas a (PR 11 today) == PR 11 on 15 Dec: 16/16
+short shas b PR 12 unset == a (PR 11): 16/16
+bench_concurrent token_sha256 b PR 12 unset == a (PR 11): 8/8 rows (8 hashes)

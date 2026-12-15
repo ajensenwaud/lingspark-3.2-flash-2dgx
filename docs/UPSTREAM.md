@@ -1201,8 +1201,31 @@ shas and 0 of 8 `bench_concurrent` rows matched, while a cold 32K prompt read dr
   2,048-id prompt and plain decode: on 11, and on 12 unset, `=0` and `=1`. It also runs `ling-contract` on 12.
   Layer 7 is MLA, since `layer_group_size` is 8. 12 unset and `=0` must give 11's digest, and `=1` a different
   one. The run's lines with the digests go here when it ends.
-- **Still owed.** PR 12's served TP=2 receipts (short shas, `bench_concurrent`, cold 32K, `perf_receipt`) must be
-  rerun on `34622d73a0`, both unset and with `TF_LING_MLA_FAST=1`.
+- **Served receipts.** Rerun on `34622d73a0`; see "PR 12's served receipts on `34622d73a0`" below.
+
+## PR 12's served receipts on `34622d73a0`, 17 December
+
+Run on gx10 (rank 0) and gx11 (rank 1) by `tools/upstream/receipts2-gx10.sh`, same pack and launcher as the 15 December
+receipts. Built heads: 12 `34622d73a0`, 13 `b70cb49a37`; PR 11 reused its `2d6f60bd86` build after its source tree
+and gx11's copy were matched by hash. The current heads (12 `86d52365e4`, 13 `431bb546a4`) differ only by one test
+line, an example for `TF_LING_MLA_FAST` in `environment_valid_cases.zig`, so the served binary is the same. Files:
+`results/upstream/receipts/run2/`, `summary2.txt`, `ling-pr12-default/`.
+
+- **Build.** `zig build install` fails on 12 and on every later head, current ones included: in
+  `zig/tests/cuda/contract_ling_kvb.zig` the local `const half = w.len / 2;` (line 119) shadows the file's `fn half`
+  (line 161). The runs built the `native` step alone, which gives the same `tensorfold-native`. PR 12 needs the local
+  renamed before it goes up.
+- **Default.** With `TF_LING_MLA_FAST` unset, PR 12 gives PR 11's tokens: 16 of 16 short reply shas and 8 of 8
+  `bench_concurrent` rows. PR 11 today also matches its 15 December run, 16 of 16. A cold 32K prompt read takes
+  95.53 s on 12 against 95.50 s on 11, so the tensor-core prompt kernel is off by default.
+- **Receipt.** `ling-pr12-default`, base 11, head 12 unset: receipt `3b652f647a7ae3fe`, decode 42.40 -> 42.38 tok/s
+  (-0.05%, noise 0.09%), all 4 scored prompts equal, drafted equals plain, control diverged. The exactness hash is
+  `078715e30b88`, the same as PR 10's and PR 11's receipts. `verify --expect-base` PR 11's head passes with
+  `--allow-no-speedup` and fails without it, on the speed floor alone; PR 12 makes no speed claim by default.
+  Against `git merge-base origin/main HEAD` it also fails as stale base, as every stacked PR does.
+- **128K on the default path.** The server keeps no prompt cache past its 953 MiB budget at 124K tokens, so every
+  request re-reads the prompt, at 175 tok/s on PR 11's prompt path against about 430 with the opt-in. Request 1 gave
+  plain 20.2 and drafted 30.49 tok/s with drafted equal to plain; the rest of this arm is in `run2/opt/deep-b.log`.
 
 ## PR 14 priced by each stream's own rounds, 15 December
 

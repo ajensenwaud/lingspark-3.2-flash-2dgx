@@ -1,0 +1,17 @@
+# verify ling-pr12-default, receipt 3b652f647a7ae3fe
+## as CONTRIBUTING (merge base with origin/main)
+$ perf_receipt.py verify ling-pr12-default/perf-receipt.json --expect-base f1c412de24edd4b2d41ca656b66ffbc59aabcafc --expect-head 34622d73a099a9e38d50b0d0237edde3eacceeaf
+FAIL perf-receipt (3 error(s))
+ERROR: stale base_sha 2d6f60bd861e != expected merge-base f1c412de24ed
+ERROR: ABBA pair 0 did not beat base in both mirrored arms
+ERROR: mean speedup -0.05% does not exceed noise/min floor 0.50%
+
+## parent PR head as base
+$ perf_receipt.py verify ling-pr12-default/perf-receipt.json --expect-base 2d6f60bd861eb968d6c168e3f0790792ca8e592d --expect-head 34622d73a099a9e38d50b0d0237edde3eacceeaf
+FAIL perf-receipt (2 error(s))
+ERROR: ABBA pair 0 did not beat base in both mirrored arms
+ERROR: mean speedup -0.05% does not exceed noise/min floor 0.50%
+
+## parent PR head, --allow-no-speedup
+$ perf_receipt.py verify ling-pr12-default/perf-receipt.json --expect-base 2d6f60bd861eb968d6c168e3f0790792ca8e592d --expect-head 34622d73a099a9e38d50b0d0237edde3eacceeaf --allow-no-speedup
+PASS perf-receipt 3b652f647a7ae3fe (golden=no, signed=no)
