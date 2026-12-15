@@ -2,24 +2,24 @@
 
 Titles, in opening order:
 
-1. Contract: Let the full CUDA kernel contract finish on main
-2. TFQ6: Faster decode of several rows on CUDA
-3. TFQ6: Faster MoE experts for several rows on CUDA
-4. MLA: Faster decode attention at long context on CUDA
-5. MoE: Faster group-limited routing for a few rows on CUDA
-6. TFQ6: Faster MoE experts for several streams on CUDA
-7. Server: Test Ling-3.2-flash reasoning and tool calls
-8. Ling-3.2-flash: Read the model's config and find its MTP layer
-9. Ling-3.2-flash: Load TFQ6 packs on CUDA
-10. Ling-3.2-flash: Run TFQ6 packs on CUDA
-11. Ling-3.2-flash: Faster drafted decode on CUDA
-12. Ling-3.2-flash: Add the MTP drafter
-13. Ling-3.2-flash: Faster long context on CUDA
-14. Ling-3.2-flash: Support a 1M context window
-15. Ling-3.2-flash: Faster decode with several streams
-16. Ling-3.2-flash: Keep each conversation's cache with many agents
-17. Ling-3.2-flash: Add vision capability on CUDA
-18. Ling-3.2-flash: Accept images and video on the server
+- fix. Contract: Let the full CUDA kernel contract finish on main
+- 1. TFQ6: Faster decode of several rows on CUDA
+- 2. TFQ6: Faster MoE experts for several rows on CUDA
+- 3. MLA: Faster decode attention at long context on CUDA
+- 4. MoE: Faster group-limited routing for a few rows on CUDA
+- 5. TFQ6: Faster MoE experts for several streams on CUDA
+- 6. Server: Test Ling-3.2-flash reasoning and tool calls
+- 7. Ling-3.2-flash: Read the model's config and find its MTP layer
+- 8. Ling-3.2-flash: Load TFQ6 packs on CUDA
+- 9. Ling-3.2-flash: Run TFQ6 packs on CUDA
+- 10. Ling-3.2-flash: Faster drafted decode on CUDA
+- 11. Ling-3.2-flash: Add the MTP drafter
+- 12. Ling-3.2-flash: Faster long context on CUDA
+- 13. Ling-3.2-flash: Support a 1M context window
+- 14. Ling-3.2-flash: Faster decode with several streams
+- 15. Ling-3.2-flash: Keep each conversation's cache with many agents
+- 16. Ling-3.2-flash: Add vision capability on CUDA
+- 17. Ling-3.2-flash: Accept images and video on the server
 
 ## fix. Contract: Let the full CUDA kernel contract finish on main
 
@@ -580,7 +580,7 @@ The model card serves Ling-3.2-flash up to 1M tokens with YaRN, but the Ling fam
 
 ## Checks on this head
 
-- Head commit: `eb22f957ff`
+- Head commit: `db0f51965b`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; host tests check YaRN's tables, the flag's ceiling and the split's layout.
 - CI: runs when the PR opens.
@@ -621,7 +621,7 @@ When several conversations decode together on Ling-3.2-flash, only a lone stream
 
 ## Checks on this head
 
-- Head commit: `e8403d3249`
+- Head commit: `8864f898f6`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; a host test checks that two streams draft and eight streams with costly rows do not.
 - CI: runs when the PR opens.
@@ -661,7 +661,7 @@ Running eight agents on Ling-3.2-flash, each kept conversation copied its cache 
 
 ## Checks on this head
 
-- Head commit: `179df4f0de`
+- Head commit: `8276849f3c`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `tf-cuda-test ling-lanes` on layers 0-7 passes 108 of 108 on a GB10.
 - CI: runs when the PR opens.
@@ -699,7 +699,7 @@ Ling-3.2-flash ships a vision tower, which the Ling family on CUDA cannot load. 
 
 ## Checks on this head
 
-- Head commit: `0ad969975b`
+- Head commit: `614cc8ebe4`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `tf-ling-vision` passes on a GB10.
 - CI: runs when the PR opens.
@@ -745,7 +745,7 @@ With the vision tower loaded, the server still cannot send pictures or video to 
 
 ## Checks on this head
 
-- Head commit: `cd08cada25`
+- Head commit: `4b783853fc`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `test-ling-video-host` passes.
 - CI: runs when the PR opens.

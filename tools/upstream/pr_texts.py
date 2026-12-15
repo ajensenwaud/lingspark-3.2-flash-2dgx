@@ -312,7 +312,7 @@ def body(p):
 
 def main():
     titles = ["# Upstream PR texts", "", "Titles, in opening order:", ""]
-    titles += [f"{i + 1}. {p['title']}" for i, p in enumerate(PRS)] + [""]
+    titles += [f"- {p['n']}. {p['title']}" for p in PRS] + [""]
     text = "\n".join(titles) + "\n" + "\n".join(body(p) for p in PRS)
     open(OUT, "w").write(text)
     print(OUT, len(text.split()), "words")
