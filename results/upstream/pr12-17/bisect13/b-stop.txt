@@ -1,0 +1,3 @@
+[14:44:59 stop.sh] stopped rank 0 (log logs/lingspark32-20261215-144457.log)
+[14:45:00 stop.sh] stopped rank 1 on 10.100.240.2 (log logs/lingspark32-follow-20261215-144457.log)
+[14:45:00 stop.sh] stopped

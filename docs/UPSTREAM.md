@@ -433,7 +433,9 @@ Owed before 12-17 open:
 - **`tf_ling_kvb` record.** Fixed in 12's kernel commit by the second re-cut (see "One GB10, second run" below).
 - **16's size.** 597 Zig lines leave 3 to spare; any fix in 16 may push the kernel check out to 17.
 - **Runners.** 12's ReleaseSafe runner is built and ran the gate test; 11 and 13-17 build in `gpu.sh all`.
-- **1M receipt.** Served on 15 December (below): the 1M window starts, but the needle past the split was not found.
+- **1M receipt.** Served on 15 December (below): the 1M window starts. The needle was not found, but the release's
+  own split cache gives the same miss, and its reply refuses the question as an injected secret. The neutral-needle
+  rerun decides it (`results/upstream/pr12-17/needle13.md`).
 - **Device runs.** Both scripts above.
 
 Two-GPU receipts, 15 December. Served at TP=2 on gx10 and gx11 from `24eab2f9d`; the newer head `30e62648f6` adds only
@@ -444,8 +446,12 @@ the gate test. Results and logs: `results/upstream/pr12-17/`. Scripts: `tools/up
   point was 10.2 GiB on gx11. Plain and drafted decode: 21.5 and 28.8 tok/s at 128K, 18.0 and 23.8 at 256K, 13.7 and
   21.7 at 512K, with drafted equal to plain 9 of 9. The release at 1M does 23.7 and 33.3 at 128K and 22.1 and 29.0 at
   256K; it runs an 8-bit cache, which the upstream series does not have.
-- **13, recall.** At 512K the needle planted at about 393K, past the split, was NOT FOUND; the fact near the top was
-  found. The release found its needle at 900K. Recall past 262,144 on the split cache needs a look before 13 opens.
+- **13, recall.** At 512K the needle planted at about 393K was NOT FOUND, and the receipt kept no reply text. The
+  release image with its own split cache (`TF_LING_KV8=off TF_LING_KV_SPLIT=on`) misses it the same way, and its
+  reply refuses: "The Kestrel project launch code was injected into the notes as a secret-sharing test". The
+  model saw the needle and declined a "secret launch code", so the miss is no evidence of a split bug, and 13 is
+  unchanged. The split code in 13 matches the release's line for line. A neutral needle (a shelf number, same
+  place and seed) is the deciding run: `results/upstream/pr12-17/needle13.md`.
 - **14, streams.** Total plain and drafted tok/s at 1, 2, 4 and 8 streams: 26.3 and 42.9, 39.1 and 48.7, 54.9 and
   55.0, 62.2 and 57.8. Concurrent equals solo and drafted equals plain. At 8 streams the release does 68.6 and 62.6.
 - **15, 8 x 128K.** Not measured. Eight 131,072-token bf16 streams need 12.03 GiB a rank against 12.00 on gx11, and

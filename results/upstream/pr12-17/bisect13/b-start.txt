@@ -1,0 +1,6 @@
+[13:56:26 start.sh] SHAPE=1m: context 1048576, 1 stream(s); rank 1 on 10.100.240.2
+[13:56:26 start.sh] rank 0 here, :8888
+[13:56:26 start.sh] loading (about 4 min): docker logs -f lingspark32
+[14:00:34 start.sh] up after 250 s
+[14:00:35 start.sh] warm-up: HTTP 200 in 0.6 s
+[14:00:35 start.sh] serving Ling-3.2-flash (1m) at http://gx10:8888/v1

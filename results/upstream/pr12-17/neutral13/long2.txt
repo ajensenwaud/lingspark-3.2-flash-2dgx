@@ -1,0 +1,67 @@
+14:54:09 131072: sending 131270 tokens (131270 new)
+14:59:55 131072: prompt 131271 (131271 new) ttft 321.743 s (408.0 new tok/s); plain decode 21.43 tok/s, sha c234c73dd683d196
+15:00:12 131072: drafted ttft 0.555 s, decode 30.45 tok/s, drafted == plain: PASS
+15:00:56 131072: request 2 plain 21.36 drafted 30.97 tok/s, drafted == plain: PASS
+15:01:40 131072: request 3 plain 21.56 drafted 28.35 tok/s, drafted == plain: PASS
+15:01:40 131072: MEAN of 3 requests plain 21.45 drafted 29.92 tok/s (drafted 28.4-31.0), drafted == plain 3/3
+15:01:40 262144: sending 262082 tokens (130299 new)
+15:09:41 262144: prompt 262083 (130300 new) ttft 453.422 s (287.4 new tok/s); plain decode 18.22 tok/s, sha ee2e62ae223c6af9
+15:10:04 262144: drafted ttft 0.948 s, decode 23.89 tok/s, drafted == plain: PASS
+15:10:56 262144: request 2 plain 18.15 drafted 27.9 tok/s, drafted == plain: PASS
+15:11:49 262144: request 3 plain 18.14 drafted 23.01 tok/s, drafted == plain: PASS
+15:11:49 262144: MEAN of 3 requests plain 18.17 drafted 24.93 tok/s (drafted 23.0-27.9), drafted == plain 3/3
+15:11:49 524288: sending 525037 tokens (262442 new)
+15:17:55 524288: prompt 0 (-262595 new) ttft 365.663 s (-718.1 new tok/s); plain decode 0 tok/s, sha e3b0c44298fc1c14
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+    self.send(msg)
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+    self.connect()
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    raise exceptions[0]
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+    sock.connect(sa)
+ConnectionRefusedError: [Errno 111] Connection refused
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/aj/up-tp2/t17/lcq.py", line 356, in <module>
+    main()
+  File "/home/aj/up-tp2/t17/lcq.py", line 352, in main
+    {"short": short, "multi": multi, "ladder": ladder, "ext": ext, "deep": deep}[a.cmd](a)
+  File "/home/aj/up-tp2/t17/lcq.py", line 305, in deep
+    d = stream(url, m, a.tokens, draft=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aj/up-tp2/t17/lcq.py", line 55, in stream
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>

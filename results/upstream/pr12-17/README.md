@@ -12,8 +12,9 @@ node falls under 4 GiB available. Logs and JSON are in this directory; `run.log`
 - **Start.** `--rope-yarn 4 --context 1048576` loads in 250 s. Rank 0 reports the model at 95.94 GiB and one stream at
   5.95 GiB for the 1,048,576-token window, out of 8.0 GiB left after the 5 GiB reserve.
 - **Memory.** Free after load: gx10 16 GiB, gx11 12 GiB. Lowest during the run: gx10 13.8 GiB, gx11 10.2 GiB.
-- **Recall.** The needle, planted at about 393K tokens (past the 262,144 split), was NOT FOUND at 512K. The second
-  fact, planted near the top, was found.
+- **Recall.** The needle, planted at about 393K tokens, was NOT FOUND at 512K, and no reply text was kept. The
+  release's own split cache gives the same miss, with a reply that refuses the "secret launch code" as an injected
+  secret. See `needle13.md` for the arms and the neutral-needle rerun.
 - **Same replies.** Drafted equals plain at every depth, 9 of 9 requests.
 
 `lcd.py deep` (as `lc.py`, served name `ling`), one conversation, three 512-token requests a depth:

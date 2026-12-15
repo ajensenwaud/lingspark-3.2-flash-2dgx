@@ -1,0 +1,5 @@
+ok /home/aj/up-tp2/t17/lcq.py
+14:49:56 head 24eab2f9d0; 356756d6e50f88c0
+14:49:56 long2: start --context 1048576 --parallel 1 --rope-yarn 4 --mtp-drafts 2
+14:54:08 long2: start rc=0; before: gx10 117 GiB, gx11 112 GiB free after load: gx10 17 GiB, gx11 12 GiB free up after 260 s
+15:17:57 RERUN-DONE

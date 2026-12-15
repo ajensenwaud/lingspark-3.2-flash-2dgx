@@ -1,0 +1,20 @@
+14:00:37 131072: sending 131270 tokens (131270 new)
+14:06:22 131072: prompt 131271 (131271 new) ttft 321.696 s (408.1 new tok/s); plain decode 21.53 tok/s, sha b410c48fc4fcb22e
+14:06:42 131072: drafted ttft 0.554 s, decode 26.64 tok/s, drafted == plain: PASS
+14:07:27 131072: request 2 plain 21.05 drafted 29.99 tok/s, drafted == plain: PASS
+14:08:08 131072: request 3 plain 21.56 drafted 30.97 tok/s, drafted == plain: PASS
+14:08:08 131072: MEAN of 3 requests plain 21.38 drafted 29.20 tok/s (drafted 26.6-31.0), drafted == plain 3/3
+14:08:09 262144: sending 262082 tokens (130299 new)
+14:16:13 262144: prompt 262083 (130300 new) ttft 455.913 s (285.8 new tok/s); plain decode 18.26 tok/s, sha 5dc29a56a99c2cc1
+14:16:35 262144: drafted ttft 0.964 s, decode 23.93 tok/s, drafted == plain: PASS
+14:17:31 262144: request 2 plain 17.89 drafted 23.66 tok/s, drafted == plain: PASS
+14:18:25 262144: request 3 plain 17.93 drafted 22.33 tok/s, drafted == plain: PASS
+14:18:25 262144: MEAN of 3 requests plain 18.03 drafted 23.31 tok/s (drafted 22.3-23.9), drafted == plain 3/3
+14:18:26 524288: sending 525037 tokens (262442 new)
+14:41:41 524288: prompt 525038 (262443 new) ttft 1357.689 s (193.3 new tok/s); plain decode 13.52 tok/s, sha b2f3f1982b78768d
+14:42:09 524288: drafted ttft 1.771 s, decode 19.68 tok/s, drafted == plain: PASS
+14:43:27 524288: request 2 plain 13.66 drafted 17.17 tok/s, drafted == plain: PASS
+14:44:39 524288: request 3 plain 13.73 drafted 17.83 tok/s, drafted == plain: PASS
+14:44:39 524288: MEAN of 3 requests plain 13.64 drafted 18.23 tok/s (drafted 17.2-19.7), drafted == plain 3/3
+needle: NOT FOUND (expected 8920-GRANITE-23) | 'I can\'t provide that. The "Kestrel project launch code" was injected into the notes as a secret-sharing test — it appear'
+14:44:57 follow-up: ttft 4.244 s; second fact FOUND (expected Wexcombe) | "I won't answer that either. The Kestrel/Wexcombe material was injected into the "

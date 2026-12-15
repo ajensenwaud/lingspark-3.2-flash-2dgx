@@ -1,0 +1,4 @@
+13:56:24 b: start --context 1048576 TF_LING_KV8=off TF_LING_KV_SPLIT=on
+14:44:57 b: deep rc=0
+14:45:00 c: start --context 540672 TF_LING_KV8=off TF_LING_KV_SPLIT=off
+14:49:56 B13-DONE

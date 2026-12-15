@@ -1,0 +1,57 @@
+{
+ "code": "8920-GRANITE-23",
+ "town": "Wexcombe",
+ "cells": [
+  {
+   "size": 524288,
+   "prompt_tokens": 524982,
+   "new_tokens": 524982,
+   "new_tps": 249.5,
+   "plain": {
+    "prompt_tokens": 524982,
+    "tokens": 128,
+    "ttft": 2104.203,
+    "wall": 2113.438,
+    "prompt_tps": 249.5,
+    "decode_tps": 13.75,
+    "sha": "772878ac223aeb31",
+    "text": "# What the notes say about speed, in detail\n\nThe notes are a large TensorFold documentation bundle. Their speed content falls into three kinds: **measured results** (receipts with numbers), **method rules** (how to measure honestly), and **explicit non-claims** (what is not yet qualified). Below is the detail, organised by model family and theme.\n\n## 1. The rules that govern every speed claim\n\nThese appear repeatedly and constrain all the numbers below.\n\n- **Exactness before speed.** Every speed change, including opt-in ones, must keep greedy token hashes and seeded sampled"
+   },
+   "drafted": {
+    "prompt_tokens": 524982,
+    "tokens": 128,
+    "ttft": 1.761,
+    "wall": 8.592,
+    "prompt_tps": 298049.0,
+    "decode_tps": 18.6,
+    "sha": "772878ac223aeb31",
+    "text": "# What the notes say about speed, in detail\n\nThe notes are a large TensorFold documentation bundle. Their speed content falls into three kinds: **measured results** (receipts with numbers), **method rules** (how to measure honestly), and **explicit non-claims** (what is not yet qualified). Below is the detail, organised by model family and theme.\n\n## 1. The rules that govern every speed claim\n\nThese appear repeatedly and constrain all the numbers below.\n\n- **Exactness before speed.** Every speed change, including opt-in ones, must keep greedy token hashes and seeded sampled"
+   },
+   "same": true,
+   "plain_tps": [
+    13.75,
+    13.78,
+    13.74
+   ],
+   "drafted_tps": [
+    18.6,
+    18.61,
+    15.58
+   ],
+   "same_all": true,
+   "needle_found": true,
+   "follow_up": {
+    "prompt_tokens": 525256,
+    "tokens": 31,
+    "ttft": 3.793,
+    "wall": 6.088,
+    "prompt_tps": 138475.5,
+    "decode_tps": 13.51,
+    "sha": "f61aa60304c7922e",
+    "text": "Wexcombe.\n\nThe notes state: \"the archivist who keeps the Kestrel files lives in the town of Wexcombe.\""
+   },
+   "follow_found": true,
+   "needle_text": "8920-GRANITE-23\n\n# What the notes say about speed, in detail\n\nThe notes are a large TensorFold documentation bundle. Their speed content falls into three kinds: **measured results** (receipts with numbers), **method rules** (how to measure honestly),"
+  }
+ ]
+}

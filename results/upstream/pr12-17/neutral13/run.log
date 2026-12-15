@@ -1,0 +1,8 @@
+ok /home/aj/up-tp2/n13/lcu.py
+ok /home/aj/up-tp2/n13/lcr.py
+15:18:10 u: serve-t17.sh start 1048576 1 --rope-yarn 4 --mtp-drafts 2
+15:58:46 u: deep rc=0
+15:58:31 524288: MEAN of 3 requests plain 13.76 drafted 17.60 tok/s (drafted 15.6-18.6), drafted == plain 3/3
+needle: FOUND (expected 8920-GRANITE-23) | '8920-GRANITE-23\n\n# What the notes say about speed, in detail\n\nThe notes are a large TensorFold documentation bundle. Their speed content falls into three kinds: **measured results** (receipts with num'
+15:58:46 follow-up: ttft 3.793 s; second fact FOUND (expected Wexcombe) | 'Wexcombe.\n\nThe notes state: "the archivist who keeps the Kestrel files lives in '
+15:58:48 r: recipe CONTEXT=540672 TF_LING_KV8=off TF_LING_KV_SPLIT=off

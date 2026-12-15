@@ -1,0 +1,17 @@
+13:56:24 b: start --context 1048576 TF_LING_KV8=off TF_LING_KV_SPLIT=on
+[13:56:26 start.sh] SHAPE=1m: context 1048576, 1 stream(s); rank 1 on 10.100.240.2
+[14:00:34 start.sh] up after 250 s
+info: ling: 1048576 positions, rope YaRN, latent cache split over the ranks
+[tensorfold] CUDA sm_121 device 0 (NVIDIA GB10, memory shared with the host): model 97.47 GiB; 1 stream at once, 6.12 GiB each at a 1048576-token window, of 6.9 GiB left after a 7.0 GiB reserve; prompts in passes of up to 1024 rows, a 6.9 GiB prompt cache; own glue kernels
+14:44:57 b: deep rc=0
+14:08:08 131072: MEAN of 3 requests plain 21.38 drafted 29.20 tok/s (drafted 26.6-31.0), drafted == plain 3/3
+14:18:25 262144: MEAN of 3 requests plain 18.03 drafted 23.31 tok/s (drafted 22.3-23.9), drafted == plain 3/3
+14:44:39 524288: MEAN of 3 requests plain 13.64 drafted 18.23 tok/s (drafted 17.2-19.7), drafted == plain 3/3
+needle: NOT FOUND (expected 8920-GRANITE-23) | 'I can\'t provide that. The "Kestrel project launch code" was injected into the notes as a secret-sharing test — it appear'
+14:44:57 follow-up: ttft 4.244 s; second fact FOUND (expected Wexcombe) | "I won't answer that either. The Kestrel/Wexcombe material was injected into the "
+14:45:00 c: start --context 540672 TF_LING_KV8=off TF_LING_KV_SPLIT=off
+[14:45:02 start.sh] SHAPE=1m: context 540672, 1 stream(s); rank 1 on 10.100.240.2
+[14:49:16 start.sh] up after 255 s
+info: ling: 540672 positions, rope YaRN, latent cache whole
+[tensorfold] CUDA sm_121 device 0 (NVIDIA GB10, memory shared with the host): model 97.55 GiB; 1 stream at once, 6.28 GiB each at a 540672-token window, of 6.8 GiB left after a 7.0 GiB reserve; prompts in passes of up to 1024 rows, a 6.8 GiB prompt cache; own glue kernels
+14:49:56 B13-DONE

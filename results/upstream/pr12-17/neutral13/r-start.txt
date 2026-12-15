@@ -1,0 +1,3 @@
+[15:58:50 start.sh] SHAPE=1m: context 540672, 1 stream(s); rank 1 on 10.100.240.2
+[15:58:50 start.sh] rank 0 here, :8888
+[15:58:50 start.sh] loading (about 4 min): docker logs -f lingspark32
