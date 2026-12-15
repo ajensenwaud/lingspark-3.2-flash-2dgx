@@ -1,0 +1,9 @@
+4a4899eb4a26361dc15d94caad53016b4601f43ab84b5021e55defca60e4cd6e  bin/w10.sh
+f3d62e3476a33950ff4e7639c1d0a6e3e95c532fb255a1757d85ae86396fa37f  bin/w11.sh
+e5911cf0833255300a1303c7731e918cfafda448a7e76eb8dcd503fa115b583b  bin/w12k.sh
+1a07714003ca218828c96922c78c365a868e7a51cc5c600b0a69cd3378697f90  bin/w12.sh
+a65f21b03071a56c6a3fdc77c6bf0c2713de38f490bf971ae57fd88fe49098ac  bin/w9.sh
+82009c75473027e5eaf61b4e010e9009bcea498352ede3edce52db1626aedb81  out/10/zig-out/native/bin/tensorfold-native
+0d6e800663fe2301f44a4944e56dcb6a47bdb15b2ca1890842c2968590fff7d2  out/11/zig-out/native/bin/tensorfold-native
+13c975b63bcfad3e943cdb8175ae4ab10bacbec17ad084e6c18395ab2462ec66  out/12/zig-out/native/bin/tensorfold-native
+3177d179b8db049ce4dabef550b9ab3dbfceb567f38ff3d71d3dec73704bb939  out/9/zig-out/native/bin/tensorfold-native

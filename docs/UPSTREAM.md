@@ -1143,3 +1143,16 @@ Each opens with Context, Issue, Resolution in three sentences, then Checks. Open
 4. `TF_LING_MTP_DRAFTS` and `TF_LING_MTP_WINDOW`: a server flag, a registered setting, or fixed at 2 and 8,192?
 5. Settled: the mixed-rate rows kernel is out of PR 1, since no family reaches it.
 6. Open PRs 1-6 on main now, ahead of the family?
+
+## CONTRIBUTING receipts for 10-12, 15 December
+
+`tools/perf_receipt.py` (origin/main, unchanged) run on gx10 + gx11 with a TP=2 launcher as `--base-bin` and
+`--head-bin`, since the tool starts one local process; details in `results/upstream/receipts/README.md`.
+
+- **PR 10.** +21.3% drafted decode over #9 (22.89 -> 27.78 tok/s, noise 0.19%), tokens equal, drafted equals plain.
+  `verify` passes against #9's head; against `git merge-base origin/main HEAD` it fails as stale base, as it will for
+  every stacked PR until its parent lands.
+- **PR 11, PR 12 with `TF_LING_MLA_K16W=1`, the opt-in's speed, default-path tokens and cold 32K reads:** in
+  `results/upstream/receipts/summary.txt` once the run ends.
+- **Quality.** `tools/quality_receipt` cannot run on Ling yet: the server refuses `logprobs` and `prompt_logprobs` for
+  this family. The opt-in's PR either adds them or states the gap and shows greedy agreement instead.

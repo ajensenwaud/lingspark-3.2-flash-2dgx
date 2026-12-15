@@ -1,0 +1,13 @@
+# verify ling-pr10-verify-window, receipt 43e129c7127ddb88
+## as CONTRIBUTING (merge base with origin/main)
+$ perf_receipt.py verify ling-pr10-verify-window/perf-receipt.json --expect-base f1c412de24edd4b2d41ca656b66ffbc59aabcafc --expect-head 66f3747a935609933a6f8ea87fcd47dd1f64a208
+FAIL perf-receipt (1 error(s))
+ERROR: stale base_sha 6593fe8febeb != expected merge-base f1c412de24ed
+
+## parent PR head as base
+$ perf_receipt.py verify ling-pr10-verify-window/perf-receipt.json --expect-base 6593fe8febeb6b1c8503402b046c80ac0e5a7b08 --expect-head 66f3747a935609933a6f8ea87fcd47dd1f64a208
+PASS perf-receipt 43e129c7127ddb88 (golden=no, signed=no)
+
+## parent PR head, --allow-no-speedup
+$ perf_receipt.py verify ling-pr10-verify-window/perf-receipt.json --expect-base 6593fe8febeb6b1c8503402b046c80ac0e5a7b08 --expect-head 66f3747a935609933a6f8ea87fcd47dd1f64a208 --allow-no-speedup
+PASS perf-receipt 43e129c7127ddb88 (golden=no, signed=no)
