@@ -92,7 +92,7 @@ Stacked on #9, with the commits of #1, #2 and #4 below its own; only the last th
 - **Routing.** The router's partial sums go straight into the routing kernel from #4.
 
 **Results**
-- **Same output.** On two GB10s, every row of a four-row window has the same token and logits bytes as plain decode,
+- **Exactness.** On two GB10s, every row of a four-row window has the same token and logits bytes as plain decode,
   over 64 steps.
 - **Kernels.** On one GB10 the TFQ6 rows kernels pass their contract test, 56 of 56 expert cases equal the one-row
   launches, and every planted control fails as it should.
@@ -118,7 +118,7 @@ Stacked on #10; only the four commits above it are new.
 **Results**
 - **Speed.** On two GB10s with `--mtp-drafts 2`, six short prompts decode at 43.6 tokens a second, against 26.2
   without drafts.
-- **Same replies.** Every reply is identical with drafts on and off. The MTP layer's drafts are kept 64% of the time.
+- **Replies.** Every reply is identical with drafts on and off. The MTP layer's drafts are kept 64% of the time.
 
 <details><summary>Setup</summary> … </details>
 ```
@@ -138,7 +138,7 @@ Stacked on #11, with #3's commit below its own; only the last three commits are 
 - **Drafts.** `--mtp-window` sets how many of the newest keys the MTP layer reads, 8,192 by default.
 
 **Results**
-- **Same output.** On one GB10 the new kernel's 1.4 million outputs are bit for bit the same as the path it replaces,
+- **Exactness.** On one GB10 the new kernel's 1.4 million outputs are bit for bit the same as the path it replaces,
   and a planted fault is caught.
 - **Limits.** The kernel fits every SM from sm_80 to sm_121 under nvcc 13.0 and 13.3, and its contract records are
   filled.
@@ -193,7 +193,7 @@ Stacked on #13, with #5's commit below its own; only the last two commits are ne
 | Total tokens a second, plain | 26.3 | 39.1 | 54.9 | 62.2 |
 | Total tokens a second, drafted | 42.9 | 48.7 | 55.0 | 57.8 |
 
-- **Same replies.** Every reply equals its plain reply when run alone.
+- **Replies.** Every reply equals its plain reply when run alone.
 
 <details><summary>Setup</summary> … </details>
 ```
@@ -215,7 +215,7 @@ Stacked on #14; only the commit above it is new.
 **Results**
 - **Reuse.** On two GB10s, eight agents with 64K conversations each got their kept prompts back, 8 of 8.
 - **Speed.** The eight decode at 53.6 tokens a second in total, or 47.9 with drafts. Drafted replies equal plain ones.
-- **Reading beside decode.** A new 64K prompt read at 317 tokens a second while the other seven kept decoding with
+- **Prompt reads.** A new 64K prompt read at 317 tokens a second while the other seven kept decoding with
   `--decode-share 0.5`.
 
 <details><summary>Setup</summary> … </details>
@@ -261,7 +261,7 @@ Stacked on #16; only the commit above it is new.
   does, and both are answered correctly.
 - **Video.** A short clip is answered correctly, but reads 310 prompt tokens against the processor's 318. Main's Qwen
   video path groups frames the checkpoint's way, and #2340's base predates it.
-- **Same replies.** Drafted replies equal plain ones in all three.
+- **Replies.** Drafted replies equal plain ones in all three.
 
 <details><summary>Setup</summary> … </details>
 ```
