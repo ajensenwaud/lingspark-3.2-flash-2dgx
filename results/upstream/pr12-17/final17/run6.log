@@ -1,0 +1,57 @@
+trees match the new heads
+== 12
+fmt rc=0
+lean rc=1
+  lean: 10437 files, 44 problems
+envnames rc=0
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+host rc=0
+cudatests rc=0
+== 13
+fmt rc=0
+lean rc=1
+  lean: 10439 files, 44 problems
+envnames rc=0
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+host rc=0
+cudatests rc=0
+== 14
+fmt rc=0
+lean rc=1
+  lean: 10442 files, 44 problems
+envnames rc=0
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+host rc=0
+cudatests rc=0
+== 15
+fmt rc=0
+lean rc=1
+  lean: 10442 files, 44 problems
+envnames rc=0
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+host rc=0
+cudatests rc=0
+== 16
+fmt rc=0
+lean rc=1
+  lean: 10447 files, 44 problems
+envnames rc=0
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+host rc=0
+cudatests rc=0
+== 17
+fmt rc=0
+lean rc=1
+  lean: 10449 files, 44 problems
+envnames rc=0
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+lingvideo rc=0
+host rc=0
+cudatests rc=0
+RUN6-DONE

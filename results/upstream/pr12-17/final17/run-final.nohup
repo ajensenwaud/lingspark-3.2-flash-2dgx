@@ -1,0 +1,6 @@
+17:29:15 head 01c50098e2; fe183a109931eeb9
+17:29:15 multi64: start --context 65536 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+17:33:27 multi64: start rc=0; before: gx10 116 GiB, gx11 112 GiB free after load: gx10 23 GiB, gx11 17 GiB free up after 260 s
+17:59:26 multi64: lc8 rc=0
+17:59:29 multi64: stopped; low MemAvailable gx10 12159 gx11 7839 MiB
+17:59:29 RERUN-DONE

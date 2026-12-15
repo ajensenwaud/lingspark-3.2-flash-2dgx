@@ -1,0 +1,119 @@
+== 12
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:132: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 10437 files, 44 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+host rc=0
+  host: [default] (warn): libtfgrammar.so is required for structured output and required tool calls (HTTP 400 when missing); restore the matching release archive's lib/ directory or run zig build grammar -Dxgrammar=DIR; prepare DIR with git clone --branch v0.2.8 --recurse-submodules https://github.com/mlc-ai/xgrammar
+  host: failed command: ./.zig-cache/o/112013cc368f1e12334138de8c81431d/test --tf-shard=6/8 --cache-dir=./.zig-cache --seed=0x3a032820 --listen=-
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 12/12 steps succeeded
+== 13
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:132: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 10439 files, 44 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+  linghost: mix vs dump row 3 worst abs 0.018985 (16 heads)
+  linghost: failed command: ./.zig-cache/o/12c99f01f671538548562c1134a033d2/test --cache-dir=./.zig-cache --seed=0xaf165242 --listen=-
+  linghost: 
+host rc=0
+  host: [default] (warn): libtfvideo.so is required for video inputs (--vision); build the optional zig build video -Dffmpeg=PREFIX runtime against FFmpeg 9.0.2 and place it in lib beside the server; see packaging/RUNTIME.md
+  host: failed command: ./.zig-cache/o/de1213805314783b92bd6bb0f16fadb7/test --tf-shard=2/8 --cache-dir=./.zig-cache --seed=0x2f0e1fd8 --listen=-
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 12/12 steps succeeded
+== 14
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:132: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 10442 files, 44 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+  linghost: mix vs dump row 3 worst abs 0.018985 (16 heads)
+  linghost: failed command: ./.zig-cache/o/12c99f01f671538548562c1134a033d2/test --cache-dir=./.zig-cache --seed=0xe574e040 --listen=-
+  linghost: 
+host rc=0
+  host: [default] (warn): lane host: a packed decision failed (DeviceLost)
+  host: failed command: ./.zig-cache/o/5c850e4df59a30e159a8120ce9234ae1/test --cache-dir=./.zig-cache --seed=0xa4b6023 --listen=-
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 12/12 steps succeeded
+== 15
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:132: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 10442 files, 44 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+  linghost: mix vs dump row 3 worst abs 0.018985 (16 heads)
+  linghost: failed command: ./.zig-cache/o/12c99f01f671538548562c1134a033d2/test --cache-dir=./.zig-cache --seed=0x372ed639 --listen=-
+  linghost: 
+host rc=0
+  host: [default] (warn): libtfvideo.so is required for video inputs (--vision); build the optional zig build video -Dffmpeg=PREFIX runtime against FFmpeg 9.0.2 and place it in lib beside the server; see packaging/RUNTIME.md
+  host: failed command: ./.zig-cache/o/04a191bf3d9f2624777f0f984976d02f/test --tf-shard=2/8 --cache-dir=./.zig-cache --seed=0x999a6ae3 --listen=-
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 12/12 steps succeeded
+== 16
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:132: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 10447 files, 44 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+  linghost: mix vs dump row 3 worst abs 0.018985 (16 heads)
+  linghost: failed command: ./.zig-cache/o/655e49e4686844496e5c55fbb31d5735/test --cache-dir=./.zig-cache --seed=0x37a4953a --listen=-
+  linghost: 
+host rc=0
+  host: [default] (warn): TF_GLM_WORLD and TF_GLM_RANK are aliases of --tp and --rank until 1.4.0; launch with --tp 3 --rank 1
+  host: failed command: ./.zig-cache/o/d0941d016a86c744aad13e62e6024a18/test --cache-dir=./.zig-cache --seed=0xde6f7b15 --listen=-
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 12/12 steps succeeded
+== 17
+fmt rc=0
+lean rc=1
+  lean: zig/src/server/serve.zig:132: getenv of a name that is not a literal (read it through platform/environment.zig)
+  lean: zig/src/server/tool_grammar.zig:112: direct getenv of TENSORFOLD_TOOL_GRAMMAR (read it through platform/environment.zig)
+  lean: 10449 files, 44 problems
+envnames rc=0
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.path(name,platform.environment.rawText(name)) matches no computed lookup
+  envnames: warning: tools/zig/env_lookups.py: zig/src/families/qwen3_5/cuda_draft_trace.zig platform.environment.rawText(name) matches no computed lookup
+  envnames: 864 variables read, 0 problems
+linghost rc=0
+  linghost: mix vs dump row 3 worst abs 0.018985 (16 heads)
+  linghost: failed command: ./.zig-cache/o/655e49e4686844496e5c55fbb31d5735/test --cache-dir=./.zig-cache --seed=0xe561729c --listen=-
+  linghost: 
+lingvideo rc=0
+host rc=0
+  host: INKLING_STOP_CELL lane=false stride=256 exact=true calls=lookuplookup eos=2/2
+  host: failed command: ./.zig-cache/o/06f7301be8054a36bcbf9d351806d37b/test --tf-shard=2/8 --cache-dir=./.zig-cache --seed=0x112336d9 --listen=-
+  host: 
+cudatests rc=0
+  cudatests: Build Summary: 12/12 steps succeeded
+CHECK-DONE

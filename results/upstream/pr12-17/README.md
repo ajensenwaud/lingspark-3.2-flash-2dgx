@@ -50,7 +50,22 @@ both trail the release by 8-9%; the release has the pair rows kernel that 14 lea
 - **8 x 129024.** Started at 1.70 GiB a stream. Reading eight ~128K prompts at once took gx11 down to 4,084 MiB
   available, and the guard stopped both ranks 27 s into the fill (`a8.txt`, `guard.log` line in `run.log`).
 - **Result.** No kept-prompt or decode-share numbers. 8 x 128K needs the 8-bit cache, which is not upstream, or a
-  smaller setting such as 8 x 64K. Still owed.
+  smaller setting such as 8 x 64K.
+
+## PR 15: kept caches, 8 x 64K
+
+Served from `up-ling-17` at `01c50098e` (comment fixes only since the runs above), `tensorfold-native`
+`fe183a109931eeb9`, gx11 hash check OK on 23 files. `--context 65536 --parallel 8 --mtp-drafts 2 --decode-share 0.5`,
+`lc8.py` at 64K, 512 tokens a reply. Logs in `final17/` (`a64.txt`, `a64.json`, `run.log`).
+
+| Round | Total tok/s | Per stream | Kept prompts reused | Same replies |
+| --- | --- | --- | --- | --- |
+| Fill, 8 x ~64.5K at once | | | | wall 1,185 s |
+| Plain | 53.57 | 6.89-7.26 | 8/8 | |
+| Drafted | 47.85 | 6.32-9.60 | 8/8 | drafted == plain 8/8 |
+| Read beside 7 decoding | 3.06 each (42% of drafted) | | | read == drafted 7/7 |
+
+The new 64,295-token prompt read in 203 s, 317 tok/s. Lowest free memory: gx10 12.2 GiB, gx11 7.8 GiB. `AGENTS8: PASS`.
 
 ## PRs 16-17: pictures and video with `--vision`
 
@@ -79,4 +94,4 @@ under "One GB10, second run".
 | `kernel-contract-limits`, 17 | 40 of 40 Ling lines pass, none stale, nvcc 13.0 and 13.3 |
 | `kernel-contract-limits`, 12 and 16 | run4, new runners: 35 and 40 of 35 and 40 Ling lines pass, none stale, nvcc 13.0 and 13.3 |
 | `ling-lanes`, 15, layers 0-7 | 103 pass, 4 fail, also with the release's cache settings: the test resumed earliest first, which slot rows make stale. Fixed in 15 (`f7e864c92`); rerun `run5c.log` running |
-| Host checks, 12-17 | running |
+| Host checks, 12-17 | pass on heads `8f96bde1a` to `01c50098e`, lean 44 each (`final17/check-r6.log`) |

@@ -533,7 +533,9 @@ Stacked on #14; only the commit above it is new.
 
 **Checks**
 - **Tests.** A host test covers the slot choice; `ling-lanes` checks a resumed state against a fresh pass.
-- **Device.** Not yet measured: eight 128K conversations do not fit in a bf16 cache on two GB10s.
+- **Device.** On two GB10s, eight agents with 64K conversations each got their kept prompts back, 8 of 8, and
+  drafted replies equal plain ones. A new 64K prompt read at 317 tokens a second while the other seven decoded beside
+  it. Eight 128K conversations do not fit in a bf16 cache on two GB10s.
 
 ### 16. Add vision capability to Ling-3.2-flash on CUDA
 
@@ -650,6 +652,49 @@ On 15 December 15's `ling-lanes` lost 4 of 107 checks on layers 0-7: passes resu
 - **Rerun.** `s1217-run5.sh` on nv01 builds 15's runner, runs `check12.sh` on 15-17, then 15's `ling-lanes` on
   layers 0-7 (log `~/up-ling/s1217/run5c.log`): running when this was written. The dropped try passed the host checks
   on 15-17, with `lean_check` at 48 problems on each head.
+
+### Comments and lean, last re-cut
+
+On 15 December `tools/upstream/recut-comments.py` rebuilt 12-17 from their heads of that afternoon (saved as
+`refs/up-ling-old5/12` to `17`). Only comment lines change, each in the commit that added it; 7-11 are untouched.
+
+- **Lean.** The checker read 45 problems on 12-17 against 44 on #2340's base and on 7-11. The extra one was a two-line
+  doc comment in 12's kernel commit, on `compare` in `tests/cuda/contract_ling_kvb.zig`; it is one line now. PR 15's
+  resume fix had added a second on 15-17 after that log was taken: its `kept.zig` header ran to two lines. That is one
+  line now too. `lean_check.py` reads 44 on every head from 12 to 17.
+- **Cut comments.** An earlier joining script cut 28 doc comments mid-sentence in 12-17: 5 in 12 (`ops.zig`'s
+  `attention`, `ling_kvb.cuh`'s two, `graph.zig`'s `windowBase`, `steps.zig`'s `chunks`), 1 in 13 (`rope.zig`'s `of`),
+  5 in 14 (`draft_shared.zig`'s header, `lanes.zig`'s `shared_costs`, `mtp.zig`'s `absorbSegs`, `steps.zig`'s
+  `SharedKey` and `shared`), 2 in 15 (`lanes.zig`'s `slotFor`, `ling_lanes_bytes.zig`'s `keptSlotChecks`), 9 in 16
+  (`ling_rope3.cu`, seven in `vision_rope.zig`, `ling_vision_main.zig`) and 6 in 17 (four in `pictures.zig`,
+  `ling_video_test.zig`'s header, `messages.zig`'s `videoPart`). Each now ends its sentence on one
+  line within 120 columns, in the release branch's wording where it has one. The script's `RULES` table lists every
+  line before and after. A scan of every comment line 7-17 add finds no other sentence cut short.
+- **Size.** Lines are replaced one for one, so no PR grows; 12 and 15 each lose the line they joined. 16 stays at 599.
+- **Heads.** 12 `8f96bde1a`, 13 `727f6c3dd`, 14 `8d0d6db63`, 15 `3a221b7d8`, 16 `e46dc890b`, 17 `01c50098e`.
+- **Host checks on nv01.** `check12.sh` on all six heads (`s1217-run6.sh`, log `check-r6.log`, trees patched from the
+  old heads and checked by sha256 first): `zig fmt`, `env_names`, `test-ling-host`, `test-ling-video-host` on 17,
+  `test-cuda-host` and `compile-cuda-tests` pass on each, and lean reads 44 on each. Logs in
+  `results/upstream/pr12-17/final17/`.
+
+### PR 15 at 8 x 64K, served
+
+On 15 December, 17 at `01c50098e` was built on gx10 in Docker under gx10's GPU lock (rc 0, 692 s,
+`tensorfold-native` `fe183a109931eeb9`), and its `zig-out` with `libtfvideo.so` went to gx11, 23 files matched by
+sha256 (`tools/upstream/final17-gx10.sh`). Then `rerun13-15-gx10.sh multi64`: TP=2, `--context 65536 --parallel 8
+--mtp-drafts 2 --decode-share 0.5`, `lc8.py` with 512 tokens a reply and nonce `up17fixed64`. Logs in
+`results/upstream/pr12-17/final17/`.
+
+- **Fill.** Eight prompts of 64,323 to 64,827 tokens, read at once, took 1,185 s. Free memory never fell below
+  13.9 GiB on gx10 and 9.5 GiB on gx11 during the fill.
+- **Kept prompts.** Every one came back: 8 of 8 streams reused their kept prompt in the plain round, and 8 of 8 in the
+  drafted round.
+- **Speed.** Plain: 53.6 tok/s total, 6.9-7.3 a stream. Drafted: 47.9 tok/s total, 6.3-9.6 a stream.
+- **Read beside decode.** A new 64,295-token prompt read in 203 s (317 tok/s) while the other seven decoded at
+  3.06 tok/s each, 42% of their drafted rate, with `--decode-share 0.5`.
+- **Same replies.** Drafted equals plain on 8 of 8 streams and the replies beside the read equal the drafted ones on
+  7 of 7. `AGENTS8: PASS`.
+- **Memory.** Lowest free in the whole run: gx10 12.2 GiB, gx11 7.8 GiB. Both GPU locks are free again.
 
 ## Branches 3 to 6
 

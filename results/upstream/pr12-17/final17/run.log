@@ -1,0 +1,20 @@
+17:29:15 head 01c50098e2; fe183a109931eeb9
+17:29:15 multi64: start --context 65536 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+17:33:27 multi64: start rc=0; before: gx10 116 GiB, gx11 112 GiB free after load: gx10 23 GiB, gx11 17 GiB free up after 260 s
+17:59:26 multi64: lc8 rc=0
+17:53:17 fill TOTAL 8 tokens, 0.01 tok/s from first token to last; per-stream rates sum to 0 tok/s; all 8 decoding together for 0.0 s; wall 1185.3 s
+17:53:17 fill LOW memory available: gx10 13873 MiB, gx11 9502 MiB
+17:54:34 plain TOTAL 4096 tokens, 53.57 tok/s from first token to last; per-stream rates sum to 56.32 tok/s; all 8 decoding together for 68.0 s; wall 76.9 s
+17:54:34 plain LOW memory available: gx10 13495 MiB, gx11 9142 MiB
+17:54:34 plain kept prompts reused: 8/8 streams [0, 1, 2, 3, 4, 5, 6, 7]
+17:56:00 drafted TOTAL 4096 tokens, 47.85 tok/s from first token to last; per-stream rates sum to 60.01 tok/s; all 8 decoding together for 49.7 s; wall 85.9 s
+17:56:00 drafted LOW memory available: gx10 12295 MiB, gx11 7899 MiB
+17:56:00 drafted kept prompts reused: 8/8 streams [0, 1, 2, 3, 4, 5, 6, 7]
+17:59:26 read stream 0: new prompt 64295 read in 202.734 s (317.1 tok/s, 3.23 s a 1024-row chunk on average) beside 7 decoding streams
+17:59:26 read: streams decoding beside the read ran 3.06 tok/s each against 7.2 in the drafted round (42%), 7 streams fully inside the read
+17:59:26 read LOW memory available: gx10 12159 MiB, gx11 7839 MiB
+read == drafted: 7/7 streams
+drafted == plain: 8/8 streams
+AGENTS8: PASS
+17:59:29 multi64: stopped; low MemAvailable gx10 12159 gx11 7839 MiB
+17:59:29 RERUN-DONE
