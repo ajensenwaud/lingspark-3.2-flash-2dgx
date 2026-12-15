@@ -1,0 +1,14 @@
+main contract39 rc=1
+PASS nonfinite cuda sparse pool tf_pool_summaries + tf_pool_ring (ring 16, three streams): the stated rule holds: each block a row closes: its 16 keys (this call's rows, earlier ones from the ring) summed in fp32 in position order, / 16, NVFP4 by 16 dims (a NaN: the group's NaN); no other summary written; ring row t % R takes row t's key unless the call holds t + R; last[r] = (t + 1) / 16 - 1
+PASS repeat cuda sparse pool tf_pool_summaries + tf_pool_ring (ring 16, three streams): five runs byte-identical (1585156 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda sparse pool tf_pool_summaries + tf_pool_ring (ring 16, three streams): 11 shapes exact by its own check (worst 0.000 of the bound), 2 edges refused by the kernel
+N/A  sums cuda sparse pool tf_pool_summaries + tf_pool_ring (ring 16, three streams): declares none sums
+FAIL shapes control: sparse pool summaries read the ring one row off: at 48x4096x128: stream 0 block 43 dim 0: -5.46875e-2, the host's 4.296875e-2
+CONTROL control: sparse pool summaries read the ring one row off: red at shapes, as planted
+PASS nonfinite cuda sparse pool tf_pool_scores (paged caches, three streams): the stated rule holds: pool token j of row r at 16 * blocks[r][j / 16] + j % 16 scored as tf_index_scores_rows (NVFP4 query, fp32 fma chains, ReLU, heads in order, times scale) inside [sink, t + 1 - local), else -inf; count 16 * picked
+PASS repeat cuda sparse pool tf_pool_scores (paged caches, three streams): five runs byte-identical (65540 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda sparse pool tf_pool_scores (paged caches, three streams): 8 shapes exact by its own check (worst 0.000 of the bound), 4 edges refused by the kernel
+N/A  sums cuda sparse pool tf_pool_scores (paged caches, three streams): declares none sums
+PASS nonfinite cuda sparse pool tf_pool_positions: the stated rule holds: each row's first picked[r] pool indices j become 16 * blocks[r][j / 16] + j % 16 - sink, the rest stay
+PASS repeat cuda sparse pool tf_pool_positions: five runs byte-identical (8192 bytes), inputs and guards untouched, no overlap
+R39-DONE

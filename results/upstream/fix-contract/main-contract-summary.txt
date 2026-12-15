@@ -1,0 +1,15 @@
+SUMMARY NVFP4 prefill V2 gates1-4: 6 pass, 0 fail; 6 controls red, 0 missed
+TALLY shard=0/2 listed=2895 kernels=894 passed=892 failed=2 known=9 controls=554 caught=554 missed=0 limits=815 suites=12 of_suites=24 records=1338 of_records=2675 gates_ms=4977912 limits_ms=414295
+FAIL kernel-contract: 2 gate failures, 0 controls missed, 815 limit problems
+FAIL kernel-contract: TestFailed
+thread 426987 panic: integer overflow
+FAIL kernel-contract: shard 1/2 did not finish, so the other shards are stopped
+FAIL kernel-contract: shard 1/2 did not finish: terminated with signal ABRT, without its TALLY line
+FAIL kernel-contract: 1 of 2 shards did not finish, so there is no merged SUMMARY
+12065:thread 426987 panic: integer overflow
+12066-/opt/zig/lib/std/mem/Allocator.zig:474:14: 0xa575ed7 in prepare (tf-cuda-test)
+12067-/work/base/tf/zig/src/core/contract/gates.zig:71:35: 0xac86433 in prepare (tf-cuda-test)
+12068-/work/base/tf/zig/src/core/contract/gates.zig:151:26: 0xa40f7ff in nonfinite (tf-cuda-test)
+12069-/work/base/tf/zig/src/core/contract/gates.zig:395:26: 0xa41379b in runAll (tf-cuda-test)
+12070-/work/base/tf/zig/tests/cuda/contract_prompt_swiglu.zig:258:17: 0xac85b17 in run (tf-cuda-test)
+12071-/work/base/tf/zig/tests/cuda/contract_back_suites.zig:11:21: 0xa51966b in call (tf-cuda-test)
