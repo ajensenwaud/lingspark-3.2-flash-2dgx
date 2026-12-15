@@ -625,6 +625,32 @@ Runs on nv01 in Docker, logs in `~/up-ling/s1217/out/` (first run kept in `out.r
   script refuses either without a layer slice. The `ling-tp` digests are out of `all`: the TP=2 runs on gx10 and
   gx11 cover 9-11 and the served 12-17 results. Checks run in Docker, and `ONLY` picks which ones run.
 
+
+### PR 15's resumes
+
+On 15 December 15's `ling-lanes` lost 4 of 107 checks on layers 0-7: passes resumed from states kept at rows 101,
+150, 263 and 349 restored nothing, while the one at 37 resumed.
+
+- **Cause.** PR 15 makes kept rows stay in their slot, and the test resumed its five states in order from 37. The
+  pass resumed at 37 writes past row 37 in the same slot, so the four later states go stale and their passes start
+  fresh. Replies stay right; only the reuse is lost. The release passes all 107 because its test runs the copy mode
+  (`TF_LING_KEEP_ROWS` unset), while it serves with `slot`, where the same order loses the same states. So the
+  release's cache settings changed nothing. Against the release, `kept.zig` is its slot branch alone, with
+  `cache_row` for `st.row` (equal without the 8-bit cache); PR 11's `below` change is not involved.
+- **First try.** Moving a resumed stream off its own slot when a later state there needs it failed the same 4: with
+  one stream the only free slot is its own, and a new one costs a whole slot's memory. Dropped
+  (`refs/up-ling-try15/*`).
+- **Fix.** In PR 15's commit, by `tools/upstream/recut15.py`: `ling-lanes` resumes the latest state first, runs the
+  263 tail right after its resume, and builds that tail's fresh reply before the marked pass. The checks are the
+  same 107. Two `kept.zig` doc lines and `stateBytes`'s comment now say a state holds its KDA part and held row; one
+  had been cut mid-sentence. 15 is 235 Zig lines, 16 stays 599 and 17 is 541.
+- **Heads.** 15 `f7e864c92`, 16 `b969c5fe1`, 17 `a501f8c73`; 12-14 unchanged, old heads in `refs/up-ling-old4/15` to `17`.
+- **Limits on 12 and 16.** run4 on the new runners passes all 35 (12) and 40 (16) Ling lines on nvcc 13.0 and 13.3,
+  none stale or failing. The 483 and 498 problems are other families'.
+- **Rerun.** `s1217-run5.sh` on nv01 builds 15's runner, runs `check12.sh` on 15-17, then 15's `ling-lanes` on
+  layers 0-7 (log `~/up-ling/s1217/run5c.log`): running when this was written. The dropped try passed the host checks
+  on 15-17, with `lean_check` at 48 problems on each head.
+
 ## Branches 3 to 6
 
 Cut on 15 December from `ling32-release` (`4c4145107b`): 3, 4 and 6 on main `bf6ef5563` like PRs 1 and 2, 5 on

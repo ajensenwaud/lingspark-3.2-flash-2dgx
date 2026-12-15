@@ -77,6 +77,6 @@ under "One GB10, second run".
 | --- | --- |
 | `tf-ling-vision`, 16 and 17 | pass: cosine to fp32 0.994706 red, 0.999609 invoice, 0.998860 clip |
 | `kernel-contract-limits`, 17 | 40 of 40 Ling lines pass, none stale, nvcc 13.0 and 13.3 |
-| `kernel-contract-limits`, 12 and 16 | Ling lines pass; 2 stale `tf_ling_kvb` lines from an older runner; rerun pending |
-| `ling-lanes`, 15, layers 0-7 | 103 pass, 4 fail: resumes at 101, 150, 263, 349 restore nothing; rerun with the release's cache settings pending |
+| `kernel-contract-limits`, 12 and 16 | run4, new runners: 35 and 40 of 35 and 40 Ling lines pass, none stale, nvcc 13.0 and 13.3 |
+| `ling-lanes`, 15, layers 0-7 | 103 pass, 4 fail, also with the release's cache settings: the test resumed earliest first, which slot rows make stale. Fixed in 15 (`f7e864c92`); rerun `run5c.log` running |
 | Host checks, 12-17 | running |
