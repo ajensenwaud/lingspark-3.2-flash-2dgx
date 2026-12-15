@@ -1266,3 +1266,45 @@ shorter cold 32K read. Short-prompt decode is within run-to-run noise.
 - **Host checks.** pending on nv01 (c9.sh after C8-DONE).
 - **Heads it ran on.** Ran on 13 `68fd300e5bc944de0c9bbd05dda4bd1829ce8222` (base) and 14 `c5ed43b7288c82cd65fbb0f49b5ba7744fb2d0ae` (head); the branch now carries the change as one commit, `a1a3c4c4a9` on the old 14 `89c370f6e3`, with the same tree. 12-17 will move under it: PR 12's default path is not bit-exact with PR 11 (0/16 token shas), so its tensor-core prompt kernel goes behind a default-off switch and 13-17 are re-cut. Drafted vs plain and concurrent vs solo stay valid, since both arms share PR 12's code; the receipt holds only for the heads it names.
 - Details in `results/upstream/pr14-pricing/README.md`.
+
+## File lengths after a merge with main, 16 December
+
+The rule: no Zig file over 600 lines, and the series must not push any of main's Zig files over 600 once it merges
+with current main (`origin/main` `7f0067136a`). Projected length = the file on main plus the net lines PRs 1-6 add
+(each from its parent) plus the net lines 7-17 add from `536eb68b1`; a file main lacks counts at its length on 17.
+
+| File | Main | Before: net, projected | After: net, projected | Moved to |
+| --- | --- | --- | --- | --- |
+| `zig/src/vision/qwen_cuda.zig` | 599 | +7, **606** | +1, 600 | the width is an optional field; no helper (PR 16) |
+| `zig/src/native/cuda_refusal.zig` | 587 | +14, **601** | +1, 588 | `native/ling_refusal.zig`, one hook line (PRs 11-13) |
+| `zig/src/platform/environment_valid_cases.zig` | 600 | +1, **601** | -2, 598 | `platform/environment_ling_valid.zig` (PR 12) |
+| `zig/build/cuda.zig` | 599 | +1, 600 | 0, 599 | `build/ling_vision.zig` registers `ling_cuda` too (PR 16) |
+| `zig/src/families/ling/config.zig` | 557 | +32, 589 | +2, 559 | `families/ling/config_vl.zig` (PRs 7, 13) |
+| `zig/src/server/cli_test.zig` | 600 | 0, 600 | 0, 600 | not moved: the series adds no lines |
+| `zig/src/server/images.zig` | 598 | 0, 598 | 0, 598 | not moved: the series adds no lines |
+| `zig/src/server/cli.zig` | 596 | +2, 598 | +2, 598 | not moved: two entries in main's flag tables |
+| `zig/src/native/cuda.zig` | 582 | 0, 582 | 0, 582 | under 585 |
+
+- **Moves.** Ling's MTP flag checks and their test live in `ling_refusal.zig`; `cuda_refusal.zig` calls it once and
+  asks it whether a model is Ling. Ling's three environment rows, `TF_LING_RANK` and `TF_LING_WORLD` from main
+  included, join main's closing line the way Inkling 2's rows do. Ling-3.2's text_config unwrap and 3D rope check
+  live in `config_vl.zig`. `ling_vision.zig` now adds the runner's `ling_cuda` module in place of main's line, so
+  `build/cuda.zig` gains nothing. `qwen_cuda.zig` keeps one new field, `merger_mid: ?usize`.
+- **Still over 585.** Seven files stay over 585 after the merge, all because main already has them there: the
+  series adds one line to `qwen_cuda.zig` (600) and `cuda_refusal.zig` (588), two to `cli.zig` (598), and none to
+  the rest. Nothing goes over 600.
+- **Heads.** 7 `d3c75fb4c3`, 8 `be2b74b478`, 9 `6e8e280f9d`, 10 `21128ec9f6`, 11 `dcf31b36fc`, 12 `471a1656bb`,
+  13 `eb22f957ff`, 14 `e8403d3249`, 15 `179df4f0de`, 16 `0ad969975b`, 17 `cd08cada25`; same commit counts from
+  `536eb68b1` as before. Old heads under `refs/up-ling-old14/up-ling-7..17` (11 `2d6f60bd86`, 12 `135a37e785`,
+  13 `513b61bd4a`, 14 `a7d61671df`, 15 `b362d4afb7`, 16 `bb976c2e8f`, 17 `17f87dcd76`). Re-cut by
+  `tools/upstream/recut-lengths.py`: each commit's tree is its old tree with the touched files rewritten from that
+  commit's own content, so each move sits in the commit that adds the lines.
+- **PR sizes.** Zig lines added per PR, old and new: 7 168 and 189, 11 362 and 376, 12 545 and 558, 16 587 and 585;
+  the rest are unchanged. PR 10 adds 809 Zig lines, as before; this pass did not touch it.
+- **Workstation checks.** `zig fmt --check` and `zig ast-check` pass on every Zig file each PR adds or changes;
+  `lean_check.py` reads 44 problems on every head 7-17, the base's own; `env_names.py` passes on every head.
+- **Host checks on nv01** (`~/up-ling/c8`, `check-c8.log`): on 7-15 `zig fmt --check`, `env_names.py` (0 problems), `test-ling-host`, `test-cuda-host` and `compile-cuda-tests`
+  pass, and `lean_check.py` reads the base's 44 problems (rc 1 on every head, as before). The first run failed
+  `test-cuda-host` on 16 and 17: the weights fixture's `Config` still offered `mid`, not `merger_mid`. 16 and 17
+  were re-cut with the field in the fixture (16 `0ad969975b`, 17 `cd08cada25`) and rerun: 16 passes all five
+  checks; on 17 test-ling-host pass, test-ling-video-host pass, test-cuda-host pass, compile-cuda-tests pass. Logs: `check-c8-7to17.log` (first run) and `check-c8.log` (16 and 17).
