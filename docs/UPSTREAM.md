@@ -1325,3 +1325,32 @@ with current main (`origin/main` `7f0067136a`). Projected length = the file on m
   `refs/up-ling-old8/up-ling-2` `d55a7b53a4`, gives byte-identical cubins (sha256 `801506fae4e6`), and
   `sass_norm.py` finds all 64 kernels the same. Run on nv01 in Docker under the build lock; files in
   `results/upstream/final-heads/pr2-sass/`.
+- **Receipts job.** `receipts2.sh` ended at 09:12 (`R2-DONE`); `receipts2_collect.py` pulled it in. PR 12's opt-in
+  receipt (`ling-pr12-fast`, 12 unset against 12 with `TF_LING_MLA_FAST=1`) reads 42.38 -> 40.65 tok/s (-4.1%,
+  noise 0.07%) with 0 of 5 prompts equal, so the opt-in is for long prompts only. PR 13 at `--rope-yarn 4 --context
+  1048576` on the default: 128K plain 20.65 and drafted 29.58 tok/s, 256K 16.51 and 21.78, 512K 13.05 and 26.65 on
+  request 1, drafted equal to plain at every depth. The 512K prompt read at 36 new tokens a second (7,231 s), and the
+  arm hit its time limit before request 3 and the needle.
+
+### Served checks on the final 17 head `4b783853fc`, default settings
+
+Built on gx10 in Docker under its GPU lock by `tools/upstream/final18-gx10.sh` (`zig build install native`, sm_121,
+636 s); zig-out copied to gx11 and checked by sha256, 23 files with `libtfvideo.so`. `tensorfold-native`
+`2f986d0ffad7fea1`. Rank 0 gx10, rank 1 gx11, `TF_LING_MLA_FAST` absent from both ranks' environments. Files in
+`results/upstream/final-heads/served/`.
+
+- **PR 14, streams.** `--parallel 8 --context 65536 --mtp-drafts 2 --decode-share 0.5`, `multi_probe` at 1, 2, 4
+  and 8 streams. Concurrent equals solo and drafted equals plain (both PASS). Total plain and drafted tok/s: 23.37 and
+  40.11, 34.04 and 45.74, 46.97 and 53.56, 62.88 and 53.29. At 8 streams drafting is 15% slower in total, at the same
+  8.1 tok/s a stream. Lowest free memory gx10 13,026 MiB, gx11 7,763 MiB.
+- **PR 15, 8 x 64K kept caches.** Same flags, `lc8.py` at 64K with the fixed nonce. Filling the eight prompts took
+  2,020 s. Drafted equals plain on 8 of 8 streams and the streams beside the read equal the drafted round on 7 of 7
+  (AGENTS8 PASS). The server log shows every plain, drafted and beside-read request resuming within 8 tokens of its
+  prompt's end, 23 of 23, so all eight caches were reused. `lc8.py`'s own count, first token under 10 s, reads 2 of
+  8 per round because first tokens queued for 4 to 49 s. Plain 39.03 and drafted 38.81 tok/s in total. A new 64K
+  prompt read at 184.6 tok/s beside 7 decoding streams, which ran at 3.5 tok/s each, half their drafted rate.
+  Lowest free memory gx10 12,247 MiB, gx11 7,537 MiB.
+- **PR 17, vision.** `--vision --context 32768`, `vision_served.py`. The red picture reads 98 prompt tokens and the
+  invoice 381, both equal to the processor, answered "Red" and "1,284.50 EUR". The clip is answered right ("to the
+  right") but reads 310 tokens against the processor's 318, the known gap: its time-first groups need main's Qwen
+  video path, which #2340's base lacks. Drafted equals plain in all three.

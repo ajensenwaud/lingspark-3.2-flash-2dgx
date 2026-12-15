@@ -1,0 +1,49 @@
+09:12:23 R2-DONE seen
+09:12:25 sources 4b783853fcc2d6524f48ea2de05920b35a9ff94a in tf; old zig-out kept as zig-out-01c50098e2
+09:23:01 build rc=0 in 636 s
+09:23:05 gx11 hash check OK, 23 files; native 2f986d0ffad7fea1; libtfvideo 694eef300f7dcc4d
+09:23:05 head 4b783853fcc2d6524f48ea2de05920b35a9ff94a; serving p14 p15 vision
+09:23:05 p14: start --context 65536 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+09:27:27 p14: start rc=0; before: gx10 116 GiB, gx11 112 GiB free after load: gx10 23 GiB, gx11 18 GiB free up after 270 s
+09:27:27 p14: TF_LING_MLA_FAST in rank envs: r0 0 r1 0
+09:40:56 p14: probe rc=0
+x1 plain: aggregate  23.37 tok/s (groups [24.0, 23.3, 22.2, 23.8, 22.3, 24.0, 23.9, 23.5]), per stream 23.32
+x1 mtp  : aggregate  40.11 tok/s (groups [41.7, 36.5, 49.5, 40.1, 38.4, 40.3, 44.0, 30.3]), per stream 40.03
+x2 plain: aggregate  34.04 tok/s (groups [32.5, 32.5, 35.7, 35.4]), per stream 17.12
+x2 mtp  : aggregate  45.74 tok/s (groups [44.3, 52.1, 45.7, 40.9]), per stream 26.15
+x4 plain: aggregate  46.97 tok/s (groups [45.6, 48.3]), per stream 11.91
+x4 mtp  : aggregate  53.56 tok/s (groups [53.6, 53.5]), per stream 16.13
+x8 plain: aggregate  62.88 tok/s (groups [62.9]), per stream  8.09
+x8 mtp  : aggregate  53.29 tok/s (groups [53.3]), per stream  8.08
+GATE concurrent == solo (plain): PASS
+GATE drafted == plain solo: PASS
+09:40:59 p14: stopped; low MemAvailable gx10 13026 gx11 7763 MiB
+09:40:59 p15: start --context 65536 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+09:45:11 p15: start rc=0; before: gx10 117 GiB, gx11 112 GiB free after load: gx10 23 GiB, gx11 17 GiB free up after 260 s
+09:45:11 p15: TF_LING_MLA_FAST in rank envs: r0 0 r1 0
+10:28:26 p15: lc8 rc=0
+10:18:57 fill TOTAL 8 tokens, 0.01 tok/s from first token to last; per-stream rates sum to 0 tok/s; all 8 decoding together for 0.0 s; wall 2020.3 s
+10:18:57 fill LOW memory available: gx10 13679 MiB, gx11 9039 MiB
+10:20:45 plain TOTAL 4096 tokens, 39.03 tok/s from first token to last; per-stream rates sum to 55.18 tok/s; all 8 decoding together for 41.1 s; wall 108.8 s
+10:20:45 plain LOW memory available: gx10 13180 MiB, gx11 8502 MiB
+10:20:45 plain kept prompts reused: 2/8 streams [0, 1]
+10:22:35 drafted TOTAL 4096 tokens, 38.81 tok/s from first token to last; per-stream rates sum to 57.9 tok/s; all 8 decoding together for 21.8 s; wall 109.4 s
+10:22:35 drafted LOW memory available: gx10 12587 MiB, gx11 7818 MiB
+10:22:35 drafted kept prompts reused: 2/8 streams [2, 4]
+10:28:26 read stream 0: new prompt 64295 read in 348.313 s (184.6 tok/s, 5.55 s a 1024-row chunk on average) beside 7 decoding streams
+10:28:26 read: streams decoding beside the read ran 3.5 tok/s each against 7.05 in the drafted round (50%), 7 streams fully inside the read
+10:28:26 read LOW memory available: gx10 12247 MiB, gx11 7537 MiB
+read == drafted: 7/7 streams
+drafted == plain: 8/8 streams
+AGENTS8: PASS
+10:28:29 p15: stopped; low MemAvailable gx10 12247 gx11 7537 MiB
+10:28:29 vision: start --context 32768 --parallel 1 --vision --mtp-drafts 2
+10:32:41 vision: start rc=0; before: gx10 117 GiB, gx11 112 GiB free after load: gx10 22 GiB, gx11 19 GiB free up after 260 s
+10:32:41 vision: TF_LING_MLA_FAST in rank envs: r0 0 r1 0
+10:33:36 vision: rc=0
+red: prompt tokens 98 (processor 98); tokens PASS, answer PASS, drafted == plain PASS; answer: 'Red'
+doc: prompt tokens 381 (processor 381); tokens PASS, answer PASS, drafted == plain PASS; answer: 'The invoice total is **1,284.50 EUR**.'
+video: prompt tokens 310 (processor 318); tokens FAIL, answer PASS, drafted == plain PASS; answer: 'The blue square moves **to the right** (from the left side of the screen toward the right side) as time progresses from 0.2 s to 3.2 s. Its vertical position st'
+VISION FAIL
+10:33:38 vision: stopped; low MemAvailable gx10 22838 gx11 19650 MiB
+10:33:39 FINAL18-DONE

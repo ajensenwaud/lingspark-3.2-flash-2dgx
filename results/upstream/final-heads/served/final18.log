@@ -1,0 +1,21 @@
+09:12:23 R2-DONE seen
+09:12:25 sources 4b783853fcc2d6524f48ea2de05920b35a9ff94a in tf; old zig-out kept as zig-out-01c50098e2
+09:23:01 build rc=0 in 636 s
+09:23:05 gx11 hash check OK, 23 files; native 2f986d0ffad7fea1; libtfvideo 694eef300f7dcc4d
+09:23:05 head 4b783853fcc2d6524f48ea2de05920b35a9ff94a; serving p14 p15 vision
+09:23:05 p14: start --context 65536 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+09:27:27 p14: start rc=0; before: gx10 116 GiB, gx11 112 GiB free after load: gx10 23 GiB, gx11 18 GiB free up after 270 s
+09:27:27 p14: TF_LING_MLA_FAST in rank envs: r0 0 r1 0
+09:40:56 p14: probe rc=0
+09:40:59 p14: stopped; low MemAvailable gx10 13026 gx11 7763 MiB
+09:40:59 p15: start --context 65536 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+09:45:11 p15: start rc=0; before: gx10 117 GiB, gx11 112 GiB free after load: gx10 23 GiB, gx11 17 GiB free up after 260 s
+09:45:11 p15: TF_LING_MLA_FAST in rank envs: r0 0 r1 0
+10:28:26 p15: lc8 rc=0
+10:28:29 p15: stopped; low MemAvailable gx10 12247 gx11 7537 MiB
+10:28:29 vision: start --context 32768 --parallel 1 --vision --mtp-drafts 2
+10:32:41 vision: start rc=0; before: gx10 117 GiB, gx11 112 GiB free after load: gx10 22 GiB, gx11 19 GiB free up after 260 s
+10:32:41 vision: TF_LING_MLA_FAST in rank envs: r0 0 r1 0
+10:33:36 vision: rc=0
+10:33:38 vision: stopped; low MemAvailable gx10 22838 gx11 19650 MiB
+10:33:39 FINAL18-DONE

@@ -1,0 +1,56 @@
+[
+ {
+  "case": "red",
+  "checks": {
+   "tokens": true,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "Red",
+   "sha": "ba19e9c3d5f49882",
+   "prompt_tokens": 98
+  },
+  "plain": {
+   "text": "Red",
+   "sha": "ba19e9c3d5f49882",
+   "prompt_tokens": 98
+  }
+ },
+ {
+  "case": "doc",
+  "checks": {
+   "tokens": true,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "The invoice total is **1,284.50 EUR**.",
+   "sha": "acfe614f72023681",
+   "prompt_tokens": 381
+  },
+  "plain": {
+   "text": "The invoice total is **1,284.50 EUR**.",
+   "sha": "acfe614f72023681",
+   "prompt_tokens": 381
+  }
+ },
+ {
+  "case": "video",
+  "checks": {
+   "tokens": false,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "The blue square moves **to the right** (from the left side of the screen toward the right side) as time progresses from 0.2 s to 3.2 s. Its vertical position stays roughly the same, so the motion is horizontal, left \u2192 right.",
+   "sha": "619ef9582742a286",
+   "prompt_tokens": 310
+  },
+  "plain": {
+   "text": "The blue square moves **to the right** (from the left side of the screen toward the right side) as time progresses from 0.2 s to 3.2 s. Its vertical position stays roughly the same, so the motion is horizontal, left \u2192 right.",
+   "sha": "619ef9582742a286",
+   "prompt_tokens": 310
+  }
+ }
+]

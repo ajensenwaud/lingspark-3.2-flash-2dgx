@@ -1,0 +1,54 @@
+09:45:12 stream 0: 64322 prompt tokens (target 64512)
+09:45:13 stream 1: 64606 prompt tokens (target 64512)
+09:45:14 stream 2: 64513 prompt tokens (target 64512)
+09:45:14 stream 3: 64420 prompt tokens (target 64512)
+09:45:15 stream 4: 64571 prompt tokens (target 64512)
+09:45:15 stream 5: 64755 prompt tokens (target 64512)
+09:45:16 stream 6: 64826 prompt tokens (target 64512)
+09:45:16 stream 7: 64541 prompt tokens (target 64512)
+09:45:16 read round's new document: 64294 prompt tokens
+10:18:57 fill stream 0: prompt 64323 ttft 802.019 s, 1 tok at 0 tok/s, sha 334359b90efed75d
+10:18:57 fill stream 1: prompt 64607 ttft 1902.308 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:18:57 fill stream 2: prompt 64514 ttft 1522.786 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:18:57 fill stream 3: prompt 64421 ttft 1264.91 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:18:57 fill stream 4: prompt 64572 ttft 1811.798 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:18:57 fill stream 5: prompt 64756 ttft 1966.635 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:18:57 fill stream 6: prompt 64827 ttft 2020.254 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:18:57 fill stream 7: prompt 64542 ttft 1696.304 s, 1 tok at 0 tok/s, sha 91273d498d368409
+10:18:57 fill TOTAL 8 tokens, 0.01 tok/s from first token to last; per-stream rates sum to 0 tok/s; all 8 decoding together for 0.0 s; wall 2020.3 s
+10:18:57 fill LOW memory available: gx10 13679 MiB, gx11 9039 MiB
+10:20:45 plain stream 0: prompt 64323 ttft 3.824 s, 512 tok at 5.91 tok/s, sha e8484bbba28f8518
+10:20:45 plain stream 1: prompt 64607 ttft 7.716 s, 512 tok at 6.18 tok/s, sha 8f939c47ddd68052
+10:20:45 plain stream 2: prompt 64514 ttft 21.558 s, 512 tok at 6.45 tok/s, sha fa286d1191acbc04
+10:20:45 plain stream 3: prompt 64421 ttft 28.453 s, 512 tok at 6.78 tok/s, sha 9b874f5ba2e87f5e
+10:20:45 plain stream 4: prompt 64572 ttft 35.381 s, 512 tok at 7.23 tok/s, sha ffc0559978009a06
+10:20:45 plain stream 5: prompt 64756 ttft 14.655 s, 512 tok at 6.25 tok/s, sha 2b6d2173ff88a830
+10:20:45 plain stream 6: prompt 64827 ttft 49.16 s, 512 tok at 8.57 tok/s, sha ab3f7f863935ae67
+10:20:45 plain stream 7: prompt 64542 ttft 42.271 s, 512 tok at 7.81 tok/s, sha 5fbe956b7289e34e
+10:20:45 plain TOTAL 4096 tokens, 39.03 tok/s from first token to last; per-stream rates sum to 55.18 tok/s; all 8 decoding together for 41.1 s; wall 108.8 s
+10:20:45 plain LOW memory available: gx10 13180 MiB, gx11 8502 MiB
+10:20:45 plain kept prompts reused: 2/8 streams [0, 1]
+10:22:35 drafted stream 0: prompt 64323 ttft 46.284 s, 512 tok at 8.57 tok/s, sha e8484bbba28f8518
+10:22:35 drafted stream 1: prompt 64607 ttft 23.159 s, 512 tok at 6.32 tok/s, sha 8f939c47ddd68052
+10:22:35 drafted stream 2: prompt 64514 ttft 7.67 s, 512 tok at 7.49 tok/s, sha fa286d1191acbc04
+10:22:35 drafted stream 3: prompt 64421 ttft 15.315 s, 512 tok at 6.06 tok/s, sha 9b874f5ba2e87f5e
+10:22:35 drafted stream 4: prompt 64572 ttft 3.802 s, 512 tok at 6.28 tok/s, sha ffc0559978009a06
+10:22:35 drafted stream 5: prompt 64756 ttft 38.656 s, 512 tok at 7.26 tok/s, sha 2b6d2173ff88a830
+10:22:35 drafted stream 6: prompt 64827 ttft 54.07 s, 512 tok at 9.24 tok/s, sha ab3f7f863935ae67
+10:22:35 drafted stream 7: prompt 64542 ttft 30.964 s, 512 tok at 6.68 tok/s, sha 5fbe956b7289e34e
+10:22:35 drafted TOTAL 4096 tokens, 38.81 tok/s from first token to last; per-stream rates sum to 57.9 tok/s; all 8 decoding together for 21.8 s; wall 109.4 s
+10:22:35 drafted LOW memory available: gx10 12587 MiB, gx11 7818 MiB
+10:22:35 drafted kept prompts reused: 2/8 streams [2, 4]
+10:28:26 read stream 0: new prompt 64295 read in 348.313 s (184.6 tok/s, 5.55 s a 1024-row chunk on average) beside 7 decoding streams
+10:28:26 read stream 1: ttft 15.329 s, 512 tok at 3.02 tok/s, 100% of its decode while stream 0 read, sha 8f939c47ddd68052
+10:28:26 read stream 2: ttft 3.804 s, 512 tok at 5.38 tok/s, 100% of its decode while stream 0 read, sha fa286d1191acbc04
+10:28:26 read stream 3: ttft 30.695 s, 512 tok at 3.07 tok/s, 100% of its decode while stream 0 read, sha 9b874f5ba2e87f5e
+10:28:26 read stream 4: ttft 7.683 s, 512 tok at 3.65 tok/s, 100% of its decode while stream 0 read, sha ffc0559978009a06
+10:28:26 read stream 5: ttft 23.046 s, 512 tok at 3.15 tok/s, 100% of its decode while stream 0 read, sha 2b6d2173ff88a830
+10:28:26 read stream 6: ttft 38.349 s, 512 tok at 3.21 tok/s, 100% of its decode while stream 0 read, sha ab3f7f863935ae67
+10:28:26 read stream 7: ttft 46.04 s, 512 tok at 3.03 tok/s, 100% of its decode while stream 0 read, sha 5fbe956b7289e34e
+10:28:26 read: streams decoding beside the read ran 3.5 tok/s each against 7.05 in the drafted round (50%), 7 streams fully inside the read
+10:28:26 read LOW memory available: gx10 12247 MiB, gx11 7537 MiB
+read == drafted: 7/7 streams
+drafted == plain: 8/8 streams
+AGENTS8: PASS
