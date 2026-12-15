@@ -1,0 +1,13 @@
+13:19:49 head 24eab2f9d0; 356756d6e50f88c0
+13:19:49 multi: start --context 129024 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+13:24:01 multi: start rc=0; before: gx10 117 GiB, gx11 112 GiB free after load: gx10 21 GiB, gx11 17 GiB free up after 260 s
+13:36:21 multi: probe rc=0
+13:36:55 multi: lc8 rc=1
+13:36:57 multi: stopped; low MemAvailable gx10 9003 gx11 4113 MiB
+13:48:05 vfix: build rc=0
+13:48:09 vfix: gx11 hash check OK, 23 files; 6f6837e383296df3
+13:48:09 vfix: start --context 32768 --parallel 1 --vision --mtp-drafts 2
+13:52:31 vfix: start rc=0; before: gx10 117 GiB, gx11 113 GiB free after load: gx10 22 GiB, gx11 19 GiB free up after 270 s
+13:52:45 vfix: rc=0
+13:52:48 vfix: stopped; low MemAvailable gx10 23009 gx11 20181 MiB
+13:52:48 T17-DONE

@@ -1,0 +1,20 @@
+13:36:23 stream 0: 127391 prompt tokens (target 128000)
+13:36:23 stream 1: 128173 prompt tokens (target 128000)
+13:36:24 stream 2: 127958 prompt tokens (target 128000)
+13:36:25 stream 3: 127820 prompt tokens (target 128000)
+13:36:26 stream 4: 127982 prompt tokens (target 128000)
+13:36:26 stream 5: 128150 prompt tokens (target 128000)
+13:36:27 stream 6: 127953 prompt tokens (target 128000)
+13:36:28 stream 7: 128288 prompt tokens (target 128000)
+13:36:28 read round's new document: 128296 prompt tokens
+13:36:55 fill stream 0: prompt 0 ttft 26.961 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill stream 1: prompt 0 ttft 26.959 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill stream 2: prompt 0 ttft 26.959 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill stream 3: prompt 0 ttft 26.957 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill stream 4: prompt 0 ttft 26.955 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill stream 5: prompt 0 ttft 26.953 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill stream 6: prompt 0 ttft 26.951 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill stream 7: prompt 0 ttft 26.949 s, 0 tok at 0 tok/s, sha e3b0c44298fc1c14
+13:36:55 fill TOTAL 0 tokens, 0.0 tok/s from first token to last; per-stream rates sum to 0 tok/s; all 8 decoding together for 0.0 s; wall 27.0 s
+13:36:55 fill LOW memory available: gx10 9063 MiB, gx11 5446 MiB
+AGENTS8: FAIL fill: streams [0, 1, 2, 3, 4, 5, 6, 7] short of the window; serve gone after fill

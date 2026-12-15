@@ -1,0 +1,56 @@
+[
+ {
+  "case": "red",
+  "checks": {
+   "tokens": true,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "Red",
+   "sha": "ba19e9c3d5f49882",
+   "prompt_tokens": 98
+  },
+  "plain": {
+   "text": "Red",
+   "sha": "ba19e9c3d5f49882",
+   "prompt_tokens": 98
+  }
+ },
+ {
+  "case": "doc",
+  "checks": {
+   "tokens": true,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "The invoice total is **1,284.50 EUR**.",
+   "sha": "acfe614f72023681",
+   "prompt_tokens": 381
+  },
+  "plain": {
+   "text": "The invoice total is **1,284.50 EUR**.",
+   "sha": "acfe614f72023681",
+   "prompt_tokens": 381
+  }
+ },
+ {
+  "case": "video",
+  "checks": {
+   "tokens": false,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "The blue square moves **to the right** (left \u2192 right across the screen).\n\n- At 0.2 s it's on the far left.\n- At 1.2 s it has shifted right toward the middle.\n- At 2.2 s it's further right.\n- At 3.2 s it's near the right edge.\n\nSo its motion is rightward (horizontal, from left to right).",
+   "sha": "261f8126990a6cde",
+   "prompt_tokens": 310
+  },
+  "plain": {
+   "text": "The blue square moves **to the right** (left \u2192 right across the screen).\n\n- At 0.2 s it's on the far left.\n- At 1.2 s it has shifted right toward the middle.\n- At 2.2 s it's further right.\n- At 3.2 s it's near the right edge.\n\nSo its motion is rightward (horizontal, from left to right).",
+   "sha": "261f8126990a6cde",
+   "prompt_tokens": 310
+  }
+ }
+]

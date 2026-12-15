@@ -1,9 +1,68 @@
-# PRs 12-17 on one GB10 (nv01)
+# PRs 13-17 at TP=2 on gx10 and gx11
 
-`run1/`: head `dff041a16` (12), ReleaseSafe runner with nvcc 13.0 sm_121 kernels. `ling-contract` with the new
-`tf_ling_kvb` gate test, `mla-k16w`, `ling-mla`, and the Ling lines of `kernel-contract-limits` on nvcc 13.0 and 13.3
-fatbins. `run1/gpu-run.log` also shows the first `ling-tp` run killed (rc 137) while a build shared the GB10's memory;
-that run is void.
+Served from `up-ling-17` at `24eab2f9d` (12-16 below it), 15 December. The branch has since gained only the `tf_ling_kvb`
+gate test (`30e62648f6`), so these results stand for it. Built on gx10 in Docker under gx10's GPU lock (rc 0),
+`tensorfold-native` `356756d6e50f88c0`; `zig-out` with `libtfvideo.so` was copied to gx11 and its 23 files matched by
+sha256. Pack: `Ling-3.2-flash-TFQ6-xt-mtpft`, two MTP drafts. Scripts: `tools/upstream/pr13-17-tp2-gx10.sh` (run as
+`~/up-tp2/t17/run.sh`) and `tools/upstream/serve-t17.sh`, a copy of `serve4.sh` whose guard stops both ranks when a
+node falls under 4 GiB available. Logs and JSON are in this directory; `run.log` is the summary.
 
-The full set (runners for 11-17, contract, limits, vision, lanes, expert rows, `ling-tp` digests) runs from
-`tools/upstream/pr12-17-gpu-nv01.sh all`; its logs land in nv01 `~/up-ling/s1217/out/`.
+## PR 13: 1M with `--rope-yarn 4`
+
+- **Start.** `--rope-yarn 4 --context 1048576` loads in 250 s. Rank 0 reports the model at 95.94 GiB and one stream at
+  5.95 GiB for the 1,048,576-token window, out of 8.0 GiB left after the 5 GiB reserve.
+- **Memory.** Free after load: gx10 16 GiB, gx11 12 GiB. Lowest during the run: gx10 13.8 GiB, gx11 10.2 GiB.
+- **Recall.** The needle, planted at about 393K tokens (past the 262,144 split), was NOT FOUND at 512K. The second
+  fact, planted near the top, was found.
+- **Same replies.** Drafted equals plain at every depth, 9 of 9 requests.
+
+`lcd.py deep` (as `lc.py`, served name `ling`), one conversation, three 512-token requests a depth:
+
+| Depth | Prompt read, new tok/s | Plain tok/s | Drafted tok/s | Release plain / drafted at 1M |
+| --- | --- | --- | --- | --- |
+| 128K (131,271) | 407 | 21.48 | 28.78 | 23.68 / 33.31 |
+| 256K (262,083) | 285 | 18.00 | 23.82 | 22.13 / 29.04 |
+| 512K (525,038) | 196 | 13.65 | 21.66 (16.9-30.1) | not measured |
+
+The release runs an 8-bit cache; the upstream series has none, so it reads twice the cache bytes. That is most of the
+gap: 9% plain and 14% drafted at 128K, 19% and 18% at 256K. The release found its needle at 900K on 10 December.
+
+## PR 14: several streams
+
+`multi_probe.py` (served name `ling` matches `mtp_probe.py`, so no copy was needed), `--parallel 8 --context 129024
+--decode-share 0.5`, 512 tokens, total tok/s:
+
+| Streams | Plain | Drafted | Release plain / drafted (`speed8.sh`) |
+| --- | --- | --- | --- |
+| 1 | 26.32 | 42.86 | 25.87 / 42.34 |
+| 2 | 39.14 | 48.72 | 39.16 / 47.92 |
+| 4 | 54.89 | 55.01 | 54.81 / 57.14 |
+| 8 | 62.16 | 57.79 | 68.62 / 62.61 |
+
+Concurrent equals solo and drafted equals plain: both PASS. At eight streams drafting is 7% slower than plain, and
+both trail the release by 8-9%; the release has the pair rows kernel that 14 leaves out.
+
+## PR 15: kept caches, 8 x 128K
+
+- **8 x 131072.** Refused at start: eight bf16 streams need 12.03 GiB on each rank and gx11 has 12.00 GiB after the
+  5 GiB reserve.
+- **8 x 129024.** Started at 1.70 GiB a stream. Reading eight ~128K prompts at once took gx11 down to 4,084 MiB
+  available, and the guard stopped both ranks 27 s into the fill (`a8.txt`, `guard.log` line in `run.log`).
+- **Result.** No kept-prompt or decode-share numbers. 8 x 128K needs the 8-bit cache, which is not upstream, or a
+  smaller setting such as 8 x 64K. Still owed.
+
+## PRs 16-17: pictures and video with `--vision`
+
+`vision_served.py` against `gx10:~/ling32-vision/ref`, greedy, drafted and plain:
+
+| Case | Prompt tokens (processor) | Answer | Drafted == plain |
+| --- | --- | --- | --- |
+| Red picture | 98 (98) | Red | PASS |
+| Invoice | 381 (381) | 1,284.50 EUR | PASS |
+| Clip | 310 (318) FAIL | to the right | PASS |
+
+The clip is 8 tokens short, two in each of its four frame pairs. The cut of 17 left out one line of `5c01847cd5` in
+`zig/src/native/cuda_vision_offer.zig`, the one that sets `time_first`, so the server writes each `<t seconds>` after
+its frame pair rather than before it.
+
+I rebuilt 17 with that line restored (`~/up-tp2/t17v`, `tensorfold-native` `6f6837e383296df3`, gx11 hash check OK). The pictures still pass, but the server then refuses the clip with `QwenVideoUnsupported` (`vfix.txt`). Time-first video groups need main's Qwen video path, which #2340's base lacks, so the fix is to carry that path or wait for the rebase onto main.

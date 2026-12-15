@@ -1,0 +1,4 @@
+red: prompt tokens 98 (processor 98); tokens PASS, answer PASS, drafted == plain PASS; answer: 'Red'
+doc: prompt tokens 381 (processor 381); tokens PASS, answer PASS, drafted == plain PASS; answer: 'The invoice total is **1,284.50 EUR**.'
+video: prompt tokens 310 (processor 318); tokens FAIL, answer PASS, drafted == plain PASS; answer: "The blue square moves **to the right** (left → right across the screen).\n\n- At 0.2 s it's on the far left.\n- At 1.2 s it has shifted right toward the middle.\n- "
+VISION FAIL

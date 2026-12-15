@@ -1,0 +1,20 @@
+12:30:34 131072: sending 131270 tokens (131270 new)
+12:36:21 131072: prompt 131271 (131271 new) ttft 322.678 s (406.8 new tok/s); plain decode 21.52 tok/s, sha e47c79d8e2742809
+12:36:39 131072: drafted ttft 0.552 s, decode 28.51 tok/s, drafted == plain: PASS
+12:37:24 131072: request 2 plain 21.43 drafted 29.13 tok/s, drafted == plain: PASS
+12:38:07 131072: request 3 plain 21.5 drafted 28.71 tok/s, drafted == plain: PASS
+12:38:07 131072: MEAN of 3 requests plain 21.48 drafted 28.78 tok/s (drafted 28.5-29.1), drafted == plain 3/3
+12:38:07 262144: sending 262082 tokens (130299 new)
+12:46:13 262144: prompt 262083 (130300 new) ttft 457.843 s (284.6 new tok/s); plain decode 18.16 tok/s, sha e8968b247e273b62
+12:46:36 262144: drafted ttft 0.964 s, decode 23.17 tok/s, drafted == plain: PASS
+12:47:31 262144: request 2 plain 17.85 drafted 26.04 tok/s, drafted == plain: PASS
+12:48:25 262144: request 3 plain 17.99 drafted 22.25 tok/s, drafted == plain: PASS
+12:48:25 262144: MEAN of 3 requests plain 18.00 drafted 23.82 tok/s (drafted 22.2-26.0), drafted == plain 3/3
+12:48:26 524288: sending 525037 tokens (262442 new)
+13:11:24 524288: prompt 525038 (262443 new) ttft 1340.758 s (195.7 new tok/s); plain decode 13.66 tok/s, sha b4c6a9968fbd4162
+13:11:42 524288: drafted ttft 1.783 s, decode 30.11 tok/s, drafted == plain: PASS
+13:12:58 524288: request 2 plain 13.62 drafted 17.93 tok/s, drafted == plain: PASS
+13:14:11 524288: request 3 plain 13.68 drafted 16.94 tok/s, drafted == plain: PASS
+13:14:11 524288: MEAN of 3 requests plain 13.65 drafted 21.66 tok/s (drafted 16.9-30.1), drafted == plain 3/3
+needle: NOT FOUND (expected 8920-GRANITE-23)
+13:14:27 follow-up: ttft 4.321 s; second fact FOUND (expected Wexcombe) | 'The notes say the archivist lives in **Wexcombe** — that line appears in the pro'

@@ -1,0 +1,38 @@
+[
+ {
+  "case": "red",
+  "checks": {
+   "tokens": true,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "Red",
+   "sha": "ba19e9c3d5f49882",
+   "prompt_tokens": 98
+  },
+  "plain": {
+   "text": "Red",
+   "sha": "ba19e9c3d5f49882",
+   "prompt_tokens": 98
+  }
+ },
+ {
+  "case": "doc",
+  "checks": {
+   "tokens": true,
+   "answer": true,
+   "drafted == plain": true
+  },
+  "mtp": {
+   "text": "The invoice total is **1,284.50 EUR**.",
+   "sha": "acfe614f72023681",
+   "prompt_tokens": 381
+  },
+  "plain": {
+   "text": "The invoice total is **1,284.50 EUR**.",
+   "sha": "acfe614f72023681",
+   "prompt_tokens": 381
+  }
+ }
+]

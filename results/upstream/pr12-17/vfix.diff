@@ -1,0 +1,10 @@
+--- /home/aj/up-tp2/t17/tf/zig/src/native/cuda_vision_offer.zig	2026-12-15 08:23:07.000000000 +1100
++++ zig/src/native/cuda_vision_offer.zig	2026-12-15 13:37:02.023324020 +1100
+@@ -46,6 +46,7 @@
+     if (comptime @hasDecl(T, "prepareVideo")) if (x.video_ids) |*vm| {
+         out.video = .{ .prepare = Video(T).prepare, .video_token = vm[1], .group_open = x.marks.open, .group_close = x.marks.close, .markers = vm, .video_tokens = x.limits.video_tokens, .max_videos = x.limits.max_videos, .max_frames = x.limits.max_frames };
+         if (comptime @hasDecl(T, "video_part_type")) out.video.?.part_type = T.video_part_type; // the template\'s name for a video part
++        if (comptime @hasDecl(T, "video_time_first")) out.video.?.time_first = vm[1];
+     };
+     return out;
+ }

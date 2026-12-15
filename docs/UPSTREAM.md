@@ -435,9 +435,28 @@ Owed before 12-17 open:
   plain fixup conflicts with 16's record lines on the re-cut; land it with `recut717.py`'s rules.
 - **16's size.** 597 Zig lines leave 3 to spare; any fix in 16 may push the kernel check out to 17.
 - **Runners.** 12's ReleaseSafe runner is built and ran the gate test; 11 and 13-17 build in `gpu.sh all`.
-- **1M receipt.** `ling-tp` has no `--rope-yarn`, so YaRN and the split need a served TP=2 run with `--rope-yarn 4
-  --context 1048576`, which needs a server image of `up-ling-13` or later.
+- **1M receipt.** Served on 15 December (below): the 1M window starts, but the needle past the split was not found.
 - **Device runs.** Both scripts above.
+
+Two-GPU receipts, 15 December. Served at TP=2 on gx10 and gx11 from `24eab2f9d`; the newer head `30e62648f6` adds only
+the gate test. Results and logs: `results/upstream/pr12-17/`. Scripts: `tools/upstream/pr13-17-tp2-gx10.sh` and
+`tools/upstream/serve-t17.sh`.
+
+- **13, 1M.** `--rope-yarn 4 --context 1048576` starts with 16 GiB free on gx10 and 12 GiB on gx11, and the lowest
+  point was 10.2 GiB on gx11. Plain and drafted decode: 21.5 and 28.8 tok/s at 128K, 18.0 and 23.8 at 256K, 13.7 and
+  21.7 at 512K, with drafted equal to plain 9 of 9. The release at 1M does 23.7 and 33.3 at 128K and 22.1 and 29.0 at
+  256K; it runs an 8-bit cache, which the upstream series does not have.
+- **13, recall.** At 512K the needle planted at about 393K, past the split, was NOT FOUND; the fact near the top was
+  found. The release found its needle at 900K. Recall past 262,144 on the split cache needs a look before 13 opens.
+- **14, streams.** Total plain and drafted tok/s at 1, 2, 4 and 8 streams: 26.3 and 42.9, 39.1 and 48.7, 54.9 and
+  55.0, 62.2 and 57.8. Concurrent equals solo and drafted equals plain. At 8 streams the release does 68.6 and 62.6.
+- **15, 8 x 128K.** Not measured. Eight 131,072-token bf16 streams need 12.03 GiB a rank against 12.00 on gx11, and
+  at 129,024 the eight-prompt fill took gx11 under the 4 GiB guard. Owed: the 8-bit cache, or 8 x 64K.
+- **16-17, vision.** The red picture and the invoice match the processor at 98 and 381 prompt tokens and are answered
+  right. The clip is answered right but reads 310 tokens against 318, because the cut left out `5c01847cd5`'s
+  `time_first` line in `cuda_vision_offer.zig`. Drafted equals plain in all three.
+- **17, the fix.** With that line restored the server refuses the clip with `QwenVideoUnsupported`, because the
+  time-first video groups need main's Qwen video path, which #2340's base lacks. 17 needs that path or the rebase onto main.
 
 ### 12. Ling-3.2-flash: Faster long context on CUDA
 
@@ -473,7 +492,10 @@ Stacked on #12; only the commit above it is new.
 **Checks**
 - **Tests.** Host tests check YaRN's tables against transformers' formula, the config's yarn entries, the flag's
   ceiling and the split's chunk layout.
-- **Device.** To be measured: a served 1M run at TP=2.
+- **Device.** Served at TP=2 on two GB10s with `--rope-yarn 4 --context 1048576`, the 1M window loads with 12 GiB
+  free on the tighter node. Decode runs at 21.5, 18.0 and 13.7 tok/s plain at 128K, 256K and 512K, and 28.8, 23.8 and
+  21.7 drafted, with drafted replies equal to plain ones.
+- **Recall.** A fact near the top of a 512K prompt is recalled, but one planted at about 393K is not yet.
 
 ### 14. Ling-3.2-flash: Faster decode with several streams
 
@@ -489,7 +511,8 @@ Stacked on #13, with #5's commit and a shared lanes commit below its own; only t
 - **Experts.** Rows that pick the same expert across streams share its decode (#5).
 
 **Checks**
-- **Device.** To be measured: served decode at 1-8 streams, plain and drafted.
+- **Device.** Served at TP=2 with `--parallel 8`, total decode runs at 26.3, 39.1, 54.9 and 62.2 tok/s plain at 1, 2,
+  4 and 8 streams, and 42.9, 48.7, 55.0 and 57.8 drafted. Every reply equals its solo plain reply.
 
 ### 15. Ling-3.2-flash: Keep each conversation's cache with many agents
 
@@ -505,6 +528,7 @@ Stacked on #14; only the commit above it is new.
 
 **Checks**
 - **Tests.** A host test covers the slot choice; `ling-lanes` checks a resumed state against a fresh pass.
+- **Device.** Not yet measured: eight 128K conversations do not fit in a bf16 cache on two GB10s.
 
 ### 16. Add vision capability to Ling-3.2-flash on CUDA
 
@@ -559,6 +583,8 @@ One GB10, the rest: `tools/upstream/pr12-17-gpu-nv01.sh` (nv01 `~/up-ling/s1217/
 `out/`) builds ReleaseSafe runners with nvcc 13.0 kernels for 11-17 (`s1217-rt.sh`, the largest `tf-cuda-test` in
 each head's own cache), then runs the checks and the `ling-tp` digests under the GPU lock. GB10 memory is shared:
 a whole-pack `ling-tp` run beside a 48 GB build was killed, so the script never overlaps the two.
+- **Device.** Served at TP=2 with `--vision`, a red picture, an invoice and a short clip are answered correctly, and
+  drafted replies equal plain ones. The pictures read 98 and 381 prompt tokens, as the checkpoint's processor does.
 
 ## Branches 3 to 6
 

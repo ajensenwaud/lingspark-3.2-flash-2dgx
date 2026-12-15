@@ -1,0 +1,13 @@
+12:21:24 head 24eab2f9d0; 356756d6e50f88c0
+12:21:24 vision: start --context 32768 --parallel 1 --vision --mtp-drafts 2
+12:25:45 vision: start rc=0; before: gx10 117 GiB, gx11 112 GiB free after load: gx10 21 GiB, gx11 19 GiB free up after 270 s
+12:26:28 vision: rc=0
+12:26:31 vision: stopped; low MemAvailable gx10 22228 gx11 20195 MiB
+12:26:31 long: start --context 1048576 --parallel 1 --rope-yarn 4 --mtp-drafts 2
+12:30:32 long: start rc=0; before: gx10 116 GiB, gx11 112 GiB free after load: gx10 16 GiB, gx11 12 GiB free up after 250 s
+13:14:27 long: deep rc=0
+13:14:30 long: stopped; low MemAvailable gx10 13825 gx11 10194 MiB
+13:14:30 multi: start --context 131072 --parallel 8 --mtp-drafts 2 --decode-share 0.5
+13:18:31 multi: start rc=1; before: gx10 117 GiB, gx11 112 GiB free rank 0 exited
+13:18:32 multi: stopped; low MemAvailable gx10 26998 gx11 16598 MiB
+13:18:32 T17-DONE

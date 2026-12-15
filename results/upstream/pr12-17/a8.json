@@ -1,0 +1,114 @@
+{
+ "target": 128000,
+ "sizes": [
+  127391,
+  128173,
+  127958,
+  127820,
+  127982,
+  128150,
+  127953,
+  128288
+ ],
+ "rounds": {
+  "fill": {
+   "streams": [
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.961,
+     "wall": 26.961,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    },
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.959,
+     "wall": 26.959,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    },
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.959,
+     "wall": 26.959,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    },
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.957,
+     "wall": 26.957,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    },
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.955,
+     "wall": 26.955,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    },
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.953,
+     "wall": 26.953,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    },
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.951,
+     "wall": 26.951,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    },
+    {
+     "prompt_tokens": 0,
+     "tokens": 0,
+     "ttft": 26.949,
+     "wall": 26.949,
+     "prompt_tps": 0.0,
+     "decode_tps": 0,
+     "sha": "e3b0c44298fc1c14",
+     "text": ""
+    }
+   ],
+   "total": {
+    "tokens": 0,
+    "tps": 0.0,
+    "sum_stream_tps": 0,
+    "all_decoding_s": 0.0,
+    "wall_s": 27.0
+   },
+   "low_mib": {
+    "gx10": 9063,
+    "gx11": 5446
+   }
+  }
+ },
+ "fails": [
+  "fill: streams [0, 1, 2, 3, 4, 5, 6, 7] short of the window",
+  "serve gone after fill"
+ ]
+}

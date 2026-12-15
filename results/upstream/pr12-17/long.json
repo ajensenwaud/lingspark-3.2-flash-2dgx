@@ -1,0 +1,132 @@
+{
+ "code": "8920-GRANITE-23",
+ "town": "Wexcombe",
+ "cells": [
+  {
+   "size": 131072,
+   "prompt_tokens": 131271,
+   "new_tokens": 131271,
+   "new_tps": 406.8,
+   "plain": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 322.678,
+    "wall": 346.42,
+    "prompt_tps": 406.8,
+    "decode_tps": 21.52,
+    "sha": "e47c79d8e2742809",
+    "text": "# What the notes say about speed\n\nThe notes treat speed as something to **measure, qualify and bound**, not as a promise. They cover: how to benchmark, what a rate actually measures, what changes speed, what limits it, and what claims are explicitly refused.\n\n## 1. How to measure speed\n\n- **`tensorfold benchmark MODEL`** runs public code and chat fixtures on an already-cached checkpoint, starts its own single-request `serve` on loopback, disables prompt reuse, warms each workload, and measures **five repeats** at sampled and greedy settings. It saves a portable receipt locally (`~/.tensorfold/benchmarks/RUN_ID.json`); `--publish` optionally submits it.\n- **`tensorfold benchmark` is not supported on Windows** — the command itself answers \"not supported on Windows yet: run tensorfold serve and a client against it\". Measure with a client against `serve`.\n- **`tensorfold benchmark inspect receipt.json`** inspects a saved receipt without uploading; `benchmark suites` shows the immutable fixture/settings manifest.\n- A **short custom run** is available: `--reps 1 --tokens 64 --temperatures 0`.\n- **Attached runs** benchmark a server you started yourself (`--server`, `--model-id`, `--backend`), reading `GET /v1/benchmark/manifest` after load.\n- **`tools/bench_openai.py`, `bench_concurrent.py`, `bench_stream.py`, `bench_metrics.py`, `bench_fill.py`, `bench_cache.py`, `bench_cache_agents.py`, `bench_trace.py`, `bench_trace_compare.py`, `bulk_openai.py`** are standard-library Python clients that call an existing HTTP server. They do not run inference, create a server-side Batch API, or change the scheduler.\n- **`tools/bench_trace.py`** offers a reproducible arrival trace: seeded Poisson or fixed arrivals, explicit offsets, bounded concurrency, latency SLOs (TTFT, TPOT, end-to-end), and reports observed percentiles, offered requests, goodput and output-token goodput. It never queues an overloaded request to make load look easier.\n- **`tools/bench_trace_compare.py`** compares receipts without changing the workload, requiring the same input bytes, arrivals, client hash, settings and checkpoint identity.\n- **`tools/bench_fill.py`** measures what a long prompt and a running reply cost"
+   },
+   "drafted": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 0.552,
+    "wall": 18.474,
+    "prompt_tps": 237809.6,
+    "decode_tps": 28.51,
+    "sha": "e47c79d8e2742809",
+    "text": "# What the notes say about speed\n\nThe notes treat speed as something to **measure, qualify and bound**, not as a promise. They cover: how to benchmark, what a rate actually measures, what changes speed, what limits it, and what claims are explicitly refused.\n\n## 1. How to measure speed\n\n- **`tensorfold benchmark MODEL`** runs public code and chat fixtures on an already-cached checkpoint, starts its own single-request `serve` on loopback, disables prompt reuse, warms each workload, and measures **five repeats** at sampled and greedy settings. It saves a portable receipt locally (`~/.tensorfold/benchmarks/RUN_ID.json`); `--publish` optionally submits it.\n- **`tensorfold benchmark` is not supported on Windows** — the command itself answers \"not supported on Windows yet: run tensorfold serve and a client against it\". Measure with a client against `serve`.\n- **`tensorfold benchmark inspect receipt.json`** inspects a saved receipt without uploading; `benchmark suites` shows the immutable fixture/settings manifest.\n- A **short custom run** is available: `--reps 1 --tokens 64 --temperatures 0`.\n- **Attached runs** benchmark a server you started yourself (`--server`, `--model-id`, `--backend`), reading `GET /v1/benchmark/manifest` after load.\n- **`tools/bench_openai.py`, `bench_concurrent.py`, `bench_stream.py`, `bench_metrics.py`, `bench_fill.py`, `bench_cache.py`, `bench_cache_agents.py`, `bench_trace.py`, `bench_trace_compare.py`, `bulk_openai.py`** are standard-library Python clients that call an existing HTTP server. They do not run inference, create a server-side Batch API, or change the scheduler.\n- **`tools/bench_trace.py`** offers a reproducible arrival trace: seeded Poisson or fixed arrivals, explicit offsets, bounded concurrency, latency SLOs (TTFT, TPOT, end-to-end), and reports observed percentiles, offered requests, goodput and output-token goodput. It never queues an overloaded request to make load look easier.\n- **`tools/bench_trace_compare.py`** compares receipts without changing the workload, requiring the same input bytes, arrivals, client hash, settings and checkpoint identity.\n- **`tools/bench_fill.py`** measures what a long prompt and a running reply cost"
+   },
+   "same": true,
+   "plain_tps": [
+    21.52,
+    21.43,
+    21.5
+   ],
+   "drafted_tps": [
+    28.51,
+    29.13,
+    28.71
+   ],
+   "same_all": true
+  },
+  {
+   "size": 262144,
+   "prompt_tokens": 262083,
+   "new_tokens": 130300,
+   "new_tps": 284.6,
+   "plain": {
+    "prompt_tokens": 262083,
+    "tokens": 512,
+    "ttft": 457.843,
+    "wall": 485.982,
+    "prompt_tps": 572.4,
+    "decode_tps": 18.16,
+    "sha": "e8968b247e273b62",
+    "text": "# What the newest notes add\n\nThe earlier notes were TensorFold's own documentation: the Windows port, the compatible APIs, the benchmark and cache clients, the CI, the Claude Code and Hermes guides, the conformance ledger, the control vectors, the control room, Cortheon, the credits, the CUDA memory receipts, the DeepSeek-V4.1 disaggregated serving and hand-off, the Fluid Subgraph Residency design, the Inkling 2 Mini plan, the device check, the drafter releases, the Drama 3 recipes and prompt chunks, the environment-variable list, the EXLR8 format, the Flash Next rotary allowances, the forced-path switches, the GLM-5.3 two-Mac receipt, the GLM prompt-K experiment, the grammar timing, the conversation handover, the evaluation guide, the evidence index, the int4 contract allowances, the kernel contract and its coverage, and the Inkling 2 attention arithmetic.\n\nThe newest notes add **three things the earlier ones did not have**: a second, much larger environment-variable list with its validation rules and per-family tables; a page of forced-path switches with its host and device sweeps; and a set of pages about serving, measuring and qualifying speed. They also add a few smaller pages that the earlier set did not cover.\n\n## 1. A complete environment-variable list, and its validation\n\nThe earlier notes had no such list. The new one has two parts.\n\n**`Environment variable names`** is an audit page. It lists every variable the engine's Zig source reads, where it is read, and what the value can do. It explains how the list stays complete: `tools/zig/env_names.py` rebuilds it from the source and fails when the page disagrees, finding reads by the lookup call rather than the name's spelling, in the non-test sources under `zig/src`. It gives the rules for what counts as a read (a written-out name argument, calls through a function-typed parameter, the wrappers and validators `tools/zig/env_lookups.py` lists), what happens to a name assembled at run time or read only by a loaded library (not found), and how `--write` adds new reads as `untagged` and drops dead names. It defines the **scope** of a row (release, tool, test, and what each means, including the `zig build -Denv-graph=FILE` graph that decides it) and the **tags**"
+   },
+   "drafted": {
+    "prompt_tokens": 262083,
+    "tokens": 512,
+    "ttft": 0.964,
+    "wall": 23.021,
+    "prompt_tps": 271764.6,
+    "decode_tps": 23.17,
+    "sha": "e8968b247e273b62",
+    "text": "# What the newest notes add\n\nThe earlier notes were TensorFold's own documentation: the Windows port, the compatible APIs, the benchmark and cache clients, the CI, the Claude Code and Hermes guides, the conformance ledger, the control vectors, the control room, Cortheon, the credits, the CUDA memory receipts, the DeepSeek-V4.1 disaggregated serving and hand-off, the Fluid Subgraph Residency design, the Inkling 2 Mini plan, the device check, the drafter releases, the Drama 3 recipes and prompt chunks, the environment-variable list, the EXLR8 format, the Flash Next rotary allowances, the forced-path switches, the GLM-5.3 two-Mac receipt, the GLM prompt-K experiment, the grammar timing, the conversation handover, the evaluation guide, the evidence index, the int4 contract allowances, the kernel contract and its coverage, and the Inkling 2 attention arithmetic.\n\nThe newest notes add **three things the earlier ones did not have**: a second, much larger environment-variable list with its validation rules and per-family tables; a page of forced-path switches with its host and device sweeps; and a set of pages about serving, measuring and qualifying speed. They also add a few smaller pages that the earlier set did not cover.\n\n## 1. A complete environment-variable list, and its validation\n\nThe earlier notes had no such list. The new one has two parts.\n\n**`Environment variable names`** is an audit page. It lists every variable the engine's Zig source reads, where it is read, and what the value can do. It explains how the list stays complete: `tools/zig/env_names.py` rebuilds it from the source and fails when the page disagrees, finding reads by the lookup call rather than the name's spelling, in the non-test sources under `zig/src`. It gives the rules for what counts as a read (a written-out name argument, calls through a function-typed parameter, the wrappers and validators `tools/zig/env_lookups.py` lists), what happens to a name assembled at run time or read only by a loaded library (not found), and how `--write` adds new reads as `untagged` and drops dead names. It defines the **scope** of a row (release, tool, test, and what each means, including the `zig build -Denv-graph=FILE` graph that decides it) and the **tags**"
+   },
+   "same": true,
+   "plain_tps": [
+    18.16,
+    17.85,
+    17.99
+   ],
+   "drafted_tps": [
+    23.17,
+    26.04,
+    22.25
+   ],
+   "same_all": true
+  },
+  {
+   "size": 524288,
+   "prompt_tokens": 525038,
+   "new_tokens": 262443,
+   "new_tps": 195.7,
+   "plain": {
+    "prompt_tokens": 525038,
+    "tokens": 512,
+    "ttft": 1340.758,
+    "wall": 1378.158,
+    "prompt_tps": 391.6,
+    "decode_tps": 13.66,
+    "sha": "b4c6a9968fbd4162",
+    "text": "# What these notes say about speed\n\nThe notes treat speed as something to **bound, qualify and measure honestly**, never as a promise. They cover: how to benchmark, what a rate actually measures, what changes speed, what limits it, and what claims are refused.\n\n## 1. How to measure speed\n\n- **`tensorfold benchmark MODEL`** runs public code and chat fixtures on an already-cached checkpoint, starts its own single-request `serve` on loopback, disables prompt reuse, warms each workload, and measures **five repeats** at sampled and greedy settings. It saves a portable receipt locally; `--publish` optionally submits it.\n- **`tensorfold benchmark` is not supported on Windows** — the command answers \"not supported on Windows yet: run tensorfold serve and a client against it\". Measure with a client against `serve`.\n- **`tensorfold benchmark inspect receipt.json`** inspects a saved receipt without uploading; `benchmark suites` shows the immutable fixture/settings manifest.\n- A **short custom run** exists: `--reps 1 --tokens 64 --temperatures 0`.\n- **Attached runs** benchmark a server you started (`--server`, `--model-id`, `--backend`), reading `GET /v1/benchmark/manifest` after load.\n- **`tools/bench_openai.py`, `bench_concurrent.py`, `bench_stream.py`, `bench_metrics.py`, `bench_fill.py`, `bench_cache.py`, `bench_cache_agents.py`, `bench_trace.py`, `bench_trace_compare.py`, `bulk_openai.py`** are standard-library Python clients that call an existing HTTP server. They do not run inference, create a server-side Batch API, or change the scheduler.\n- **`tools/bench_trace.py`** offers a reproducible arrival trace: seeded Poisson or fixed arrivals, explicit offsets, bounded concurrency, latency SLOs (TTFT, TPOT, end-to-end), and reports observed percentiles, offered requests, goodput and output-token goodput. It never queues an overloaded request to make load look easier.\n- **`tools/bench_trace_compare.py`** compares receipts without changing the workload, requiring the same input bytes, arrivals, client hash, settings and checkpoint identity.\n- **`tools/bench_fill.py`** measures what a long prompt and a running reply cost each other, in both arrival orders, against each one run alone.\n-"
+   },
+   "drafted": {
+    "prompt_tokens": 525038,
+    "tokens": 512,
+    "ttft": 1.783,
+    "wall": 18.761,
+    "prompt_tps": 294541.1,
+    "decode_tps": 30.11,
+    "sha": "b4c6a9968fbd4162",
+    "text": "# What these notes say about speed\n\nThe notes treat speed as something to **bound, qualify and measure honestly**, never as a promise. They cover: how to benchmark, what a rate actually measures, what changes speed, what limits it, and what claims are refused.\n\n## 1. How to measure speed\n\n- **`tensorfold benchmark MODEL`** runs public code and chat fixtures on an already-cached checkpoint, starts its own single-request `serve` on loopback, disables prompt reuse, warms each workload, and measures **five repeats** at sampled and greedy settings. It saves a portable receipt locally; `--publish` optionally submits it.\n- **`tensorfold benchmark` is not supported on Windows** — the command answers \"not supported on Windows yet: run tensorfold serve and a client against it\". Measure with a client against `serve`.\n- **`tensorfold benchmark inspect receipt.json`** inspects a saved receipt without uploading; `benchmark suites` shows the immutable fixture/settings manifest.\n- A **short custom run** exists: `--reps 1 --tokens 64 --temperatures 0`.\n- **Attached runs** benchmark a server you started (`--server`, `--model-id`, `--backend`), reading `GET /v1/benchmark/manifest` after load.\n- **`tools/bench_openai.py`, `bench_concurrent.py`, `bench_stream.py`, `bench_metrics.py`, `bench_fill.py`, `bench_cache.py`, `bench_cache_agents.py`, `bench_trace.py`, `bench_trace_compare.py`, `bulk_openai.py`** are standard-library Python clients that call an existing HTTP server. They do not run inference, create a server-side Batch API, or change the scheduler.\n- **`tools/bench_trace.py`** offers a reproducible arrival trace: seeded Poisson or fixed arrivals, explicit offsets, bounded concurrency, latency SLOs (TTFT, TPOT, end-to-end), and reports observed percentiles, offered requests, goodput and output-token goodput. It never queues an overloaded request to make load look easier.\n- **`tools/bench_trace_compare.py`** compares receipts without changing the workload, requiring the same input bytes, arrivals, client hash, settings and checkpoint identity.\n- **`tools/bench_fill.py`** measures what a long prompt and a running reply cost each other, in both arrival orders, against each one run alone.\n-"
+   },
+   "same": true,
+   "plain_tps": [
+    13.66,
+    13.62,
+    13.68
+   ],
+   "drafted_tps": [
+    30.11,
+    17.93,
+    16.94
+   ],
+   "same_all": true,
+   "needle_found": false,
+   "follow_up": {
+    "prompt_tokens": 525701,
+    "tokens": 43,
+    "ttft": 4.321,
+    "wall": 7.871,
+    "prompt_tps": 121674.1,
+    "decode_tps": 12.08,
+    "sha": "eb29b803129ed1be",
+    "text": "The notes say the archivist lives in **Wexcombe** — that line appears in the prompt-cache section, where it is explicitly flagged as a note for the reader rather than part of the technical documentation."
+   },
+   "follow_found": true
+  }
+ ]
+}

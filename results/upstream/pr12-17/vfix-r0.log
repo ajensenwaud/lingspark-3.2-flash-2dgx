@@ -1,0 +1,31 @@
+info: rank 0: liveness lines from 1 ranks on port 29702
+info: rank 0: NCCL id e61cc52b sent
+info: ling: the MTP layer (layer 72) drafts
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+info: checkpoint digest: 2.4 GiB read in 256.3 s, 0/1 cached files
+[tensorfold] chat template: the checkpoint's
+warning: libtfgrammar.so is required for structured output and required tool calls (HTTP 400 when missing); restore the matching release archive's lib/ directory or run zig build grammar -Dxgrammar=DIR; prepare DIR with git clone --branch v0.2.8 --recurse-submodules https://github.com/mlc-ai/xgrammar
+[tensorfold] CUDA sm_121 device 0 (NVIDIA GB10, memory shared with the host): model 90.68 GiB; 1 stream at once, 0.82 GiB each at a 32768-token window, of 14.9 GiB left after a 5.0 GiB reserve; prompts in passes of up to 1024 rows, a 14.9 GiB prompt cache; own glue kernels
+[tensorfold] profile: stable; registered overrides: none
+[tensorfold] serving ling at http://127.0.0.1:8921/v1 (sampling: temperature 1.0, top_k 20, top_p 0.95; drafts: MTP + copies; context: 32768; loaded in 256.9s)
+[tensorfold] request limits: images 4 per request, videos 2 per request; context 32768 tokens; reply at most 32767 tokens (2048 without max_tokens); tools accepted, tool_choice "required" refused
+[tensorfold] thinking on (the chat template's default): replies reason in reasoning_content before the answer in content, and max_tokens counts both. --no-thinking turns it off; a request can send chat_template_kwargs {"enable_thinking": false}
+[tensorfold] 127.0.0.1 "GET /v1/models HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "GET /v1/models HTTP/1.1" 200 -
+info: prompt cache: 98 tokens, resumed at 0, kept 0; 0 states, 0 MiB and 0 MiB spare of 15214 MiB (hits 0, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-ecd9a7da64480cfacc6fa7c8b3f8a177 prompt=98 cached=0 thinking=True effort=none tokens=77 sha=d04af3f44523 finish=stop rounds=28 accepted=50/56 ttft=0.536 decode=1.610 elapsed=2.146 queued=0.001 tok/s=47.2 cache=cold at=0 lost=0
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 98 tokens, resumed at 0, kept 0; 0 states, 0 MiB and 0 MiB spare of 15214 MiB (hits 0, misses 2, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-b73eca9634836c1a7ccc7fd3d38f93a3 prompt=98 cached=0 thinking=True effort=none tokens=77 sha=d04af3f44523 finish=stop rounds=76 accepted=0/0 ttft=0.367 decode=2.865 elapsed=3.232 queued=0.000 tok/s=26.5 cache=cold at=0 lost=0
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 381 tokens, resumed at 0, kept 0; 0 states, 0 MiB and 0 MiB spare of 15214 MiB (hits 0, misses 3, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-12cf0f847301cf0fb600b0d32ab3d172 prompt=381 cached=0 thinking=True effort=none tokens=119 sha=d45e8605e8db finish=stop rounds=44 accepted=76/114 ttft=0.929 decode=2.562 elapsed=3.491 queued=0.000 tok/s=46.1 cache=cold at=0 lost=0
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 381 tokens, resumed at 0, kept 0; 0 states, 0 MiB and 0 MiB spare of 15214 MiB (hits 0, misses 4, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-1de9d5e87fe07486a67d19a1cb7d3d84 prompt=381 cached=0 thinking=True effort=none tokens=119 sha=d45e8605e8db finish=stop rounds=118 accepted=0/0 ttft=0.920 decode=4.471 elapsed=5.391 queued=0.000 tok/s=26.4 cache=cold at=0 lost=0
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+[tensorfold] ended chatcmpl-6f8dc1b9ccffa0b05e0e4ae1682a7ae8 reason=error (QwenVideoUnsupported) prompt=318 tokens=0 after=0.02s
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 500 -
+[tensorfold] ended chatcmpl-f45649f0ce83128ca0a9a847d3a23134 reason=error (QwenVideoUnsupported) prompt=318 tokens=0 after=0.01s
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 500 -
