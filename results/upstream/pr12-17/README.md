@@ -14,7 +14,7 @@ node falls under 4 GiB available. Logs and JSON are in this directory; `run.log`
 - **Memory.** Free after load: gx10 16 GiB, gx11 12 GiB. Lowest during the run: gx10 13.8 GiB, gx11 10.2 GiB.
 - **Recall.** The needle, planted at about 393K tokens, was NOT FOUND at 512K, and no reply text was kept. The
   release's own split cache gives the same miss, with a reply that refuses the "secret launch code" as an injected
-  secret. See `needle13.md` for the arms and the neutral-needle rerun.
+  secret. A neutral needle at the same place is found on 13 with the split on; see `needle13.md`.
 - **Same replies.** Drafted equals plain at every depth, 9 of 9 requests.
 
 `lcd.py deep` (as `lc.py`, served name `ling`), one conversation, three 512-token requests a depth:
