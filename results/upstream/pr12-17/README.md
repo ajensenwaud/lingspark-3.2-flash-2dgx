@@ -66,3 +66,16 @@ The clip is 8 tokens short, two in each of its four frame pairs. The cut of 17 l
 its frame pair rather than before it.
 
 I rebuilt 17 with that line restored (`~/up-tp2/t17v`, `tensorfold-native` `6f6837e383296df3`, gx11 hash check OK). The pictures still pass, but the server then refuses the clip with `QwenVideoUnsupported` (`vfix.txt`). Time-first video groups need main's Qwen video path, which #2340's base lacks, so the fix is to carry that path or wait for the rebase onto main.
+
+## One GB10 on nv01 (second run)
+
+Heads `434a345a5` (12) to `6ef68999c` (17). Logs on nv01 in `~/up-ling/s1217/out/`, summary in `docs/UPSTREAM.md`
+under "One GB10, second run".
+
+| Check | Result |
+| --- | --- |
+| `tf-ling-vision`, 16 and 17 | pass: cosine to fp32 0.994706 red, 0.999609 invoice, 0.998860 clip |
+| `kernel-contract-limits`, 17 | 40 of 40 Ling lines pass, none stale, nvcc 13.0 and 13.3 |
+| `kernel-contract-limits`, 12 and 16 | Ling lines pass; 2 stale `tf_ling_kvb` lines from an older runner; rerun pending |
+| `ling-lanes`, 15, layers 0-7 | 103 pass, 4 fail: resumes at 101, 150, 263, 349 restore nothing; rerun with the release's cache settings pending |
+| Host checks, 12-17 | running |

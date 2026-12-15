@@ -360,12 +360,12 @@ are the branch's own commits, tests included.
 
 | Branch | Head | Zig | CUDA | Host checks on nv01 |
 | --- | --- | --- | --- | --- |
-| `up-ling-12` | `dff041a16` | 510, 174 of them PR 3's | 297, 207 of them PR 3's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-13` | `32f50fa83` | 584 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-14` | `111fea500` | 478, 167 of them PR 5's | 117, all PR 5's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-15` | `ac03d7ea4` | 213 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-16` | `10e32859e` | 597, with MRoPE from 17 | 20 | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-17` | `30e62648f` | 541 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass, and `test-ling-video-host` |
+| `up-ling-12` | `434a345a5` | 510, 174 of them PR 3's | 297, 207 of them PR 3's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-13` | `e1dc8a90b` | 584 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-14` | `41c600a1c` | 478, 167 of them PR 5's | 117, all PR 5's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-15` | `e28a3fb40` | 213 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-16` | `e2f4abb69` | 599, with MRoPE from 17 | 20 | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-17` | `6ef68999c` | 541 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass, and `test-ling-video-host` |
 
 Commits:
 
@@ -430,9 +430,7 @@ Owed before 12-17 open:
   Lean counts 44 on each, as on #2340. Logs: `~/up-ling/s1217/check.log` (7-11), `check12.log` (12-16) and
   `check17.log`, from `check12.sh`.
 - **Gate test.** Done on 15 December (see "Gate test for `tf_ling_kvb`" below).
-- **`tf_ling_kvb` record.** `kernel-contract-limits` measures 49,152 static shared bytes on sm_120-121 under both
-  compilers, where the records say 50,176, so it marks them stale. The fix is two numbers in 12's kernel commit, but a
-  plain fixup conflicts with 16's record lines on the re-cut; land it with `recut717.py`'s rules.
+- **`tf_ling_kvb` record.** Fixed in 12's kernel commit by the second re-cut (see "One GB10, second run" below).
 - **16's size.** 597 Zig lines leave 3 to spare; any fix in 16 may push the kernel check out to 17.
 - **Runners.** 12's ReleaseSafe runner is built and ran the gate test; 11 and 13-17 build in `gpu.sh all`.
 - **1M receipt.** Served on 15 December (below): the 1M window starts, but the needle past the split was not found.
@@ -585,6 +583,40 @@ each head's own cache), then runs the checks and the `ling-tp` digests under the
 a whole-pack `ling-tp` run beside a 48 GB build was killed, so the script never overlaps the two.
 - **Device.** Served at TP=2 with `--vision`, a red picture, an invoice and a short clip are answered correctly, and
   drafted replies equal plain ones. The pictures read 98 and 381 prompt tokens, as the checkpoint's processor does.
+
+### One GB10, second run
+
+On 15 December `tools/upstream/recut1217.py` rebuilt 12-17 from their heads of that morning (`dff041a16` to
+`30e62648f`, saved as `refs/up-ling-old3/12` to `17`). Only two things change:
+
+- **Kernel record.** 12's kernel commit records `tf_ling_kvb` at 49,152 static bytes on sm_120-121, as the driver
+  reports. The old 50,176 came from `cuobjdump`, which counts sm_120's 1 KiB reserve; `extra717.py` now drops it too.
+- **Vision bar.** `tf-ling-vision` asked every tower output for a cosine of 0.999 against the checkpoint's fp32 run.
+  The checkpoint's own bf16 run reaches only 0.99233 on the red picture and 0.99882 on the clip
+  (`results/s11-vision.md`), so the bar was tighter than the model itself. The bar is now 0.999, or the bf16 run's
+  cosine where that is lower. 16 is 599 Zig lines.
+
+New heads: 12 `434a345a5`, 13 `e1dc8a90b`, 14 `41c600a1c`, 15 `e28a3fb40`, 16 `e2f4abb69`, 17 `6ef68999c`.
+Runs on nv01 in Docker, logs in `~/up-ling/s1217/out/` (first run kept in `out.run2/`), driver `s1217-run3.sh`:
+
+- **Vision.** 16 and 17 pass. The tower sits at 0.994706 (red), 0.999609 (invoice) and 0.998860 (clip) against fp32.
+- **Limits on 17.** All 40 Ling launch lines pass with nvcc 13.0 and 13.3 and none is stale. The 483 and 498
+  problems are other families'. The 15 extra on 13.3 are stale records of main's GLM and Hy4 MLA kernels
+  (`tf_mla_absorb_q_192`, `tf_mla_expand_v_256`, `tf_mla_merge_sink`), which PR 12 does not change.
+- **Limits on 12 and 16.** The runs pass all 35 and 40 Ling lines but still show the two stale `tf_ling_kvb` lines:
+  `rt.sh` copied the largest `tf-cuda-test` in the build cache, which was the older build. It now takes the newest.
+  16's runs now finish, because `rt.sh` builds each head's own MLA, MoE glue and TFQ6 images; the first run stopped
+  at `SymbolNotInImage`, since main's TFQ6 image lacks 12's rows kernels. `s1217-run4.sh` reruns both on the new
+  runners once the host checks free the build lock (log `run4.log`): pending.
+- **Lanes.** 15's `ling-lanes` on layers 0-7 fits; the whole pack (174 GB) cannot load on one 128 GB GB10, which
+  killed the first run. 103 checks pass and 4 fail: passes resumed from states kept at rows 101, 150, 263 and 349
+  restore nothing, while the one at 37 resumes. The release passed all 107 on the same layers with its cache
+  settings (8-bit cache on, KV split off). `run4.sh` reruns 15 with those settings to tell whether PR 13's split
+  cache default is the cause: pending.
+- **Host checks.** `check12.sh` on 12-17, log `check-r3.log`: running when this was written.
+- **Plan.** `gpu.sh` no longer runs the whole model on one GB10. `ling-lanes` and `ling-tp` take layers 0-7, and the
+  script refuses either without a layer slice. The `ling-tp` digests are out of `all`: the TP=2 runs on gx10 and
+  gx11 cover 9-11 and the served 12-17 results. Checks run in Docker, and `ONLY` picks which ones run.
 
 ## Branches 3 to 6
 

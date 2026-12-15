@@ -19,7 +19,10 @@ for ln in open(os.environ["USAGE_LOG"]):
 
 
 def usage(ver, k, bound):
-    u = use[(ver, k)]
+    u = dict(use[(ver, k)])
+    # cuobjdump counts sm_120's 1 KiB reserve in tf_ling_kvb's 48 KiB of tiles; the driver, and so the record, does not
+    if k == "tf_ling_kvb":
+        u = {s: (r, st - 1024 if s in ("120", "121") and st == 50176 else st) for s, (r, st) in u.items()}
     return ".{ " + ", ".join(f".{{ .regs = {u[s][0]}, .static = {u[s][1]}, .bound = {bound} }}" for s in SMS) + " }"
 
 
