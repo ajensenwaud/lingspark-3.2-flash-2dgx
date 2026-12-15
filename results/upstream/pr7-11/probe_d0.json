@@ -1,0 +1,242 @@
+[
+ {
+  "tokens": 512,
+  "cached": 11,
+  "ttft": 0.37,
+  "decode_tps": 26.25,
+  "secs": 19.47,
+  "t1": 1478994.531805061,
+  "t2": 1479013.997920559,
+  "sha": "feff3a3c4e22b522",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "chat",
+  "arm": "mtp",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 54,
+  "ttft": 0.12,
+  "decode_tps": 26.27,
+  "secs": 19.45,
+  "t1": 1479014.117588616,
+  "t2": 1479033.570392315,
+  "sha": "feff3a3c4e22b522",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "chat",
+  "arm": "plain",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 11,
+  "ttft": 0.39,
+  "decode_tps": 25.97,
+  "secs": 19.68,
+  "t1": 1479033.965513659,
+  "t2": 1479053.64557569,
+  "sha": "cd5dd9bed7b665ac",
+  "spec": {
+   "rounds": 511,
+   "drafted": 15,
+   "accepted": 0
+  },
+  "prompt": "code",
+  "arm": "mtp",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 59,
+  "ttft": 0.12,
+  "decode_tps": 26.13,
+  "secs": 19.56,
+  "t1": 1479053.763713427,
+  "t2": 1479073.321916902,
+  "sha": "cd5dd9bed7b665ac",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "code",
+  "arm": "plain",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 11,
+  "ttft": 0.49,
+  "decode_tps": 31.37,
+  "secs": 16.29,
+  "t1": 1479073.810502675,
+  "t2": 1479090.100009465,
+  "sha": "d9f745262c3e5036",
+  "spec": {
+   "rounds": 363,
+   "drafted": 300,
+   "accepted": 148
+  },
+  "prompt": "agent",
+  "arm": "mtp",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 96,
+  "ttft": 0.12,
+  "decode_tps": 26.2,
+  "secs": 19.5,
+  "t1": 1479090.222343865,
+  "t2": 1479109.725062182,
+  "sha": "d9f745262c3e5036",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "agent",
+  "arm": "plain",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 11,
+  "ttft": 0.37,
+  "decode_tps": 25.82,
+  "secs": 19.79,
+  "t1": 1479110.095542831,
+  "t2": 1479129.882942923,
+  "sha": "bb814312f401ad13",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "report",
+  "arm": "mtp",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 54,
+  "ttft": 0.12,
+  "decode_tps": 25.86,
+  "secs": 19.76,
+  "t1": 1479130.000288486,
+  "t2": 1479149.761073225,
+  "sha": "bb814312f401ad13",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "report",
+  "arm": "plain",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 11,
+  "ttft": 0.41,
+  "decode_tps": 26.01,
+  "secs": 19.64,
+  "t1": 1479150.168809438,
+  "t2": 1479169.812380174,
+  "sha": "0d5c396552ba401c",
+  "spec": {
+   "rounds": 506,
+   "drafted": 45,
+   "accepted": 5
+  },
+  "prompt": "rust",
+  "arm": "mtp",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 64,
+  "ttft": 0.12,
+  "decode_tps": 26.2,
+  "secs": 19.51,
+  "t1": 1479169.932188351,
+  "t2": 1479189.439656775,
+  "sha": "0d5c396552ba401c",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "rust",
+  "arm": "plain",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 11,
+  "ttft": 0.29,
+  "decode_tps": 26.15,
+  "secs": 19.54,
+  "t1": 1479189.735176364,
+  "t2": 1479209.276444547,
+  "sha": "cc23444b334826d8",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "zh",
+  "arm": "mtp",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ },
+ {
+  "tokens": 512,
+  "cached": 34,
+  "ttft": 0.11,
+  "decode_tps": 26.19,
+  "secs": 19.51,
+  "t1": 1479209.391203341,
+  "t2": 1479228.901207691,
+  "sha": "cc23444b334826d8",
+  "spec": {
+   "rounds": 511,
+   "drafted": 0,
+   "accepted": 0
+  },
+  "prompt": "zh",
+  "arm": "plain",
+  "sampled": false,
+  "streams": 1,
+  "tag": "drafts0"
+ }
+]

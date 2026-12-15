@@ -1,0 +1,1 @@
+PASS moe glue: picks exact, weights and sums within float64 tolerance (worst 0.996), every row count's bits equal

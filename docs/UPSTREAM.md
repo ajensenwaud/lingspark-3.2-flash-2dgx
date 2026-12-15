@@ -297,15 +297,23 @@ Device receipts:
   on the TFQ6 pack at TP=1 for PRs 9-11, plain and with windows of four rows, and PR 10's three contract tests.
   Run it under the GPU lock once `check.sh` has built the runners.
 
-- **Two GB10s.** `tools/upstream/pr7-11-tp2-gx10.sh` is ready and not started. Copy it to gx10 as
-  `~/up-ling-s711/pr7-11-tp2-gx10.sh`; it fetches the nv01 runners, waits until both GPU locks are free, and runs
-  `ling-tp` at TP=2 on PRs 9-11, plain and with windows of four rows.
+- **Two GB10s.** Run on 15 December on the heads above, built on gx10 and copied to gx11, with the
+  `Ling-3.2-flash-TFQ6-xt-mtpft` pack (`tools/upstream/pr7-11-tp2-gx10.sh`; logs and tables in
+  `results/upstream/pr7-11/`).
+  - **`ling-tp` at TP=2.** All six runs pass on 9, 10 and 11, plain and with windows of four rows. The six saved
+    files of tokens and logits for 65 rows are byte-identical (sha256 `b2ddbc8737962162`), so a window keeps the
+    same bytes as plain decode and the three heads agree. Digests: plain `67101b8d241e7e78`, window `66664e4e698d7a31`
+    on every head. The random prompt makes greedy decode repeat one token.
+  - **PR 10's contracts on gx10.** `tfq6-rows-contract` passes both kernels with its control red,
+    `tfq6-expert-rows` has 56 of 56 cases equal with both controls red, and `moe-glue` passes.
+  - **11 served.** With `--mtp-drafts 2`, six short prompts at 512 tokens decode at 43.6 tok/s on average
+    (40.4-47.2), against 26.2 with drafts off for the request; 64.1% of drafts are kept, 2.42 tokens a round. Every
+    reply is identical with drafts on and off, on that server and on one started with `--mtp-drafts 0`, which runs
+    at 26.9 (drafts from context copies only) and 26.1 plain.
 
 Owed before 7-11 open:
 
-- A served run of 11 at TP=2 with `--mtp-drafts 2` for acceptance and decode speed; it needs a server image of
-  `up-ling-11`, which nothing here builds.
-- The TP=2 `ling-tp` run above, and its digests against TP=1.
+- The TP=2 `ling-tp` digests against TP=1 (nv01's run).
 - The recipe doc for Ling-3.2-flash; it now lands with 13, once 1M is in.
 - A decision on `TF_LING_PAIR_ROWS`.
 - PR 4's own branch, then the rebase of 10 onto it. 10's PR 4 commit now matches `up-ling-4`'s comment and layout but
@@ -703,7 +711,8 @@ Stacked on #8; only the four commits above it are new.
 - **Two GPUs.** The KDA layers are cut in half across the two ranks, like the other layers.
 
 **Checks**
-- **Device.** To be measured: `ling-tp` on one GB10, and at TP=2.
+- **Device.** On two GB10s, 64 greedy steps of the TFQ6 pack give the same tokens and logits bytes on every
+  row as #10 and #11 do. One GB10 is still to be measured.
 - **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
 
 ### 10. Ling-3.2-flash: Faster drafted decode on CUDA
@@ -720,7 +729,10 @@ Stacked on #9, with the commits of #1, #2 and #4 below its own; only the last tw
 - **Routing.** The router's partial sums go straight into the top-k from #4, so no sum kernel runs between them.
 
 **Checks**
-- **Device.** To be measured: every row of a four-row window against plain decode.
+- **Device.** On two GB10s, every row of a four-row window has the same token and logits bytes as plain decode,
+  over 64 steps of the TFQ6 pack.
+- **Contracts.** On a GB10, the TFQ6 rows kernels pass, 56 of 56 expert cases equal the one-row launches, and the
+  MoE glue test passes; every planted control fails as it should.
 - **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
 
 ### 11. Ling-3.2-flash: Add the MTP drafter
@@ -740,6 +752,9 @@ Stacked on #10; only the four commits above it are new.
   stream that shares its round with others drafts from the context only.
 
 **Checks**
+- **Speed.** Served on two GB10s with `--mtp-drafts 2`, six short prompts decode at 43.6 tokens a second against
+  26.2 without drafts. The MTP layer's drafts are kept 64% of the time.
+- **Same replies.** Every reply is identical with drafts on and off, and with `--mtp-drafts 0`.
 - **Tests.** A host test checks that the server passes `--mtp-drafts` to Ling and refuses `--mtp-confidence`.
 - **Lint.** `zig fmt` is clean, and the lean checker and `test-cuda-host` report as on #2340.
 

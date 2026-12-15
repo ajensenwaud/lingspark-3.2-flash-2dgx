@@ -1,0 +1,5 @@
+info: rank 1: liveness line to rank 0 connected after 1 tries
+info: rank 1: NCCL id 680738f2 taken
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 1 gathers by RoCE writes up to the cap, NCCL past it
+PASS ling-tp rank 1: followed rank 0's steps to its end

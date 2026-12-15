@@ -1,0 +1,18 @@
+chat     mtp    x1:  26.25 tok/s, ttft 0.37s, 512 tok, cached 11, sha feff3a3c4e22b522, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     plain  x1:  26.27 tok/s, ttft 0.12s, 512 tok, cached 54, sha feff3a3c4e22b522, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     mtp    x1:  25.97 tok/s, ttft 0.39s, 512 tok, cached 11, sha cd5dd9bed7b665ac, spec {'rounds': 511, 'drafted': 15, 'accepted': 0}
+code     plain  x1:  26.13 tok/s, ttft 0.12s, 512 tok, cached 59, sha cd5dd9bed7b665ac, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    mtp    x1:  31.37 tok/s, ttft 0.49s, 512 tok, cached 11, sha d9f745262c3e5036, spec {'rounds': 363, 'drafted': 300, 'accepted': 148}
+agent    plain  x1:  26.20 tok/s, ttft 0.12s, 512 tok, cached 96, sha d9f745262c3e5036, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   mtp    x1:  25.82 tok/s, ttft 0.37s, 512 tok, cached 11, sha bb814312f401ad13, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   plain  x1:  25.86 tok/s, ttft 0.12s, 512 tok, cached 54, sha bb814312f401ad13, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+rust     mtp    x1:  26.01 tok/s, ttft 0.41s, 512 tok, cached 11, sha 0d5c396552ba401c, spec {'rounds': 506, 'drafted': 45, 'accepted': 5}
+rust     plain  x1:  26.20 tok/s, ttft 0.12s, 512 tok, cached 64, sha 0d5c396552ba401c, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+zh       mtp    x1:  26.15 tok/s, ttft 0.29s, 512 tok, cached 11, sha cc23444b334826d8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+zh       plain  x1:  26.19 tok/s, ttft 0.11s, 512 tok, cached 34, sha cc23444b334826d8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS
+rust     arms equal: PASS
+zh       arms equal: PASS

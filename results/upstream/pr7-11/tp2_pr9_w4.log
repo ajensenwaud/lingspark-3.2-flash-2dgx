@@ -1,0 +1,9 @@
+info: rank 0: liveness lines from 1 ranks on port 29712
+info: rank 0: NCCL id 680738f2 sent
+info: /model: the MTP layer is not loaded: drafts come from the prompt's own text only
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+RESULT ling-tp prompt: 40 ids from 0 in 264.9 ms
+RESULT ling-tp windows of 4: every row's logits and draws sha256 66664e4e698d7a31
+RESULT ling-tp world 2: 40 prompt ids, 64 greedy rows; tokens { 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556 }
+PASS ling-tp world 2: rows saved in /w/out/tp2_pr9_w4.bin

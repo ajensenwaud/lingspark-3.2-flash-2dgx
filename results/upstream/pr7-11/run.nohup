@@ -1,0 +1,86 @@
+11:32:09 ling-tp pr9 window 1 rank 0 rc=0 249 s
+11:32:09 ling-tp pr9 window 1 rank 1 rc=0
+11:36:10 ling-tp pr9 window 4 rank 0 rc=0 241 s
+11:36:10 ling-tp pr9 window 4 rank 1 rc=0
+11:40:04 ling-tp pr10 window 1 rank 0 rc=0 234 s
+11:40:04 ling-tp pr10 window 1 rank 1 rc=0
+11:44:02 ling-tp pr10 window 4 rank 0 rc=0 238 s
+11:44:02 ling-tp pr10 window 4 rank 1 rc=0
+11:48:00 ling-tp tf window 1 rank 0 rc=0 238 s
+11:48:00 ling-tp tf window 1 rank 1 rc=0
+11:51:56 ling-tp tf window 4 rank 0 rc=0 236 s
+11:51:56 ling-tp tf window 4 rank 1 rc=0
+/home/aj/up-tp2/out/tp2_pr10_w1.log:RESULT ling-tp prompt: 40 ids from 0 in 268.4 ms
+/home/aj/up-tp2/out/tp2_pr10_w1.log:RESULT ling-tp windows of 1: every row's logits and draws sha256 67101b8d241e7e78
+/home/aj/up-tp2/out/tp2_pr10_w1.log:RESULT ling-tp world 2: 40 prompt ids, 64 greedy rows; tokens { 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556 }
+/home/aj/up-tp2/out/tp2_pr10_w1.log:PASS ling-tp world 2: rows saved in /w/out/tp2_pr10_w1.bin
+/home/aj/up-tp2/out/tp2_pr10_w4.log:RESULT ling-tp prompt: 40 ids from 0 in 265.4 ms
+/home/aj/up-tp2/out/tp2_pr10_w4.log:RESULT ling-tp windows of 4: every row's logits and draws sha256 66664e4e698d7a31
+/home/aj/up-tp2/out/tp2_pr10_w4.log:RESULT ling-tp world 2: 40 prompt ids, 64 greedy rows; tokens { 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556 }
+/home/aj/up-tp2/out/tp2_pr10_w4.log:PASS ling-tp world 2: rows saved in /w/out/tp2_pr10_w4.bin
+/home/aj/up-tp2/out/tp2_pr9_w1.log:RESULT ling-tp prompt: 40 ids from 0 in 267.4 ms
+/home/aj/up-tp2/out/tp2_pr9_w1.log:RESULT ling-tp windows of 1: every row's logits and draws sha256 67101b8d241e7e78
+/home/aj/up-tp2/out/tp2_pr9_w1.log:RESULT ling-tp world 2: 40 prompt ids, 64 greedy rows; tokens { 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556 }
+/home/aj/up-tp2/out/tp2_pr9_w1.log:PASS ling-tp world 2: rows saved in /w/out/tp2_pr9_w1.bin
+/home/aj/up-tp2/out/tp2_pr9_w4.log:RESULT ling-tp prompt: 40 ids from 0 in 264.9 ms
+/home/aj/up-tp2/out/tp2_pr9_w4.log:RESULT ling-tp windows of 4: every row's logits and draws sha256 66664e4e698d7a31
+/home/aj/up-tp2/out/tp2_pr9_w4.log:RESULT ling-tp world 2: 40 prompt ids, 64 greedy rows; tokens { 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556 }
+/home/aj/up-tp2/out/tp2_pr9_w4.log:PASS ling-tp world 2: rows saved in /w/out/tp2_pr9_w4.bin
+/home/aj/up-tp2/out/tp2_tf_w1.log:RESULT ling-tp prompt: 40 ids from 0 in 267.0 ms
+/home/aj/up-tp2/out/tp2_tf_w1.log:RESULT ling-tp windows of 1: every row's logits and draws sha256 67101b8d241e7e78
+/home/aj/up-tp2/out/tp2_tf_w1.log:RESULT ling-tp world 2: 40 prompt ids, 64 greedy rows; tokens { 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556 }
+/home/aj/up-tp2/out/tp2_tf_w1.log:PASS ling-tp world 2: rows saved in /w/out/tp2_tf_w1.bin
+/home/aj/up-tp2/out/tp2_tf_w4.log:RESULT ling-tp prompt: 40 ids from 0 in 267.1 ms
+/home/aj/up-tp2/out/tp2_tf_w4.log:RESULT ling-tp windows of 4: every row's logits and draws sha256 66664e4e698d7a31
+/home/aj/up-tp2/out/tp2_tf_w4.log:RESULT ling-tp world 2: 40 prompt ids, 64 greedy rows; tokens { 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556, 18556 }
+/home/aj/up-tp2/out/tp2_tf_w4.log:PASS ling-tp world 2: rows saved in /w/out/tp2_tf_w4.bin
+11:52:00 pr10 tfq6-rows-contract rc=0
+11:52:00 pr10 tfq6-expert-rows rc=0
+11:52:02 pr10 moe-glue rc=0
+before: gx10 116 GiB, gx11 113 GiB free
+up after 250 s
+after load: gx10 24 GiB, gx11 19 GiB free
+chat     mtp    x1:  42.05 tok/s, ttft 0.39s, 512 tok, cached 11, sha feff3a3c4e22b522, spec {'rounds': 227, 'drafted': 454, 'accepted': 284}
+chat     plain  x1:  26.35 tok/s, ttft 0.12s, 512 tok, cached 54, sha feff3a3c4e22b522, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     mtp    x1:  44.84 tok/s, ttft 0.41s, 512 tok, cached 11, sha cd5dd9bed7b665ac, spec {'rounds': 211, 'drafted': 422, 'accepted': 300}
+code     plain  x1:  26.15 tok/s, ttft 0.12s, 512 tok, cached 59, sha cd5dd9bed7b665ac, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    mtp    x1:  46.91 tok/s, ttft 0.5s, 512 tok, cached 11, sha d9f745262c3e5036, spec {'rounds': 162, 'drafted': 584, 'accepted': 349}
+agent    plain  x1:  26.13 tok/s, ttft 0.12s, 512 tok, cached 96, sha d9f745262c3e5036, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   mtp    x1:  40.41 tok/s, ttft 0.38s, 512 tok, cached 11, sha bb814312f401ad13, spec {'rounds': 232, 'drafted': 463, 'accepted': 279}
+report   plain  x1:  25.99 tok/s, ttft 0.12s, 512 tok, cached 54, sha bb814312f401ad13, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+rust     mtp    x1:  47.24 tok/s, ttft 0.42s, 512 tok, cached 11, sha 0d5c396552ba401c, spec {'rounds': 198, 'drafted': 408, 'accepted': 314}
+rust     plain  x1:  26.28 tok/s, ttft 0.12s, 512 tok, cached 64, sha 0d5c396552ba401c, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+zh       mtp    x1:  40.39 tok/s, ttft 0.31s, 512 tok, cached 11, sha cc23444b334826d8, spec {'rounds': 238, 'drafted': 475, 'accepted': 273}
+zh       plain  x1:  26.15 tok/s, ttft 0.11s, 512 tok, cached 34, sha cc23444b334826d8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS
+rust     arms equal: PASS
+zh       arms equal: PASS
+11:59:15 probe drafts 2 rc=0
+stopped
+before: gx10 117 GiB, gx11 113 GiB free
+up after 250 s
+after load: gx10 25 GiB, gx11 21 GiB free
+chat     mtp    x1:  26.25 tok/s, ttft 0.37s, 512 tok, cached 11, sha feff3a3c4e22b522, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     plain  x1:  26.27 tok/s, ttft 0.12s, 512 tok, cached 54, sha feff3a3c4e22b522, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+code     mtp    x1:  25.97 tok/s, ttft 0.39s, 512 tok, cached 11, sha cd5dd9bed7b665ac, spec {'rounds': 511, 'drafted': 15, 'accepted': 0}
+code     plain  x1:  26.13 tok/s, ttft 0.12s, 512 tok, cached 59, sha cd5dd9bed7b665ac, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+agent    mtp    x1:  31.37 tok/s, ttft 0.49s, 512 tok, cached 11, sha d9f745262c3e5036, spec {'rounds': 363, 'drafted': 300, 'accepted': 148}
+agent    plain  x1:  26.20 tok/s, ttft 0.12s, 512 tok, cached 96, sha d9f745262c3e5036, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   mtp    x1:  25.82 tok/s, ttft 0.37s, 512 tok, cached 11, sha bb814312f401ad13, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+report   plain  x1:  25.86 tok/s, ttft 0.12s, 512 tok, cached 54, sha bb814312f401ad13, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+rust     mtp    x1:  26.01 tok/s, ttft 0.41s, 512 tok, cached 11, sha 0d5c396552ba401c, spec {'rounds': 506, 'drafted': 45, 'accepted': 5}
+rust     plain  x1:  26.20 tok/s, ttft 0.12s, 512 tok, cached 64, sha 0d5c396552ba401c, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+zh       mtp    x1:  26.15 tok/s, ttft 0.29s, 512 tok, cached 11, sha cc23444b334826d8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+zh       plain  x1:  26.19 tok/s, ttft 0.11s, 512 tok, cached 34, sha cc23444b334826d8, spec {'rounds': 511, 'drafted': 0, 'accepted': 0}
+chat     arms equal: PASS
+code     arms equal: PASS
+agent    arms equal: PASS
+report   arms equal: PASS
+rust     arms equal: PASS
+zh       arms equal: PASS
+12:07:15 probe drafts 0 rc=0
+stopped
+12:07:17 DONE

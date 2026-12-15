@@ -1,0 +1,6 @@
+info: rank 1: liveness line to rank 0 connected after 1 tries
+info: rank 1: NCCL id e61cc52b taken
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 1 gathers by RoCE writes up to the cap, NCCL past it
+info: checkpoint digest: 2.4 GiB read in 233.3 s, 0/1 cached files
+error: rank 1: another rank's process ended (its line closed); this rank stops instead of waiting on it
