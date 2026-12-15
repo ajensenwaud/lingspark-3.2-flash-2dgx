@@ -467,18 +467,19 @@ the gate test. Results and logs: `results/upstream/pr12-17/`. Scripts: `tools/up
 
 Decoding Ling-3.2-flash at long context spends most of each token in attention over the latent cache, and a long
 prompt spends its time building keys and values on the decode path. The MTP layer also reads every key, so its drafts
-slow down as the context grows. This PR runs decode attention on #3's kernel, builds prompt keys on tensor cores and
-lets the MTP layer read only its newest keys.
+slow down as the context grows. This PR lets the MTP layer read only its newest keys. It also adds #3's decode kernel
+and a tensor-core kernel for prompt keys behind one switch, `TF_LING_MLA_FAST=1`, because both sum in another order.
 
 Stacked on #11, with #3's commit below its own; only the last three commits are new.
 
 **What this changes**
-- **Decode.** Attention reads the cache in 16-key stages on wide chunks (#3). Each row equals its one-row launch.
-- **Prompts.** A new kernel, `tf_ling_kvb`, builds each prompt chunk's keys and values on tensor cores.
+- **Default.** Without the switch, replies equal #11's bit for bit.
+- **Decode.** With the switch, attention reads the cache in 16-key stages on wide chunks (#3).
+- **Prompts.** With the switch, a new kernel, `tf_ling_kvb`, builds each prompt chunk's keys and values on tensor cores.
 - **Drafts.** `--mtp-window` sets the newest keys the MTP layer reads, 8,192 by default; 0 reads them all.
 
 **Checks**
-- **Tests.** Host tests cover the flag's parsing and its refusal for other families.
+- **Tests.** Host tests cover the switch for decode and prompts, the flag's parsing and its refusal for other families.
 - **Lint.** `zig fmt` is clean, and the lean checker counts as on #11.
 
 ### 13. Ling-3.2-flash: Add the 1M context window
@@ -585,6 +586,13 @@ at 597.
   fatbins of `ling_glue` and `ling_act`: all 35 Ling launch lines pass on each compiler; `tf_ling_kvb` uses 124
   registers on sm_80-89, and 116 (13.0) or 113 (13.3) on sm_120-121, with 49,152 static bytes. The run's 485 and 500
   problems are other families', as in PR 3's run.
+
+- **Correction, 16 December.** The result above compared `tf_ling_kvb` with the decode lane on a bf16 kv_b. Serving
+  never runs that: with the TFQ6 pack, PR 11's prompts read kv_b as TFQ6 on the lane. So "every output equals the
+  lane's bits" never covered the served prompt path, and served replies changed (see "PR 12's default equals PR 11").
+  The test now builds a TFQ6 kv_b, makes its bf16 copies as the loader does, and compares the kernel with the TFQ6
+  lane. It no longer claims equal bits: the kernel must sit within its float64 bar, and within two bars of the lane
+  plus the bf16 rounding of each copied weight.
 
 One GB10, the rest: `tools/upstream/pr12-17-gpu-nv01.sh` (nv01 `~/up-ling/s1217/gpu.sh all`, log `gpu.log`, results
 `out/`) builds ReleaseSafe runners with nvcc 13.0 kernels for 11-17 (`s1217-rt.sh`, the largest `tf-cuda-test` in
@@ -1121,8 +1129,8 @@ and OpenAI `tool_calls`. This PR adds host tests that do.
 
 Each opens with Context, Issue, Resolution in three sentences, then Checks. Openings for review:
 
-- **12.** Deep prompts and deep decode are slow on main's MLA kernels. This PR uses #3's decode kernel and a
-  tensor-core kernel for the prompt keys.
+- **12.** Deep prompts and deep decode are slow on main's MLA kernels. This PR adds #3's decode kernel and a
+  tensor-core kernel for the prompt keys behind `TF_LING_MLA_FAST=1`; without it replies equal #11's.
 - **13.** The model card allows 1M tokens through YaRN, but the family stops at 262,144. This PR adds YaRN behind
   `--rope-yarn`, so a longer `--context` alone never changes a reply.
 - **14.** With several streams, only a lone stream drafts. This PR drafts for every stream in one MTP pass and runs
@@ -1155,6 +1163,43 @@ Each opens with Context, Issue, Resolution in three sentences, then Checks. Open
 - **PR 11.** +53.1% drafted decode over #10 (27.76 -> 42.50 tok/s, noise 0.06%), same tokens and exactness hash as
   PR 10's receipt, drafted equals plain; `verify` passes against #10's head, fails as stale base against main.
 - **PR 12 with `TF_LING_MLA_K16W=1`, the opt-in's speed, default-path tokens and cold 32K reads:** in
-  `results/upstream/receipts/summary.txt` once the run ends.
+  `results/upstream/receipts/summary.txt`. That head's default did not keep PR 11's tokens; the cause and the fix are
+  in "PR 12's default equals PR 11" below, and these receipts must be rerun on the new head.
 - **Quality.** `tools/quality_receipt` cannot run on Ling yet: the server refuses `logprobs` and `prompt_logprobs` for
   this family. The opt-in's PR either adds them or states the gap and shows greedy agreement instead.
+
+## PR 12's default equals PR 11, 16 December
+
+Served at TP=2, PR 12 (`37b8b4146f`) with `TF_LING_MLA_K16W` unset gave none of PR 11's tokens: 0 of 16 short reply
+shas and 0 of 8 `bench_concurrent` rows matched, while a cold 32K prompt read dropped from 95.4 s to 66.3 s.
+
+- **Cause.** The commit "ling: prompt keys and values on tensor cores" swapped the prompt path without a switch. In
+  PR 11, `block_mla_prompt.attend` builds each block's keys and values by running kv_b in its loaded format, TFQ6 in
+  our pack, on the decode lane (`graph.Ops.lane`, `matvecDecodeA16`). PR 12 ran `tf_ling_kvb` instead, which reads
+  kv_b's bf16 copies (each weight rounded to bf16) and sums on tensor cores in another order. The 30% faster cold read
+  shows it ran by default.
+- **Other commits.** The 16-key decode kernel was already gated: `ops.attention` is its only call site, and the
+  prompt path never calls it. `--mtp-window` sets a window on the MTP head's own graph only; the main model's graph
+  keeps window 0, so `windowBase` returns 0 and verified tokens cannot change. PR 3's cherry-pick only adds kernels.
+- **Switch.** `TF_LING_MLA_FAST` replaces `TF_LING_MLA_K16W` and covers both changes: `1` runs decode attention in
+  16-key stages and builds prompt keys and values with `tf_ling_kvb`; unset or `0` keeps PR 11's kernels for both.
+  It is registered as before: the environment rule, the `profile.zig` arithmetic row, `environment.md`,
+  `environment-names.md` and `profiles.md`. The host test in `ops.zig` checks that unset and `0` select main's decode
+  tiles and the lane's prompt keys, `1` selects both fast kernels, and other values are refused.
+- **Gate test.** `contract_ling_kvb.zig` now compares the kernel with the served TFQ6 lane (see the correction under
+  "Gate test for `tf_ling_kvb`"). PR 12 is 571 Zig lines.
+- **Heads.** 12 `34622d73a0`, 13 `b70cb49a37`, 14 `a4fc10ea9b`, 15 `629d734a8b`, 16 `8592b506b4`, 17 `65b977aba2`.
+  Old heads are in `refs/up-ling-old10/12` to `17`. 13-17 changed only in context; 16's conflict in `ops.zig` kept
+  its rope3 lines beside the renamed switch. PR 16 stays at 599 Zig lines.
+- **PR 14.** The other worker's commit "ling: set shared-round drafts from each stream's own timing" (`a1a3c4c4a9`)
+  was already on 14 and is carried as `a4fc10ea9b` on the new 13. Any later PR 14 change must be rebased onto
+  13 `b70cb49a37`, not the old 13 `68fd300e5b`.
+
+- **Device, pending.** `tools/upstream/s1218-chain.sh` runs on nv01 as `~/up-ling/s1218/chain.sh` (started 23:54,
+  log `run.log`, ends `S1218-DONE`). Once `R38-DONE` appears, it builds ReleaseSafe runners for 11 and the new 12
+  and 12's host checks under the build lock. Then, under the GPU lock, it runs `ling-tp` on layers 0-7 with a
+  2,048-id prompt and plain decode: on 11, and on 12 unset, `=0` and `=1`. It also runs `ling-contract` on 12.
+  Layer 7 is MLA, since `layer_group_size` is 8. 12 unset and `=0` must give 11's digest, and `=1` a different
+  one. The run's lines with the digests go here when it ends.
+- **Still owed.** PR 12's served TP=2 receipts (short shas, `bench_concurrent`, cold 32K, `perf_receipt`) must be
+  rerun on `34622d73a0`, both unset and with `TF_LING_MLA_FAST=1`.
