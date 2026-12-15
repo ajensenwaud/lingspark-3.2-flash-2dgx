@@ -781,6 +781,65 @@ problems diffed against main's, then the full `kernel-contract --jobs 2` on 3 an
 the builds of main and PR 1 had finished and PR 2's was running; the summary lands in
 `results/upstream/run37-summary.txt`.
 
+## CONTRIBUTING pass, 15 December
+
+Four gaps against CONTRIBUTING.md closed on all 18 branches. Git only on the workstation; nothing pushed.
+
+| Branch | Head | Change from the run-37 head |
+| --- | --- | --- |
+| `up-fix-nvfp4-tile` | `16c601d355` | identity only |
+| `up-ling-1` | `e8b77d046f` | identity only |
+| `up-ling-2` | `cb76c6f392` | identity, one comment, grouped-load loop inlined (600 lines) |
+| `up-ling-3` | `762825d1e0` | identity only |
+| `up-ling-4` | `8e94571b43` | identity, one comment |
+| `up-ling-5` | `f65fa3c662` | identity, carries 2's changes |
+| `up-ling-6` | `334c6c8722` | identity only |
+| `up-ling-7`, `8` | `4856f76618`, `b6bb0223f8` | identity only |
+| `up-ling-9` | `6593fe8feb` | identity, one comment |
+| `up-ling-10` | `66f3747a93` | identity, carried 1, 2 and 4 now equal their PRs |
+| `up-ling-11` | `2d6f60bd86` | identity, two comments |
+| `up-ling-12` | `37b8b4146f` | identity, `TF_LING_MLA_K16W` opt-in |
+| `up-ling-13` to `17` | `68fd300e5b`, `89c370f6e3`, `f0fd37faf6`, `cf17cd6ef3`, `4e214e98eb` | carried; 17 one comment |
+
+- **Identity.** Every commit now has author and committer `Anders Jensen-Waud
+  <5827908+ajensenwaud@users.noreply.github.com>`, as on #2340; `user.email` is set in the TensorFold repo and this
+  one. `tools/upstream/reidentity.py` rewrote emails only, with author and committer dates kept; every head's tree
+  equals its run-37 tree. Old heads: `refs/up-ling-old6/*` (before identity), `old7` (before the fixes), `old8`
+  (before the loop inline).
+- **Opt-in.** PR 12 switched all Ling decode attention, Ling-3.1 included, to PR 3's 16-key stages, about 1e-4 off
+  main's tiles. Main's chunk tiles and GLM's merge are the default again, call for call as on #2340.
+  `TF_LING_MLA_K16W=1` picks the 16-key stages. It is registered like `TF_GLM_VISION_FUSED`: an environment rule
+  (flag, `0 or 1`), a `profile.zig` row of class `arithmetic`, and rows in `environment.md`, `environment-names.md`
+  and `profiles.md`. A host test in `ops.zig` checks that unset and `0` keep the tiles, `1` picks the stages and `2`
+  is refused. The commit is now "ling: opt into 16-key decode attention with TF_LING_MLA_K16W". 12 is 541 Zig lines
+  (added plus deleted), 174 of them PR 3's.
+- **Other default paths, Ling-3.1 on #2340.** Read from the diffs; no other arithmetic change found.
+  - 7: config and MTP discovery only. 8, 9, 14's plan and 10's windows: TFQ6 packs only, a format #2340 does not load.
+  - 10's router: the top-k adds the router's K slices in slice order, the order of `glue.sliceSum`.
+  - PR 4's row form, reached at 1-8 rows: the top-k weights sum in pick order with `__fadd_rn`, as the warp form does.
+  - 11 and 14: drafts are verified, so tokens equal plain decode; `--mtp-window` changes only what the MTP layer reads.
+  - 12's `tf_ling_kvb`: bit-equal to the lane over 1,424,128 outputs (gate test).
+  - 13: YaRN only under `--rope-yarn`; the split cache only past 262,144, which #2340 refuses.
+  - 15: kept rows stay in their slot; resumes equal fresh passes (`ling_lanes_bytes`).
+  - 16 and 17: MRoPE only when a prompt carries pictures (`turn` takes the 1D rope otherwise).
+- **Carried PRs.** `tools/upstream/carried.py` compares each PR's added and removed lines with the commits a later
+  branch carries. 10 carried a stray ERNIE line in `main_usage.zig` and lacked PR 4's records, doc paragraph and test
+  name; both fixed. 1-2 in 10, 4 in 10, 3 in 12 and 5 in 14 now show 0 files differing.
+- **Comments.** `tools/upstream/comment_scan.py` lists added comment lines with numbers, dates, history words, refs or
+  over 120 columns: 83 hits. Six were rewritten in the commit that adds them: the "~20 us" (4, 10), "compile as
+  before" (2, 10), "#804" (9), "measured at TP=2 ... 18 ms" and "were slower drafted" (11), and "on a GB10" (17); 12's
+  "main's merge took them" went with the opt-in. Records headers naming nvcc versions follow main's convention.
+- **PR 2 size.** `pr_check` found `tfq6_moe.cuh` at 604 lines on main (main grew it to 576). The grouped loads ran
+  one pass of a `G = 8` loop over 8 steps; that pass is now inline, the same loads and sums, 600 lines. 10 carries
+  the same edit (595 lines). Its SASS against the old head is still to compare.
+- **pr_check.** `tools/pr_check.py` from origin/main, each head in its worktree, `--base` main for 1, 3, 4, 6 and the
+  fix, otherwise the parent branch (536eb68b1 for 7): 0 errors on all 18 heads, lean 0 new (43 on main's line, 44 on
+  #2340's). Three advisory warnings on each: no `--pr` for the Unreleased line, and two inherited import cycles.
+- **Host checks.** Not run yet: run 37 had not written `done`. `tools/upstream/contrib-ship.sh` ships the 12 changed
+  heads and runs `contrib-check.sh` on nv01 under the build lock (fmt, lean, env_names, `test-ling-host`,
+  `test-cuda-host`, `compile-cuda-tests`). Locally `zig fmt --check` and `zig ast-check` are clean on every changed
+  Zig file.
+
 ## Draft PR texts
 
 ### 1. TFQ6: Faster decode of several rows on CUDA
