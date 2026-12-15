@@ -145,8 +145,8 @@ Cut by hand from the tested heads onto main `bf6ef5563`, in worktrees `tf-up-lin
 
 | Branch | Head | Zig | CUDA | Lean | Host checks on nv01 |
 | --- | --- | --- | --- | --- | --- |
-| `up-ling-1` | `b545df54a` | 387 | 197 | 43, as main | 789 of 811, as main |
-| `up-ling-2` | `b6e35fbb3` | 382 | 413 before `b6e35fbb3`, which adds 41 and removes 8 | 43, as main | 789 of 811, as main |
+| `up-ling-1` | `929f6d03e` on main `92e090462` (was `b545df54a`) | 387 | 197 | 43, as main | 797 of 822, as main |
+| `up-ling-2` | `00ab6f1a0` on `up-ling-1` (was `b6e35fbb3`) | 382 | 434 | see run 37 | see run 37 |
 
 Commits on `up-ling-1`: `d0a596040` decodes 2-8 rows with one read of the weights; `de42f29fa` sends mixed-rate
 weights row by row, which drops the mixed rows kernel; `b545df54a` registers the rows kernels with the contract.
@@ -701,12 +701,12 @@ sha256 (`tools/upstream/final17-gx10.sh`). Then `rerun13-15-gx10.sh multi64`: TP
 Cut on 15 December from `ling32-release` (`4c4145107b`): 3, 4 and 6 on main `bf6ef5563` like PRs 1 and 2, 5 on
 `up-ling-2`. One commit each, Anders' identity; worktrees `/home/aj/code/tf-up-ling-3` to `-6`.
 
-| Branch | Head | Zig | CUDA | Merges with main `1ce28b963` |
+| Branch | Head on main `92e090462` | Cut as | Zig | CUDA |
 | --- | --- | --- | --- | --- |
-| `up-ling-3` | `66aad460b` | 174 | 207 | yes |
-| `up-ling-4` | `55c646026` | 25 | 103 | yes |
-| `up-ling-5` | `9608c438e` | 167 | 117 | no, like `up-ling-2`: both need a rebase |
-| `up-ling-6` | `dab0b4bef` | 249 | | yes |
+| `up-ling-3` | `894cb881c` | `66aad460b` | 174 | 207 |
+| `up-ling-4` | `5f075afda` | `55c646026` | 25 | 103 |
+| `up-ling-5` | `3ba89460b`, on `up-ling-2` | `9608c438e` | 167 | 117 |
+| `up-ling-6` | `0f861589c` | `dab0b4bef` | 249 | |
 
 Changes made while cutting, against the source:
 
@@ -736,6 +736,50 @@ Checks on nv01 in `qwen4spark-zig:0.17.0`, logs in `nv01:~/up-ling/p<n>/tf/out/`
   `mla-k16w`, `kernel-contract` (PRs 3 and 4), `tfq6-expert-rows`, `tfq6-rows-contract` and the receipt tool
   `tools/upstream/mla_time.zig` (main's tiles against the new kernel at 2K-262K keys, one and three rows). Progress
   is in `nv01:~/up-ling/out36/`; `out36/done` appears when it finishes.
+
+## PRs 1-6 on main `92e090462`
+
+Rebased on 15 December onto main `92e090462` (114 commits past `bf6ef5563`), one commit per PR, Anders' identity.
+Old heads are kept as `bak-1215-up-ling-<n>`. The `<details>` of drafts 1-5 still quote runs on the old heads.
+
+| PR | Branch | Head | Parent | Subject |
+| --- | --- | --- | --- | --- |
+| 1 | `up-ling-1` | `929f6d03e` | main `92e090462` | tfq6: decode 2-8 rows with one read of the weights |
+| 2 | `up-ling-2` | `00ab6f1a0` | `929f6d03e` | tfq6: experts take a window of rows in one launch |
+| 3 | `up-ling-3` | `894cb881c` | main `92e090462` | mla: decode attention in 16-key stages on wider chunks |
+| 4 | `up-ling-4` | `5f075afda` | main `92e090462` | moe_glue: rank a few rows' experts with a block a row |
+| 5 | `up-ling-5` | `3ba89460b` | `00ab6f1a0` | tfq6: group several streams' experts by expert through a plan |
+| 6 | `up-ling-6` | `0f861589c` | main `92e090462` | server tests: check Ling-3.2-flash reasoning and tool calls |
+| fix | `up-fix-nvfp4-tile` | `854120250` | main `92e090462` | contract: give the NVFP4 K32 tile its control entry again |
+
+- **Patches.** Each PR's added and removed lines equal its tested head's, line for line; only context moved. The
+  `merge-tree` check against main is clean for all six.
+- **Conflicts.** PRs 1, 2 and 5 met main's new `tfq6-a8-staged` command in `tests/cuda/main.zig` and
+  `main_usage.zig`; both commands are kept. In `tfq6.cu` main now includes `tfq6_moe_staged.cuh`, which includes
+  `tfq6_moe.cuh`; PR 2's two headers follow it.
+- **kernel-contract abort.** It is main's, not PR 3's or 4's. Main `bf6ef5563`'s own runner aborts at the same place,
+  before the first gate. `contract_nvfp4_tile.zig` builds the K32 tile's three entries from the first three
+  `fact.Kind` values. Since `fd7303ba7` put `up128` and `down128` before `control`, the third is `up128`, which
+  `Experts.kernel` has no tile name for (`contract_nvfp4_fact.zig:220`, `else => unreachable`). Found with gdb
+  breakpoints on every branch into the shared panic site. `up-fix-nvfp4-tile` names `up, down, control`; it is a
+  separate one-line PR for main, and run 37 applies it to the runners of main, 3 and 4 only (not their commits).
+- **Host tests.** `test-cuda-host` on main `92e090462` itself: 797 of 822 steps, 2 failed. Both are compile steps
+  of main's server tests: debug stops on `std/lang.zig:1153` "disabled due to miscompilations" (Zig 0.17.0), safe
+  on 3 errors; `test-glm-embedding-host`, `test-hub-revisions-host` and `test-tfq3-grouped-contract-host` fail
+  transitively. PR 1 fails exactly these steps (797 of 822). The run-36 "1 crash" line on PR 6 was in the same
+  server-test step, which PR 6 does not touch; run 37 compares all six with main.
+- **Lint.** `zig fmt` clean and `lean_check` 43 problems on main and PR 1, as on main (the two `getenv` lines in
+  `serve.zig` and `tool_grammar.zig` are main's). `env_names.py` 0 problems.
+
+Run 37 on nv01 (`tools/upstream/run37.sh` builds, `run37g.sh` GPU, `summary37.sh` prints the result; trees and logs
+in `nv01:~/up-ling/r37/<main|p1..p6>/tf/out/`): host checks, ReleaseSafe sm_121 runners with nvcc 13.0 kernels for
+main and 1-5 (PR 1's is 298 MB, so it carries kernels), main's five-SM fatbins, and the SASS of `tfq6.cu` on main
+and PR 2. Under the GPU lock: `tfq6-rows-contract` (1, 2, 5), `tfq6-expert-rows` (2, 5), `mla-k16w` and `mla-time`
+(3), `moe-time` (4, `tools/upstream/moe_time.zig`, main's warp kernel against the row kernel at 1-8 rows, kept
+outside the PR), `kernel-contract moe` (4), `kernel-contract-limits` on nvcc 13.0 and 13.3 for main and 1-5 with
+problems diffed against main's, then the full `kernel-contract --jobs 2` on 3 and 4. When this doc was written
+the builds of main and PR 1 had finished and PR 2's was running; the summary lands in
+`results/upstream/run37-summary.txt`.
 
 ## Draft PR texts
 
@@ -928,7 +972,7 @@ Stacked on #10; only the four commits above it are new.
 Decoding an MLA model at long context on a GB10 spends most of each token in attention over the cache. Main's
 kernel needs 93 KB of shared memory a block, so each SM runs one block, and every row writes and merges partial
 results for each 512 keys. This PR adds a kernel that reads the cache in 16-key stages, two blocks an SM, and gives
-deep rows wider chunks, which made attention at 262,144 keys about 28% faster on the source branch.
+deep rows wider chunks. On a GB10 one row's attention at 262,144 keys takes 1.30 ms instead of 2.04 ms.
 
 - **What this changes.** `Mla.chunksK16w` and `Mla.mergeK16w` are new. Main's kernels are untouched and no family
   on main calls the new ones yet; Ling-3.2-flash will.
@@ -941,18 +985,20 @@ deep rows wider chunks, which made attention at 262,144 keys about 28% faster on
 
 <details><summary>Receipts</summary>
 
-To be filled from the queued run on `66aad460b`: the `mla-k16w` SUMMARY line, `kernel-contract-limits` on both
-compilers, and `mla-time`.
+GB10, CUDA 13.0 kernels, ReleaseSafe runner, the kernels and tests of `66aad460b` (the same patch as the rebased
+head; run 37 repeats it on `894cb881c`).
 
-| One rank's 32 heads, one row, us | main's tiles | this PR |
-| --- | --- | --- |
-| 2,048 keys | 47.5 | 39.0 |
-| 32,768 keys | 222.7 | 200.4 |
-| 131,072 keys | 834.1 | 724.7 |
-| 262,144 keys | 1,890.4 | 1,363.8 |
+- **Contract.** `SUMMARY mla k16w 2 kernels: 2 pass gates 1-4, 0 fail; 2 controls: 2 red as planted, 0 missed; 2 of
+  2 windows equal their one-row launches`
 
-These times are from the source branch on a GB10 (12 December, the same kernel code); `mla-time` on this head
-replaces them before the PR opens.
+| One rank's 32 heads, us | main's tiles, one row | this PR, one row | main's tiles, three rows | this PR, three rows |
+| --- | --- | --- | --- | --- |
+| 2,048 keys | 49.4 | 39.0 | 49.3 | 39.1 |
+| 32,768 keys | 222.8 | 195.6 | 427.0 | 260.7 |
+| 131,072 keys | 971.8 | 660.9 | 1,751.0 | 1,314.8 |
+| 262,144 keys | 2,038.2 | 1,296.7 | 3,471.8 | 2,519.0 |
+
+Each figure is the median of seven alternating runs of 20 launches (`mla-time`, a receipt tool kept outside the PR).
 </details>
 
 ### 4. MoE: Faster group-limited routing for a few rows on CUDA
@@ -969,8 +1015,10 @@ each of up to 8 rows its own block, one expert a thread, with the same picks and
 
 <details><summary>Receipts</summary>
 
-To be filled from the queued run on `55c646026`: the moe lines of `kernel-contract` and `kernel-contract-limits` on
-both compilers. A timing of the row kernel against main's on this head is still owed.
+Pending run 37 on `5f075afda`: the moe lines of `kernel-contract`, `kernel-contract-limits` on both compilers, and
+`moe-time` (main's warp kernel against the row kernel at 1, 2, 4 and 8 rows, with picks and weights compared).
+Run 36's full `kernel-contract` on `55c646026` aborted in main's own NVFP4 tile setup before any gate; see
+"PRs 1-6 on main".
 </details>
 
 ### 5. TFQ6: Faster MoE experts for several streams on CUDA
@@ -990,8 +1038,13 @@ one-row bytes.
 
 <details><summary>Receipts</summary>
 
-To be filled from the queued run on `9608c438e`: the `tfq6-expert-rows` SUMMARY line, `tfq6-rows-contract` and
-`kernel-contract-limits` on both compilers.
+GB10, CUDA 13.0 kernels, ReleaseSafe runner, the kernels and tests of `9608c438e` (the same patch as the rebased
+head; run 37 repeats them on `3ba89460b`).
+
+- **Contract.** `SUMMARY tfq6 expert rows 80 cases: 80 equal the one-row launches, 0 differ; 4 controls: 4 red as
+  planted, 0 missed`
+- **Rows.** `SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed`
+- **Limits.** Pending run 37, diffed against main's own problems.
 </details>
 
 ### 6. Server: Test Ling-3.2-flash reasoning and tool calls
