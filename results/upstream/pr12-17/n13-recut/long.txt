@@ -1,0 +1,16 @@
+04:40:51 131072: sending 131270 tokens (131270 new)
+04:54:43 131072: prompt 131271 (131271 new) ttft 807.227 s (162.6 new tok/s); plain decode 20.61 tok/s, sha b43508b882487b8e
+04:55:08 131072: drafted ttft 8.303 s, decode 29.77 tok/s, drafted == plain: PASS
+04:56:24 131072: request 2 plain 20.61 drafted 31.16 tok/s, drafted == plain: PASS
+04:57:32 131072: request 3 plain 20.74 drafted 27.8 tok/s, drafted == plain: PASS
+04:57:32 131072: MEAN of 3 requests plain 20.65 drafted 29.58 tok/s (drafted 27.8-31.2), drafted == plain 3/3
+04:57:32 262144: sending 262082 tokens (130299 new)
+05:30:28 262144: prompt 262083 (130300 new) ttft 1944.727 s (67.0 new tok/s); plain decode 16.61 tok/s, sha 94de8ea05ee5e091
+05:31:07 262144: drafted ttft 15.364 s, decode 21.58 tok/s, drafted == plain: PASS
+05:32:51 262144: request 2 plain 16.46 drafted 21.14 tok/s, drafted == plain: PASS
+05:34:33 262144: request 3 plain 16.47 drafted 22.62 tok/s, drafted == plain: PASS
+05:34:33 262144: MEAN of 3 requests plain 16.51 drafted 21.78 tok/s (drafted 21.1-22.6), drafted == plain 3/3
+05:34:33 524288: sending 525038 tokens (262443 new)
+07:35:43 524288: prompt 525039 (262444 new) ttft 7230.536 s (36.3 new tok/s); plain decode 13.05 tok/s, sha 9f294544a7c6d37a
+07:36:33 524288: drafted ttft 30.936 s, decode 26.65 tok/s, drafted == plain: PASS
+07:39:14 524288: request 2 plain 13.09 drafted 17.89 tok/s, drafted == plain: PASS

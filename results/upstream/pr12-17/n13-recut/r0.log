@@ -1,0 +1,77 @@
+info: rank 0: liveness lines from 1 ranks on port 29702
+info: rank 0: NCCL id e61cc52b sent
+info: ling: the MTP layer (layer 72) drafts
+info: RoCE all-gather: 2 ranks, 1 HCA(s), 1 stripe(s) a peer, shards up to 4096 KiB by RDMA writes
+info: ling tp: rank 0 gathers by RoCE writes up to the cap, NCCL past it
+info: checkpoint digest: 2.4 GiB read in 260.3 s, 0/1 cached files
+[tensorfold] chat template: the checkpoint's
+warning: libtfgrammar.so is required for structured output and required tool calls (HTTP 400 when missing); restore the matching release archive's lib/ directory or run zig build grammar -Dxgrammar=DIR; prepare DIR with git clone --branch v0.2.8 --recurse-submodules https://github.com/mlc-ai/xgrammar
+[tensorfold] CUDA sm_121 device 0 (NVIDIA GB10, memory shared with the host): model 95.94 GiB; 1 stream at once, 5.95 GiB each at a 1048576-token window, of 7.4 GiB left after a 5.0 GiB reserve; prompts in passes of up to 1024 rows, a 7.4 GiB prompt cache; own glue kernels
+[tensorfold] profile: stable; registered overrides: none
+[tensorfold] serving ling at http://127.0.0.1:8921/v1 (sampling: temperature 1.0, top_k 20, top_p 0.95; drafts: MTP + copies; context: 1048576; loaded in 260.6s)
+[tensorfold] request limits: images none, videos none; context 1048576 tokens; reply at most 1048575 tokens (2048 without max_tokens); tools accepted, tool_choice "required" refused
+[tensorfold] thinking on (the chat template's default): replies reason in reasoning_content before the answer in content, and max_tokens counts both. --no-thinking turns it off; a request can send chat_template_kwargs {"enable_thinking": false}
+[tensorfold] 127.0.0.1 "GET /v1/models HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "GET /v1/models HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 24 tokens, resumed at 0, kept 2; 2 states, 261 MiB and 0 MiB spare of 7558 MiB (hits 0, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-95a030ee930f5a69879af7f72ea12261 prompt=24 cached=0 thinking=False effort=none tokens=8 sha=90edef3d4b51 finish=length rounds=7 accepted=0/0 ttft=0.367 decode=0.306 elapsed=0.673 queued=0.000 tok/s=22.9 cache=cold at=0 lost=0
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 131271 tokens, resumed at 11, kept 2; 4 states, 1953 MiB and 0 MiB spare of 7558 MiB (hits 1, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-663521ee3035e0cdb5df0b3f8dfd22cf prompt=131271 cached=11 thinking=False effort=none tokens=512 sha=80314ed3ef3c finish=length rounds=511 accepted=0/0 ttft=807.225 decode=24.791 elapsed=832.016 queued=0.000 tok/s=20.6 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 131271 tokens, resumed at 131263, kept 0; 4 states, 1953 MiB and 0 MiB spare of 7558 MiB (hits 2, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-5d1cb320e926c1a845a5b29f487d9566 prompt=131271 cached=131263 thinking=False effort=none tokens=512 sha=80314ed3ef3c finish=length rounds=217 accepted=294/597 ttft=8.301 decode=17.167 elapsed=25.468 queued=0.000 tok/s=29.8 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 131813 tokens, resumed at 131263, kept 2; 6 states, 3665 MiB and 0 MiB spare of 7558 MiB (hits 3, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-42ff7ce0b852edecaaed8e684c2e0d87 prompt=131813 cached=131263 thinking=False effort=none tokens=512 sha=305f2d927ab6 finish=length rounds=511 accepted=0/0 ttft=26.258 decode=24.798 elapsed=51.056 queued=0.000 tok/s=20.6 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 131813 tokens, resumed at 131805, kept 0; 6 states, 3665 MiB and 0 MiB spare of 7558 MiB (hits 4, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-964a2f9c73549526f7aa4e37ee659619 prompt=131813 cached=131805 thinking=False effort=none tokens=512 sha=305f2d927ab6 finish=length rounds=191 accepted=320/632 ttft=8.524 decode=16.400 elapsed=24.924 queued=0.000 tok/s=31.2 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 131814 tokens, resumed at 131787, kept 1; 7 states, 4521 MiB and 0 MiB spare of 7558 MiB (hits 5, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-05e152a678c2bde289f1d3ce397ceccb prompt=131814 cached=131787 thinking=False effort=none tokens=512 sha=9c28e3bd09b4 finish=length rounds=511 accepted=0/0 ttft=16.185 decode=24.643 elapsed=40.828 queued=0.000 tok/s=20.7 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 131814 tokens, resumed at 131806, kept 0; 7 states, 4521 MiB and 0 MiB spare of 7558 MiB (hits 6, misses 1, evicted 0, refused 0, failed 0, trimmed 0)
+[tensorfold] done chatcmpl-c096f90235cdb1f9ff8c772c8d86b5f4 prompt=131814 cached=131806 thinking=False effort=none tokens=512 sha=9c28e3bd09b4 finish=length rounds=251 accepted=260/560 ttft=8.571 decode=18.383 elapsed=26.954 queued=0.000 tok/s=27.8 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 262083 tokens, resumed at 131787, kept 1; 8 states, 6091 MiB and 0 MiB spare of 7558 MiB (hits 7, misses 1, evicted 0, refused 0, failed 0, trimmed 1)
+[tensorfold] done chatcmpl-5a81adb47cbe05f71bd2cce0016093b0 prompt=262083 cached=131787 thinking=False effort=none tokens=512 sha=856037df0533 finish=length rounds=511 accepted=0/0 ttft=1944.723 decode=30.756 elapsed=1975.479 queued=0.000 tok/s=16.6 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 262083 tokens, resumed at 262075, kept 0; 8 states, 6091 MiB and 0 MiB spare of 7558 MiB (hits 8, misses 1, evicted 0, refused 0, failed 0, trimmed 1)
+[tensorfold] done chatcmpl-fea05367ddfb63afb12dd52749aaba8e prompt=262083 cached=262075 thinking=False effort=none tokens=512 sha=856037df0533 finish=length rounds=289 accepted=222/430 ttft=15.361 decode=23.681 elapsed=39.042 queued=0.000 tok/s=21.6 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 262628 tokens, resumed at 262075, kept 1; 8 states, 7536 MiB and 0 MiB spare of 7558 MiB (hits 9, misses 1, evicted 1, refused 0, failed 0, trimmed 2)
+[tensorfold] done chatcmpl-68d61541860871d48083a3c3d00cc7f6 prompt=262628 cached=262075 thinking=False effort=none tokens=512 sha=d18b50e1c2a3 finish=length rounds=511 accepted=0/0 ttft=33.569 decode=31.040 elapsed=64.608 queued=0.000 tok/s=16.5 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 262628 tokens, resumed at 262620, kept 0; 8 states, 7536 MiB and 0 MiB spare of 7558 MiB (hits 10, misses 1, evicted 1, refused 0, failed 0, trimmed 2)
+[tensorfold] done chatcmpl-3ca76ae889b078665dd6807be4949a9a prompt=262628 cached=262620 thinking=False effort=none tokens=512 sha=d18b50e1c2a3 finish=length rounds=259 accepted=252/570 ttft=15.434 decode=24.173 elapsed=39.608 queued=0.000 tok/s=21.1 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 262625 tokens, resumed at 262075, kept 1; 7 states, 7420 MiB and 0 MiB spare of 7558 MiB (hits 11, misses 1, evicted 3, refused 0, failed 0, trimmed 3)
+[tensorfold] done chatcmpl-6dcb96460e1e12992160984df313cdf3 prompt=262625 cached=262075 thinking=False effort=none tokens=512 sha=e94760b25106 finish=length rounds=511 accepted=0/0 ttft=32.567 decode=31.030 elapsed=63.597 queued=0.000 tok/s=16.5 cache=prompt_changed at=262600 lost=525
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 262625 tokens, resumed at 262617, kept 0; 7 states, 7420 MiB and 0 MiB spare of 7558 MiB (hits 12, misses 1, evicted 3, refused 0, failed 0, trimmed 3)
+[tensorfold] done chatcmpl-9151cc46c78a8b1d6141def2914e253a prompt=262625 cached=262617 thinking=False effort=none tokens=512 sha=e94760b25106 finish=length rounds=258 accepted=253/474 ttft=15.393 decode=22.587 elapsed=37.980 queued=0.000 tok/s=22.6 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/tokenize HTTP/1.1" 200 -
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 525039 tokens, resumed at 262075, kept 1; 3 states, 6162 MiB and 0 MiB spare of 7558 MiB (hits 13, misses 1, evicted 8, refused 0, failed 0, trimmed 4)
+[tensorfold] done chatcmpl-fd5b372b5850d3d323838fc19370814a prompt=525039 cached=262075 thinking=False effort=none tokens=512 sha=95f6096dbc40 finish=length rounds=511 accepted=0/0 ttft=7230.530 decode=39.153 elapsed=7269.683 queued=0.000 tok/s=13.1 cache=prompt_changed at=262600 lost=525
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 525039 tokens, resumed at 525031, kept 0; 3 states, 6162 MiB and 0 MiB spare of 7558 MiB (hits 14, misses 1, evicted 8, refused 0, failed 0, trimmed 4)
+[tensorfold] done chatcmpl-ec709e0a01f9a25d74eb6b748fb4d352 prompt=525039 cached=525031 thinking=False effort=none tokens=512 sha=95f6096dbc40 finish=length rounds=86 accepted=425/578 ttft=30.930 decode=19.173 elapsed=50.104 queued=0.001 tok/s=26.7 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 525581 tokens, resumed at 525031, kept 1; 3 states, 6165 MiB and 0 MiB spare of 7558 MiB (hits 15, misses 1, evicted 9, refused 0, failed 0, trimmed 5)
+[tensorfold] done chatcmpl-d14a2c27697b76044d251033fe52ab94 prompt=525581 cached=525031 thinking=False effort=none tokens=512 sha=4dade856de9f finish=length rounds=511 accepted=0/0 ttft=62.767 decode=39.036 elapsed=101.803 queued=0.001 tok/s=13.1 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -
+info: prompt cache: 525581 tokens, resumed at 525573, kept 0; 3 states, 6165 MiB and 0 MiB spare of 7558 MiB (hits 16, misses 1, evicted 9, refused 0, failed 0, trimmed 5)
+[tensorfold] done chatcmpl-38efabfce89683eebe1c85d3c1ab0729 prompt=525581 cached=525573 thinking=False effort=none tokens=512 sha=4dade856de9f finish=length rounds=259 accepted=252/503 ttft=30.670 decode=28.570 elapsed=59.240 queued=0.001 tok/s=17.9 cache=none
+[tensorfold] 127.0.0.1 "POST /v1/chat/completions HTTP/1.1" 200 -

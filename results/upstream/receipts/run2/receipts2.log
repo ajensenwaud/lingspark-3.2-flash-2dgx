@@ -34,3 +34,30 @@
 03:41:09 cold f rc=0 first ttft_s 66.69342364207841
 03:41:53 bench_concurrent f rc=0
 03:44:05 short f rc=0
+04:23:46 deep f rc=0: 04:14:00 131072: MEAN of 3 requests plain 22.36 drafted 31.52 tok/s (drafted 29.6-34.2), drafted == plain 3/3
+04:23:49 stopped
+04:23:49 serve w12f
+04:28:29 up after 290 s; free gx10 20 GiB
+04:33:19 cold b2 rc=0 first ttft_s 95.54929621494375
+04:34:03 bench_concurrent b2 rc=0
+04:36:15 short b2 rc=0
+04:36:18 stopped
+04:36:18 13: serve-t17.sh start 1048576 1 --rope-yarn 4 --mtp-drafts 2 from out/13
+before: gx10 117 GiB, gx11 112 GiB free
+up after 280 s
+after load: gx10 17 GiB, gx11 11 GiB free
+08:40:50 13: deep rc=124
+04:57:32 131072: MEAN of 3 requests plain 20.65 drafted 29.58 tok/s (drafted 27.8-31.2), drafted == plain 3/3
+05:34:33 262144: MEAN of 3 requests plain 16.51 drafted 21.78 tok/s (drafted 21.1-22.6), drafted == plain 3/3
+lowest free MiB: gx10 9486 gx11 4823
+08:40:52 13: stopped
+08:40:52 receipt ling-pr12-fast with tools
+09:12:22 receipt ling-pr12-fast rc=0
+### Performance Receipt (`564de7844123eaa7`)
+- Claim: On two GB10s at TP=2, TF_LING_MLA_FAST=1 against PR 12's default; its attention sums run in another order.
+- Base `34622d73a099` vs Head `34622d73a099` | Chip: `gb10` (`linux/aarch64`) | Checkpoint: `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw@8a7dcb6660d4a596aa5c8ce90e43393a035705a0`
+- Speedup: **-4.06%** (`42.376 -> 40.654 tok/s`, base-vs-base noise `0.07%`, order `base,head,head,base`)
+- Exactness hash: `1229c809728cc06b9918cbdc3e070aa657e85e17bdacefe63f6a0487fba89328` | Receipt hash: `564de7844123eaa76b660e8a38c7e81970865760a156070dbf0ab9e221c91ff6`
+
+09:12:22 all phases done
+09:12:23 R2-DONE

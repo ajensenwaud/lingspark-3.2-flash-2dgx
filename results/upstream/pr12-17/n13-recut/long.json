@@ -1,0 +1,82 @@
+{
+ "code": "8920-GRANITE-23",
+ "town": "Wexcombe",
+ "cells": [
+  {
+   "size": 131072,
+   "prompt_tokens": 131271,
+   "new_tokens": 131271,
+   "new_tps": 162.6,
+   "plain": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 807.227,
+    "wall": 832.018,
+    "prompt_tps": 162.6,
+    "decode_tps": 20.61,
+    "sha": "b43508b882487b8e",
+    "text": "# What the notes say about speed, in detail\n\nThe notes treat speed as something to **measure with receipts, not to promise**. Across them, three themes recur: (1) throughput figures are always tied to a named machine, model, checkpoint and settings; (2) client-observed rates are carefully distinguished from engine/GPU rates; and (3) several features trade speed for exactness, memory or safety, and the notes say so explicitly.\n\n---\n\n## 1. Measured throughput figures (all self-reported, hardware-specific)\n\n### TensorFold native Windows runs\n- **Qwen3.5-2B on an RTX 4090**: about **340 tokens/s** for one request, **1,500 tokens/s across eight**.\n- **Qwen3.8-27B (16 GiB)**: **40 tokens/s** plain — described as running *at the card's memory bandwidth* — and **240 tokens/s across eight requests**.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only):\n  - A lone greedy request decodes at **80–160 tokens/s**, depending on predictability (prose at the low end, code at the high end).\n  - Sampled requests: **50–70 tokens/s**.\n  - Four at once: about **160 tokens/s aggregate**.\n  - Drafted replies stay byte-identical to plain decoding.\n  - Loading takes about **80 s**, because the drafter's weights are quantized to 4 bits on the host and every shape is run once (the driver stalls a process's first use of each kernel and buffer).\n- **Mixed-width checkpoints on an RTX 4080 SUPER (16 GB)**:\n  - `Qwen3.5-4B-OptiQ-4bit`: about **130 tokens/s** for one request, **400 across four**.\n  - `Qwen3.5-9B-OptiQ-4bit`: about **78 tokens/s** alone, **260 across four**.\n  - Prompt chunks through `affine_prefill.cu` lift prompts on the 9B from about **1,500 to 1,900 tokens/s**.\n  - The"
+   },
+   "drafted": {
+    "prompt_tokens": 131271,
+    "tokens": 512,
+    "ttft": 8.303,
+    "wall": 25.472,
+    "prompt_tps": 15809.3,
+    "decode_tps": 29.77,
+    "sha": "b43508b882487b8e",
+    "text": "# What the notes say about speed, in detail\n\nThe notes treat speed as something to **measure with receipts, not to promise**. Across them, three themes recur: (1) throughput figures are always tied to a named machine, model, checkpoint and settings; (2) client-observed rates are carefully distinguished from engine/GPU rates; and (3) several features trade speed for exactness, memory or safety, and the notes say so explicitly.\n\n---\n\n## 1. Measured throughput figures (all self-reported, hardware-specific)\n\n### TensorFold native Windows runs\n- **Qwen3.5-2B on an RTX 4090**: about **340 tokens/s** for one request, **1,500 tokens/s across eight**.\n- **Qwen3.8-27B (16 GiB)**: **40 tokens/s** plain — described as running *at the card's memory bandwidth* — and **240 tokens/s across eight requests**.\n- **Qwen3.8-27B with the DFlash2 drafter** (4-bit only):\n  - A lone greedy request decodes at **80–160 tokens/s**, depending on predictability (prose at the low end, code at the high end).\n  - Sampled requests: **50–70 tokens/s**.\n  - Four at once: about **160 tokens/s aggregate**.\n  - Drafted replies stay byte-identical to plain decoding.\n  - Loading takes about **80 s**, because the drafter's weights are quantized to 4 bits on the host and every shape is run once (the driver stalls a process's first use of each kernel and buffer).\n- **Mixed-width checkpoints on an RTX 4080 SUPER (16 GB)**:\n  - `Qwen3.5-4B-OptiQ-4bit`: about **130 tokens/s** for one request, **400 across four**.\n  - `Qwen3.5-9B-OptiQ-4bit`: about **78 tokens/s** alone, **260 across four**.\n  - Prompt chunks through `affine_prefill.cu` lift prompts on the 9B from about **1,500 to 1,900 tokens/s**.\n  - The"
+   },
+   "same": true,
+   "plain_tps": [
+    20.61,
+    20.61,
+    20.74
+   ],
+   "drafted_tps": [
+    29.77,
+    31.16,
+    27.8
+   ],
+   "same_all": true
+  },
+  {
+   "size": 262144,
+   "prompt_tokens": 262083,
+   "new_tokens": 130300,
+   "new_tps": 67.0,
+   "plain": {
+    "prompt_tokens": 262083,
+    "tokens": 512,
+    "ttft": 1944.727,
+    "wall": 1975.484,
+    "prompt_tps": 134.8,
+    "decode_tps": 16.61,
+    "sha": "94de8ea05ee5e091",
+    "text": "# What the newest notes add that the earlier ones did not\n\nThe first bundle was almost entirely serving documentation: the Windows port, the API surface, benchmarks, recipes and contributor material. The newest notes add a different layer — **measurement methodology, machine-readable evidence, and a large body of numerical-contract and kernel-coverage material** — plus several new feature pages and a much larger environment-variable documentation. In detail:\n\n---\n\n## 1. A formal discipline for speed and cache receipts\n\nThe earlier notes gave throughput numbers (e.g. 340 tok/s for Qwen3.5-2B on an RTX 4090) and a few benchmark tools. The new notes turn those into **qualified, reproducible measurements** and state what does *not* count as evidence:\n\n- **Bulk request client** (`tools/bulk_openai.py`): a standard-library Python client for bounded bulk workloads over an existing server — 100,000-row / 512 MiB input limits, 1 MiB a line, 256-byte `custom_id`s, 64 JSON levels, unique IDs, refusal of duplicate keys, non-finite numbers, invalid UTF-8, unpaired surrogates and unsupported paths; a temporary SQLite plan; a 2 MiB default response bound (up to 64 MiB); pinned DNS; no redirects, proxy inheritance, decompression or auto-retry; ordered result commits with fsync; and a resume protocol that verifies the whole committed prefix (checksums, row index, input-line and whole-input hashes, canonical origin, salted credential binding), refuses aliases/symlinks, exclusively locks output, and permits only an explicit `--resume --repair-tail` truncation of the torn last line. It states plainly that there is **no server idempotency guarantee**, so an uncommitted request may execute again; exit codes 0/1/2/130 are defined.\n- **Arrival-trace benchmark** (`tools/bench_trace.py`): an identity declaration (immutable checkpoint/tokenizer revisions, precision, hardware, ranks, engine, revision) that the client records but does not attest; `fixed`, seeded `poisson` and `explicit` arrival schedules with the whole realized schedule and its fingerprint retained; `client_overload` for requests offered while all `--max-inflight` slots are occupied (never silently queued); dispatch lag; latency SLO"
+   },
+   "drafted": {
+    "prompt_tokens": 262083,
+    "tokens": 512,
+    "ttft": 15.364,
+    "wall": 39.049,
+    "prompt_tps": 17058.5,
+    "decode_tps": 21.58,
+    "sha": "94de8ea05ee5e091",
+    "text": "# What the newest notes add that the earlier ones did not\n\nThe first bundle was almost entirely serving documentation: the Windows port, the API surface, benchmarks, recipes and contributor material. The newest notes add a different layer — **measurement methodology, machine-readable evidence, and a large body of numerical-contract and kernel-coverage material** — plus several new feature pages and a much larger environment-variable documentation. In detail:\n\n---\n\n## 1. A formal discipline for speed and cache receipts\n\nThe earlier notes gave throughput numbers (e.g. 340 tok/s for Qwen3.5-2B on an RTX 4090) and a few benchmark tools. The new notes turn those into **qualified, reproducible measurements** and state what does *not* count as evidence:\n\n- **Bulk request client** (`tools/bulk_openai.py`): a standard-library Python client for bounded bulk workloads over an existing server — 100,000-row / 512 MiB input limits, 1 MiB a line, 256-byte `custom_id`s, 64 JSON levels, unique IDs, refusal of duplicate keys, non-finite numbers, invalid UTF-8, unpaired surrogates and unsupported paths; a temporary SQLite plan; a 2 MiB default response bound (up to 64 MiB); pinned DNS; no redirects, proxy inheritance, decompression or auto-retry; ordered result commits with fsync; and a resume protocol that verifies the whole committed prefix (checksums, row index, input-line and whole-input hashes, canonical origin, salted credential binding), refuses aliases/symlinks, exclusively locks output, and permits only an explicit `--resume --repair-tail` truncation of the torn last line. It states plainly that there is **no server idempotency guarantee**, so an uncommitted request may execute again; exit codes 0/1/2/130 are defined.\n- **Arrival-trace benchmark** (`tools/bench_trace.py`): an identity declaration (immutable checkpoint/tokenizer revisions, precision, hardware, ranks, engine, revision) that the client records but does not attest; `fixed`, seeded `poisson` and `explicit` arrival schedules with the whole realized schedule and its fingerprint retained; `client_overload` for requests offered while all `--max-inflight` slots are occupied (never silently queued); dispatch lag; latency SLO"
+   },
+   "same": true,
+   "plain_tps": [
+    16.61,
+    16.46,
+    16.47
+   ],
+   "drafted_tps": [
+    21.58,
+    21.14,
+    22.62
+   ],
+   "same_all": true
+  }
+ ]
+}

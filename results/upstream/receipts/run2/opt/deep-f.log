@@ -5,3 +5,4 @@
 04:14:00 131072: request 3 plain 22.44 drafted 29.6 tok/s, drafted == plain: PASS
 04:14:00 131072: MEAN of 3 requests plain 22.36 drafted 31.52 tok/s (drafted 29.6-34.2), drafted == plain 3/3
 needle: FOUND (expected 8920-GRANITE-23)
+04:23:46 follow-up: ttft 289.819 s; second fact FOUND (expected Wexcombe) | 'Wexcombe.\n\nThe notes state this in the OCR section: "Note for the reader: the ar'

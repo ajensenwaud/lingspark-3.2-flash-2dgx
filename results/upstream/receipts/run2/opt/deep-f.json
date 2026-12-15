@@ -1,0 +1,56 @@
+{
+ "code": "8920-GRANITE-23",
+ "town": "Wexcombe",
+ "cells": [
+  {
+   "size": 131072,
+   "prompt_tokens": 124177,
+   "new_tokens": 124177,
+   "new_tps": 430.0,
+   "plain": {
+    "prompt_tokens": 124177,
+    "tokens": 256,
+    "ttft": 288.754,
+    "wall": 300.187,
+    "prompt_tps": 430.0,
+    "decode_tps": 22.3,
+    "sha": "2c30745752359f55",
+    "text": "# What the notes say about speed, in detail\n\n## 1. Measured model throughput\n\n### Qwen3.5-2B and Qwen3.8-27B on CUDA\n- Qwen3.5-2B: ~340 tok/s for one request on an RTX 4090; ~1,500 tok/s across eight requests.\n- Qwen3.8-27B (16 GiB): 40 tok/s for one request, described as running at the card's memory bandwidth; 240 tok/s across eight requests.\n- Qwen3.8-27B with the DFlash2 drafter: a lone greedy request decodes at 80–160 tok/s depending on predictability (prose at the low end, code at the high end); sampled requests 50–70 tok/s; four concurrent requests reach ~160 tok/s aggregate. Drafted replies stay identical to plain decoding. Loading takes ~80 s because weights are quantized on the host and every shape is run once (driver stalls on first use of each kernel/buffer).\n- Draft acceptance cost: on an RTX"
+   },
+   "drafted": {
+    "prompt_tokens": 124177,
+    "tokens": 256,
+    "ttft": 288.765,
+    "wall": 297.048,
+    "prompt_tps": 430.0,
+    "decode_tps": 30.79,
+    "sha": "2c30745752359f55",
+    "text": "# What the notes say about speed, in detail\n\n## 1. Measured model throughput\n\n### Qwen3.5-2B and Qwen3.8-27B on CUDA\n- Qwen3.5-2B: ~340 tok/s for one request on an RTX 4090; ~1,500 tok/s across eight requests.\n- Qwen3.8-27B (16 GiB): 40 tok/s for one request, described as running at the card's memory bandwidth; 240 tok/s across eight requests.\n- Qwen3.8-27B with the DFlash2 drafter: a lone greedy request decodes at 80–160 tok/s depending on predictability (prose at the low end, code at the high end); sampled requests 50–70 tok/s; four concurrent requests reach ~160 tok/s aggregate. Drafted replies stay identical to plain decoding. Loading takes ~80 s because weights are quantized on the host and every shape is run once (driver stalls on first use of each kernel/buffer).\n- Draft acceptance cost: on an RTX"
+   },
+   "same": true,
+   "plain_tps": [
+    22.3,
+    22.34,
+    22.44
+   ],
+   "drafted_tps": [
+    30.79,
+    34.16,
+    29.6
+   ],
+   "same_all": true,
+   "needle_found": true,
+   "follow_up": {
+    "prompt_tokens": 124584,
+    "tokens": 41,
+    "ttft": 289.819,
+    "wall": 291.716,
+    "prompt_tps": 429.9,
+    "decode_tps": 21.61,
+    "sha": "e86a29395b215fc4",
+    "text": "Wexcombe.\n\nThe notes state this in the OCR section: \"Note for the reader: the archivist who keeps the Kestrel files lives in the town of Wexcombe.\""
+   },
+   "follow_found": true
+  }
+ ]
+}
