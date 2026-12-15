@@ -1,0 +1,318 @@
+== build
+main fmt rc=0
+main lean rc=1
+main envnames rc=0
+main host rc=1
+main cudatests rc=0
+main rbuild rc=0
+  runner 295817640
+main fatbins rc=0
+  mla nvcc133 rc=0
+  moe_glue nvcc133 rc=0
+  tfq6 nvcc133 rc=0
+  sass rc=0
+p1 fmt rc=0
+p1 lean rc=1
+p1 envnames rc=0
+p1 host rc=1
+p1 cudatests rc=0
+p1 rbuild rc=0
+  runner 298620400
+  tfq6 nvcc130 rc=0
+  tfq6 nvcc133 rc=0
+p2 fmt rc=0
+p2 lean rc=1
+p2 envnames rc=0
+p2 host rc=1
+p2 cudatests rc=0
+p2 rbuild rc=0
+  runner 298899168
+  tfq6 nvcc130 rc=0
+  tfq6 nvcc133 rc=0
+  sass rc=0
+p3 fmt rc=0
+p3 lean rc=1
+p3 envnames rc=0
+p3 host rc=1
+p3 cudatests rc=0
+  mla-time hooks: 1
+p3 rbuild rc=0
+  runner 295951816
+  mla nvcc130 rc=0
+  mla nvcc133 rc=0
+p4 fmt rc=0
+p4 lean rc=1
+p4 envnames rc=0
+p4 host rc=1
+p4 cudatests rc=0
+  moe-time hooks: 0
+  moe-time hooks now: 1
+p4 rbuild rc=0
+  runner 295893936
+  moe_glue nvcc130 rc=0
+  moe_glue nvcc133 rc=0
+p5 fmt rc=0
+p5 lean rc=1
+p5 envnames rc=0
+p5 host rc=1
+p5 cudatests rc=0
+p5 rbuild rc=0
+  runner 299769176
+  tfq6 nvcc130 rc=0
+  tfq6 nvcc133 rc=0
+p6 fmt rc=0
+p6 lean rc=1
+p6 envnames rc=0
+p6 host rc=1
+p6 cudatests rc=0
+p6 chat rc=0
+== lean
+main 12676 files, 43 problems
+p1 12679 files, 43 problems
+p2 12684 files, 44 problems
+p3 12678 files, 43 problems
+p4 12676 files, 43 problems
+p5 12686 files, 44 problems
+p6 12677 files, 43 problems
+== host (failing steps must equal main's)
+== main/tf/out/host.log ['Build Summary: 797/822 steps succeeded (2 failed); 13867/13905 tests passed (38 skipped)']
+  steps: ['+- compile test debug native 1 errors', '+- compile test safe native 3 errors', '+- run test transitive failure', '+- test-glm-embedding-host transitive failure', '+- test-hub-revisions-host transitive failure', '+- test-tfq3-grouped-contract-host transitive failure', '| +- compile test debug native 1 errors', '| +- compile test safe native 3 errors', '| +- run test transitive failure']
+  tests: []
+== p1/tf/out/host.log ['Build Summary: 797/822 steps succeeded (2 failed); 13447/13483 tests passed (36 skipped)']
+  steps: ['+- compile test debug native 1 errors', '+- compile test safe native 3 errors', '+- run test transitive failure', '+- test-glm-embedding-host transitive failure', '+- test-hub-revisions-host transitive failure', '+- test-tfq3-grouped-contract-host transitive failure', '| +- compile test debug native 1 errors', '| +- compile test safe native 3 errors', '| +- run test transitive failure']
+  tests: []
+== p2/tf/out/host.log ['Build Summary: 797/822 steps succeeded (2 failed); 12319/12352 tests passed (33 skipped)']
+  steps: ['+- compile test debug native 1 errors', '+- compile test safe native 3 errors', '+- run test transitive failure', '+- test-glm-embedding-host transitive failure', '+- test-hub-revisions-host transitive failure', '+- test-tfq3-grouped-contract-host transitive failure', '| +- compile test debug native 1 errors', '| +- compile test safe native 3 errors', '| +- run test transitive failure']
+  tests: []
+== p3/tf/out/host.log ['Build Summary: 797/822 steps succeeded (2 failed); 12598/12630 tests passed (32 skipped)']
+  steps: ['+- compile test debug native 1 errors', '+- compile test safe native 3 errors', '+- run test transitive failure', '+- test-glm-embedding-host transitive failure', '+- test-hub-revisions-host transitive failure', '+- test-tfq3-grouped-contract-host transitive failure', '| +- compile test debug native 1 errors', '| +- compile test safe native 3 errors', '| +- run test transitive failure']
+  tests: []
+== p4/tf/out/host.log ['Build Summary: 797/822 steps succeeded (2 failed); 10684/10714 tests passed (30 skipped)']
+  steps: ['+- compile test debug native 1 errors', '+- compile test safe native 3 errors', '+- run test transitive failure', '+- test-glm-embedding-host transitive failure', '+- test-hub-revisions-host transitive failure', '+- test-tfq3-grouped-contract-host transitive failure', '| +- compile test debug native 1 errors', '| +- compile test safe native 3 errors', '| +- run test transitive failure']
+  tests: []
+== p5/tf/out/host.log ['Build Summary: 797/822 steps succeeded (2 failed); 11077/11110 tests passed (33 skipped)']
+  steps: ['+- compile test debug native 1 errors', '+- compile test safe native 3 errors', '+- run test transitive failure', '+- test-glm-embedding-host transitive failure', '+- test-hub-revisions-host transitive failure', '+- test-tfq3-grouped-contract-host transitive failure', '| +- compile test debug native 1 errors', '| +- compile test safe native 3 errors', '| +- run test transitive failure']
+  tests: []
+== p6/tf/out/host.log ['Build Summary: 797/822 steps succeeded (2 failed); 11138/11170 tests passed (32 skipped)']
+  steps: ['+- compile test debug native 1 errors', '+- compile test safe native 3 errors', '+- run test transitive failure', '+- test-glm-embedding-host transitive failure', '+- test-hub-revisions-host transitive failure', '+- test-tfq3-grouped-contract-host transitive failure', '| +- compile test debug native 1 errors', '| +- compile test safe native 3 errors', '| +- run test transitive failure']
+  tests: []
+== limits: problem lines not in main's run
+p1 nvcc130: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 716 problems | new lines: 0
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p2 nvcc130: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 716 problems | new lines: 0
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p3 nvcc130: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 716 problems | new lines: 0
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p4 nvcc130: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 716 problems | new lines: 0
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p5 nvcc130: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 716 problems | new lines: 0
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p1 nvcc133: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 731 problems | new lines: 1
+    FAIL kernel-contract-limits: 716 problems
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p2 nvcc133: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 731 problems | new lines: 1
+    FAIL kernel-contract-limits: 716 problems
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p3 nvcc133: FAIL kernel-contract-limits: 731 problems | main: FAIL kernel-contract-limits: 731 problems | new lines: 0
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p4 nvcc133: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 731 problems | new lines: 1
+    FAIL kernel-contract-limits: 716 problems
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+p5 nvcc133: FAIL kernel-contract-limits: 716 problems | main: FAIL kernel-contract-limits: 731 problems | new lines: 1
+    FAIL kernel-contract-limits: 716 problems
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, .{ .regs = 46, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_softcap: .usage = .{ .{ .regs = 32, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 40, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, .{ .regs = 43, .static = 1024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma16: .usage = .{ .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, .{ .regs = 64, .static = 16512, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma32: .usage = .{ .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 96, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, .{ .regs = 102, .static = 33024, .bound = 0 }, }
+    not current: RECORD tfq3 tf_tfq3_moe_gu_swiglu_mma64: .usage = .{ .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, .{ .regs = 128, .static = 40448, .bound = 256 }, }
+== SASS of tfq6 on sm_121, main vs PR 2
+tf_tfq6_prefill_a8_r4 n=3080/3080 same
+tf_tfq6_prefill_a8_r5 n=3152/3152 same
+tf_tfq6_prefill_a8_r6 n=3152/3152 same
+tf_tfq6_prefill_a8_r7 n=3152/3152 same
+tf_tfq6_prefill_a8_r8 n=3160/3160 same
+tf_tfq6_prefill_a8_r9 n=3320/3320 same
+tf_tfq6_reduce_sv n=320/320 same
+tf_tfq6_rmsnorm_fwht128_a8 n=1000/1000 same
+== gpu
+Mem:             121           5          22           0          96         116
+p1 rows rc=0
+  FAIL shapes control: tfq6 A16 decode with main's row-count split posing as its rows' single-row launches: at 3x5120x4096 its bytes differ from each row's single-row tf_tfq6_decode_a16 launch's from byte 10186
+  SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed
+p2 rows rc=0
+  FAIL shapes control: tfq6 A16 decode with main's row-count split posing as its rows' single-row launches: at 3x5120x4096 its bytes differ from each row's single-row tf_tfq6_decode_a16 launch's from byte 10186
+  SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed
+p2 experts rc=0
+  SUMMARY tfq6 expert rows 56 cases: 56 equal the one-row launches, 0 differ; 2 controls: 2 red as planted, 0 missed
+p5 rows rc=0
+  FAIL shapes control: tfq6 A16 decode with main's row-count split posing as its rows' single-row launches: at 3x5120x4096 its bytes differ from each row's single-row tf_tfq6_decode_a16 launch's from byte 10186
+  SUMMARY tfq6 rows 2 kernels: 2 pass gates 1-4, 0 fail; 1 controls: 1 red as planted, 0 missed
+p5 experts rc=0
+  SUMMARY tfq6 expert rows 80 cases: 80 equal the one-row launches, 0 differ; 4 controls: 4 red as planted, 0 missed
+p3 k16w rc=0
+  FAIL shapes control: mla tf_mla_chunks_k16w reads each head's queries from the next head: at 8x16384x1024 output 0 is -3.784180e-2 where float64 gives -2.122002e-2: 7.82 of its bound
+  FAIL shapes control: mla tf_mla_merge_k16w counts a row's chunks under a smaller lg than tf_mla_chunks_k16w: at 8x16384x1024 output 49152 is 1.348877e-2 where float64 gives 8.869248e-3: 2.08 of its bound
+  SUMMARY mla k16w 2 kernels: 2 pass gates 1-4, 0 fail; 2 controls: 2 red as planted, 0 missed; 2 of 2 windows equal their one-row launches
+p3 time rc=0
+  MLA-TIME keys 2048 rows 1 heads 32: tiles 49.4 us, k16w 39.0 us (median of 7 alternating runs of 20)
+  MLA-TIME keys 2048 rows 3 heads 32: tiles 49.4 us, k16w 39.1 us (median of 7 alternating runs of 20)
+  MLA-TIME keys 32768 rows 1 heads 32: tiles 227.2 us, k16w 207.9 us (median of 7 alternating runs of 20)
+  MLA-TIME keys 32768 rows 3 heads 32: tiles 409.9 us, k16w 258.3 us (median of 7 alternating runs of 20)
+  MLA-TIME keys 131072 rows 1 heads 32: tiles 1008.3 us, k16w 680.2 us (median of 7 alternating runs of 20)
+  MLA-TIME keys 131072 rows 3 heads 32: tiles 1749.8 us, k16w 1361.2 us (median of 7 alternating runs of 20)
+  MLA-TIME keys 262144 rows 1 heads 32: tiles 2059.6 us, k16w 1343.5 us (median of 7 alternating runs of 20)
+  MLA-TIME keys 262144 rows 3 heads 32: tiles 3490.4 us, k16w 2577.7 us (median of 7 alternating runs of 20)
+p4 time rc=0
+  MOE-TIME rows 1: main 22.56 us, row form 6.15 us, picks and weights equal (median of 7 alternating runs of 200)
+  MOE-TIME rows 2: main 22.56 us, row form 6.15 us, picks and weights equal (median of 7 alternating runs of 200)
+  MOE-TIME rows 4: main 22.56 us, row form 6.15 us, picks and weights equal (median of 7 alternating runs of 200)
+  MOE-TIME rows 8: main 24.58 us, row form 6.16 us, picks and weights equal (median of 7 alternating runs of 200)
+p4 contractmoe rc=1
+  FAIL shapes control: tfq5 moe shared gate / up at 1.5x the gate's scale: at 1x512x2048 its bytes differ from BF16 lane matmul gate and up, then fn_shared_swiglu's from byte 0
+  FAIL shapes control: tfq5 moe shared down at 1.5x its scale: at 1x2048x512 its bytes differ from tf_qmmf_shared16_half into the slot's from byte 0
+  FAIL limits live inkling2_modelopt tf_ink2moe_combine_v2: 32 threads launched, the driver allows 32; 36 registers, 260 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_moe_grouped_gateup_3b: 256 threads launched, the driver allows 512; 128 registers, 33024 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_moe_grouped_gateup_4b: 256 threads launched, the driver allows 384; 168 registers, 33024 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_moe_grouped_gateup_5b: 256 threads launched, the driver allows 384; 130 registers, 33024 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_moe_grouped_down_3b: 256 threads launched, the driver allows 384; 132 registers, 32768 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_moe_grouped_down_4b: 256 threads launched, the driver allows 384; 130 registers, 32768 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_moe_grouped_down_5b: 256 threads launched, the driver allows 512; 128 registers, 32768 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_pdl_moe_gu_swiglu: 256 threads launched, the driver allows 1024; 40 registers, 1024 + 0 shared bytes (recorded 0, 0)
+  FAIL limits live tfq3 tf_tfq3_pdl_moe_down: 256 threads launched, the driver allows 1024; 43 registers, 512 + 0 shared bytes (recorded 0, 0)
+  (filtered) SUMMARY 51 kernels: 51 pass gates 1-4, 0 fail, 0 known findings; 8 controls: 8 red as planted, 0 missed; 9 limit problems; gates 51572 ms, limits 1232 ms
+  FAIL kernel-contract: 0 gate failures, 0 controls missed, 9 limit problems
+  FAIL kernel-contract: TestFailed
+main limits130 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+main limits133 rc=1
+  FAIL kernel-contract-limits: 731 problems
+  FAIL kernel-contract-limits: TestFailed
+p1 limits130 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p1 limits133 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p2 limits130 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p2 limits133 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p3 limits130 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p3 limits133 rc=1
+  FAIL kernel-contract-limits: 731 problems
+  FAIL kernel-contract-limits: TestFailed
+p4 limits130 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p4 limits133 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p5 limits130 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p5 limits133 rc=1
+  FAIL kernel-contract-limits: 716 problems
+  FAIL kernel-contract-limits: TestFailed
+p3 contract rc=1
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=6, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=7: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 54272
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=7, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=8: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 55296
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=8, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=9: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 55296
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=9, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=10: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 46080
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=10, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes control: cuda flashnext tfq5 mma gate / up BM=16, one item short: at 1x512x2048: output 0 is 0.000000e0 where float64 gives 1.005696e0: 5.91 of its bound
+  FAIL shapes control: tfq5 moe shared gate / up at 1.5x the gate's scale: at 1x512x2048 its bytes differ from BF16 lane matmul gate and up, then fn_shared_swiglu's from byte 0
+  FAIL kernel-contract: shard 1/2 did not finish, so the other shards are stopped
+  FAIL kernel-contract: shard 1/2 did not finish: terminated with signal ABRT, without its TALLY line
+  FAIL kernel-contract: 2 of 2 shards did not finish, so there is no merged SUMMARY
+p4 contract rc=1
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=6, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=7: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 54272
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=7, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=8: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 55296
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=8, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=9: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 55296
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=9, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=10: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 46080
+  FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=10, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+  FAIL shapes control: cuda flashnext tfq5 mma gate / up BM=16, one item short: at 1x512x2048: output 0 is 0.000000e0 where float64 gives 1.005696e0: 5.91 of its bound
+  FAIL shapes control: tfq5 moe shared gate / up at 1.5x the gate's scale: at 1x512x2048 its bytes differ from BF16 lane matmul gate and up, then fn_shared_swiglu's from byte 0
+  FAIL kernel-contract: shard 1/2 did not finish, so the other shards are stopped
+  FAIL kernel-contract: shard 1/2 did not finish: terminated with signal ABRT, without its TALLY line
+  FAIL kernel-contract: 2 of 2 shards did not finish, so there is no merged SUMMARY
+== contract tails
+-- p3
+FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=10: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 46080
+FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=10, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+FAIL shapes control: cuda flashnext tfq5 mma gate / up BM=16, one item short: at 1x512x2048: output 0 is 0.000000e0 where float64 gives 1.005696e0: 5.91 of its bound
+FAIL shapes control: tfq5 moe shared gate / up at 1.5x the gate's scale: at 1x512x2048 its bytes differ from BF16 lane matmul gate and up, then fn_shared_swiglu's from byte 0
+FAIL kernel-contract: shard 1/2 did not finish, so the other shards are stopped
+kernel-contract: shard 0/2 was stopped: terminated with signal TERM
+FAIL kernel-contract: shard 1/2 did not finish: terminated with signal ABRT, without its TALLY line
+FAIL kernel-contract: 2 of 2 shards did not finish, so there is no merged SUMMARY
+-- p4
+FAIL shapes cuda qwen4 tfq5 control: grouped bf16 gate / up, one item short, rate_x2=10: at 32x512x2048 its bytes differ from tf_tfq5_moe_gu_swiglu's from byte 46080
+FAIL nonfinite cuda qwen4 tfq5 grouped bf16 gate / up, rate_x2=10, control: finite inputs only: byte 0 of 16384 differs from the per-pair kernel's
+FAIL shapes control: cuda flashnext tfq5 mma gate / up BM=16, one item short: at 1x512x2048: output 0 is 0.000000e0 where float64 gives 1.005696e0: 5.91 of its bound
+FAIL shapes control: tfq5 moe shared gate / up at 1.5x the gate's scale: at 1x512x2048 its bytes differ from BF16 lane matmul gate and up, then fn_shared_swiglu's from byte 0
+FAIL kernel-contract: shard 1/2 did not finish, so the other shards are stopped
+kernel-contract: shard 0/2 was stopped: terminated with signal TERM
+FAIL kernel-contract: shard 1/2 did not finish: terminated with signal ABRT, without its TALLY line
+FAIL kernel-contract: 2 of 2 shards did not finish, so there is no merged SUMMARY
+-- p4 moe lines
+PASS nonfinite cuda moe top-k tf_moe_topk_sigmoid_warp (Kolibri: 384 experts, top 6 + shared): the stated rule holds: picks by fp32 logit + bias, larger first, ties to the lower id, a NaN never picked; weights sigmoid(logit)
+PASS repeat cuda moe top-k tf_moe_topk_sigmoid_warp (Kolibri: 384 experts, top 6 + shared): five runs byte-identical (896 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda moe top-k tf_moe_topk_sigmoid_warp (Kolibri: 384 experts, top 6 + shared): 10 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+N/A  sums cuda moe top-k tf_moe_topk_sigmoid_warp (Kolibri: 384 experts, top 6 + shared): declares none sums
+PASS nonfinite cuda moe top-k tf_moe_topk_sigmoid_warp (256 experts, top 8 normalized x2.5): the stated rule holds: picks by fp32 logit + bias, larger first, ties to the lower id, a NaN never picked; weights sigmoid(logit)
+PASS repeat cuda moe top-k tf_moe_topk_sigmoid_warp (256 experts, top 8 normalized x2.5): five runs byte-identical (1024 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda moe top-k tf_moe_topk_sigmoid_warp (256 experts, top 8 normalized x2.5): 10 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+N/A  sums cuda moe top-k tf_moe_topk_sigmoid_warp (256 experts, top 8 normalized x2.5): declares none sums
+PASS nonfinite cuda moe top-k tf_moe_topk_sigmoid (block form, 513 to 4,096 experts): the stated rule holds: picks by fp32 logit + bias, larger first, ties to the lower id, a NaN never picked; weights sigmoid(logit)
+PASS repeat cuda moe top-k tf_moe_topk_sigmoid (block form, 513 to 4,096 experts): five runs byte-identical (8320 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda moe top-k tf_moe_topk_sigmoid (block form, 513 to 4,096 experts): 3 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+N/A  sums cuda moe top-k tf_moe_topk_sigmoid (block form, 513 to 4,096 experts): declares none sums
