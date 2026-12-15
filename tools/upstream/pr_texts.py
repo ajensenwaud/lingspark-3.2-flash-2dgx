@@ -201,6 +201,8 @@ PRS = [
          receipt=["**Default unchanged.** With the switch unset or 0, served replies equal #11's: 16 of 16 short "
                   "replies and 8 of 8 concurrent rows. `ling-tp` on layers 0-7 gives #11's digest and output bytes.",
                   "**Perf receipt.** Base #11, default head: 42.40 and 42.38 tok/s, tokens equal; no speed claim.",
+                  "**Opt-in at short context.** With the switch on, `perf_receipt.py` measures short-prompt decode at "
+                  "40.65 tok/s against 42.38, 4% slower, so the switch is for long prompts only.",
                   "**Opt-in.** With `TF_LING_MLA_FAST=1`: decode at 128K 20.2 to 22.3 tok/s plain; a 128K prompt "
                   "reads at 430 tok/s against 175; a cold 32K prompt in 66.7 s against 95.5. Drafted still equals "
                   "plain, and the 128K needle is found.",
@@ -219,12 +221,13 @@ PRS = [
          issue="Refs #850", stacked="#12; only the commit above it is new",
          tests=f"{LING_HOST}; host tests check YaRN's tables, the flag's ceiling and the split's layout.",
          receipt=["**Start.** `--rope-yarn 4 --context 1048576` loads on two GB10s with 17 and 11 GiB free.",
-                  "**Decode.** Plain and drafted tok/s: 20.7 and 29.6 at 128K, 16.5 and 21.8 at 256K, 13.1 and "
-                  "17.9 at 512K; drafted equals plain throughout.",
-                  "**Recall.** A fact planted at about 393K in a 512K prompt, past the split, is found.",
+                  "**Decode.** Plain and drafted tok/s on the default kernels: 20.7 and 29.6 at 128K, 16.5 and 21.8 at "
+                  "256K, 13.1 and 17.9 to 26.7 at 512K; drafted equals plain throughout.",
+                  "**Recall.** A fact planted at about 393K in a 512K prompt, past the split, is found (earlier head, same "
+                  "split code).",
                   "**Prompt reads.** With the default kernels the 128K-512K prompt reads at 163 down to 36 tok/s, so "
                   "the recipe doc recommends `TF_LING_MLA_FAST=1` for long prompts."]),
-    dict(n=14, branch="up-ling-14", base="up-ling-13", lean="44",
+    dict(n=14, final_runs=True, branch="up-ling-14", base="up-ling-13", lean="44",
          title="Ling-3.2-flash: Faster decode with several streams",
          open=("When several conversations decode together on Ling-3.2-flash, only a lone stream drafts and each "
                "stream reads the expert weights on its own. This PR lets every stream of a shared round draft in "
@@ -232,12 +235,14 @@ PRS = [
                "replays shared rounds as CUDA graphs."),
          issue="Refs #850", stacked="#13, with #5's commit below its own; only the last three commits are new",
          tests=f"{LING_HOST}; a host test checks that two streams draft and eight streams with costly rows do not.",
-         receipt=["**Streams.** PENDING-STREAMS",
+         receipt=["**Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2`, plain and drafted: 23.4 and 40.1 at "
+                  "1 stream, 34.0 and 45.7 at 2, 47.0 and 53.6 at 4, 62.9 and 53.3 at 8. At 8 streams drafting is 15% "
+                  "slower in total even though the timing has nearly stopped drafting; the cost is not yet traced.",
                   "**Exactness.** Concurrent replies equal solo ones, and drafted equal plain.",
                   "**Perf receipt.** Base #13, this head, one stream: 39.66 to 40.46 tok/s, inside base noise "
                   "(2.6%), tokens equal; no one-stream claim."],
          slower_drafted=True),
-    dict(n=15, branch="up-ling-15", base="up-ling-14", lean="44",
+    dict(n=15, final_runs=True, branch="up-ling-15", base="up-ling-14", lean="44",
          title="Ling-3.2-flash: Keep each conversation's cache with many agents",
          open=("Running eight agents on Ling-3.2-flash, each kept conversation copied its cache rows aside, and the "
                "copies ran the GPUs out of memory. A copy is needed only when another conversation takes the slot. "
@@ -245,7 +250,10 @@ PRS = [
                "writes over it."),
          issue="Refs #850", stacked="#14; only the commit above it is new",
          tests=f"{LING_HOST}; `tf-cuda-test ling-lanes` on layers 0-7 passes 108 of 108 on a GB10.",
-         receipt=["**Agents.** PENDING-AGENTS"]),
+         receipt=["**Agents.** On two GB10s, eight agents with 64K conversations each resume within 8 tokens of their kept "
+                  "prompt, in all 23 requests. Decode totals 39.0 tok/s plain and 38.8 drafted, drafted equal to plain.",
+                  "**Prompt reads.** A new 64K prompt reads at 185 tok/s while the other seven decode beside "
+                  "it with `--decode-share 0.5`, and their replies equal the drafted round's."]),
     dict(n=16, branch="up-ling-16", base="up-ling-15", lean="44",
          title="Ling-3.2-flash: Add vision capability on CUDA",
          open=("Ling-3.2-flash ships a vision tower, which the Ling family on CUDA cannot load. The tower is main's "
@@ -260,14 +268,18 @@ PRS = [
          kernel=["**Kernel.** `tf_ling_rope3`, against the plain rope and float64.",
                  "**SUMMARY.** Its checks in `tf-ling-vision` pass.",
                  "**Limits.** All 40 Ling launch lines pass under nvcc 13.0 and 13.3."]),
-    dict(n=17, branch="up-ling-17", base="up-ling-16", lean="44",
+    dict(n=17, final_runs=True, branch="up-ling-17", base="up-ling-16", lean="44",
          title="Ling-3.2-flash: Accept images and video on the server",
          open=("With the vision tower loaded, the server still cannot send pictures or video to Ling-3.2-flash: a "
                "request's media never reaches the model, and at TP=2 the second GPU never sees the tower's output. "
                "This PR fixes that and counts the tower's memory and a request's pixels."),
          issue="Refs #850", stacked="#16; only the commit above it is new",
          tests=f"{LING_HOST}; `test-ling-video-host` passes.",
-         receipt=["**Pictures and video.** PENDING-VISION"]),
+         receipt=["**Pictures.** On two GB10s a red square and an invoice read 98 and 381 prompt tokens, as the "
+                  "checkpoint's processor does, and are answered correctly.",
+                  "**Video.** A short clip is answered correctly but reads 310 prompt tokens against the processor's "
+                  "318: main's Qwen video path groups frames the checkpoint's way, and #2340's base predates it.",
+                  "**Exactness.** Drafted replies equal plain ones in all three."]),
 ]
 
 CHECK_INF = [
@@ -290,6 +302,8 @@ def body(p):
             "Device runs used earlier heads of this branch; later commits moved code between files and fixed tests "
             "and comments, and the host tests pass on this head.")
     rows = [f"- {r}" for r in p["receipt"]]
+    if p.get("final_runs"):
+        note = "Served runs used this head's code (the final build of #17, which contains it)."
     if p.get("inference", True) and not p["receipt"][0].startswith("n/a"):
         rows.append(f"- Runs: {note}")
     out += ["## Receipt", ""] + rows + [f"- Environment: {ENV}", ""]

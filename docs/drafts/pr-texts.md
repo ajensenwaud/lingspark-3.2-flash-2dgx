@@ -539,6 +539,7 @@ Decoding Ling-3.2-flash at long context spends most of each token in attention o
 
 - **Default unchanged.** With the switch unset or 0, served replies equal #11's: 16 of 16 short replies and 8 of 8 concurrent rows. `ling-tp` on layers 0-7 gives #11's digest and output bytes.
 - **Perf receipt.** Base #11, default head: 42.40 and 42.38 tok/s, tokens equal; no speed claim.
+- **Opt-in at short context.** With the switch on, `perf_receipt.py` measures short-prompt decode at 40.65 tok/s against 42.38, 4% slower, so the switch is for long prompts only.
 - **Opt-in.** With `TF_LING_MLA_FAST=1`: decode at 128K 20.2 to 22.3 tok/s plain; a 128K prompt reads at 430 tok/s against 175; a cold 32K prompt in 66.7 s against 95.5. Drafted still equals plain, and the 128K needle is found.
 - **Quality receipt.** Not run: `tools/quality_receipt` needs logprobs, which the Ling family refuses. The evidence is greedy agreement and recall above.
 - Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
@@ -588,8 +589,8 @@ The model card serves Ling-3.2-flash up to 1M tokens with YaRN, but the Ling fam
 ## Receipt
 
 - **Start.** `--rope-yarn 4 --context 1048576` loads on two GB10s with 17 and 11 GiB free.
-- **Decode.** Plain and drafted tok/s: 20.7 and 29.6 at 128K, 16.5 and 21.8 at 256K, 13.1 and 17.9 at 512K; drafted equals plain throughout.
-- **Recall.** A fact planted at about 393K in a 512K prompt, past the split, is found.
+- **Decode.** Plain and drafted tok/s on the default kernels: 20.7 and 29.6 at 128K, 16.5 and 21.8 at 256K, 13.1 and 17.9 to 26.7 at 512K; drafted equals plain throughout.
+- **Recall.** A fact planted at about 393K in a 512K prompt, past the split, is found (earlier head, same split code).
 - **Prompt reads.** With the default kernels the 128K-512K prompt reads at 163 down to 36 tok/s, so the recipe doc recommends `TF_LING_MLA_FAST=1` for long prompts.
 - Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
@@ -628,10 +629,10 @@ When several conversations decode together on Ling-3.2-flash, only a lone stream
 
 ## Receipt
 
-- **Streams.** PENDING-STREAMS
+- **Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2`, plain and drafted: 23.4 and 40.1 at 1 stream, 34.0 and 45.7 at 2, 47.0 and 53.6 at 4, 62.9 and 53.3 at 8. At 8 streams drafting is 15% slower in total even though the timing has nearly stopped drafting; the cost is not yet traced.
 - **Exactness.** Concurrent replies equal solo ones, and drafted equal plain.
 - **Perf receipt.** Base #13, this head, one stream: 39.66 to 40.46 tok/s, inside base noise (2.6%), tokens equal; no one-stream claim.
-- Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
+- Runs: Served runs used this head's code (the final build of #17, which contains it).
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
 ## Checklist
@@ -668,8 +669,9 @@ Running eight agents on Ling-3.2-flash, each kept conversation copied its cache 
 
 ## Receipt
 
-- **Agents.** PENDING-AGENTS
-- Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
+- **Agents.** On two GB10s, eight agents with 64K conversations each resume within 8 tokens of their kept prompt, in all 23 requests. Decode totals 39.0 tok/s plain and 38.8 drafted, drafted equal to plain.
+- **Prompt reads.** A new 64K prompt reads at 185 tok/s while the other seven decode beside it with `--decode-share 0.5`, and their replies equal the drafted round's.
+- Runs: Served runs used this head's code (the final build of #17, which contains it).
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
 ## Checklist
@@ -752,8 +754,10 @@ With the vision tower loaded, the server still cannot send pictures or video to 
 
 ## Receipt
 
-- **Pictures and video.** PENDING-VISION
-- Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
+- **Pictures.** On two GB10s a red square and an invoice read 98 and 381 prompt tokens, as the checkpoint's processor does, and are answered correctly.
+- **Video.** A short clip is answered correctly but reads 310 prompt tokens against the processor's 318: main's Qwen video path groups frames the checkpoint's way, and #2340's base predates it.
+- **Exactness.** Drafted replies equal plain ones in all three.
+- Runs: Served runs used this head's code (the final build of #17, which contains it).
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
 ## Checklist
