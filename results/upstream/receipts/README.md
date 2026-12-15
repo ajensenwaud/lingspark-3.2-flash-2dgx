@@ -46,7 +46,16 @@ Receipt `43e129c7127ddb88`, `ling-pr10-verify-window/perf-receipt.json`.
 - **Tokens.** All 4 scored prompts equal base and head; drafted equals plain on the head; the control diverged.
 - **Verify.** Against the parent head: PASS. As CONTRIBUTING writes it: FAIL, stale base only.
 
-## PR 11, PR 12 and the opt-in
+## PR 11: the MTP drafter (base #10)
+
+Receipt `db3b76fd3549cb23`, `ling-pr11-mtp-drafter/perf-receipt.json`.
+
+- **Decode.** 27.76 -> 42.50 tok/s, **+53.1%**; rounds b 27.77, h 42.47, h 42.53, b 27.75; base noise 0.06%.
+- **Tokens.** All 4 scored prompts equal base and head, with the same exactness hash as PR 10's receipt
+  (`078715e30b88`); drafted equals plain on the head; the control diverged.
+- **Verify.** Against the parent head: PASS. As CONTRIBUTING writes it: FAIL, stale base only.
+
+## PR 12 and the opt-in
 
 Pending when this was written; `receipts_collect.py` fills `summary.txt`, the receipt folders and `verify.txt` when
 `receipts.log` reaches `RC-DONE`.

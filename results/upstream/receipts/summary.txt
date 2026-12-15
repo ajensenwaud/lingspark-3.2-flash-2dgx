@@ -2,5 +2,8 @@ ling-pr10-verify-window: base 22.892 head 27.777 gain 21.339% noise 0.188% round
   verify as CONTRIBUTING (merge base with origin/main): FAIL perf-receipt (1 error(s)); stale base_sha 6593fe8febeb != expected merge-base f1c412de24ed
   verify parent PR head as base: PASS perf-receipt 43e129c7127ddb88 (golden=no, signed=no); 
   verify parent PR head, --allow-no-speedup: PASS perf-receipt 43e129c7127ddb88 (golden=no, signed=no); 
-ling-pr11-mtp-drafter: no receipt yet
+ling-pr11-mtp-drafter: base 27.758 head 42.502 gain 53.113% noise 0.061% rounds [b27.767 h42.473 h42.531 b27.75] token_equal 4/5 (skips: ['logprobs_long']) draft_check True control True
+  verify as CONTRIBUTING (merge base with origin/main): FAIL perf-receipt (1 error(s)); stale base_sha 66f3747a9356 != expected merge-base f1c412de24ed
+  verify parent PR head as base: PASS perf-receipt db3b76fd3549cb23 (golden=no, signed=no); 
+  verify parent PR head, --allow-no-speedup: PASS perf-receipt db3b76fd3549cb23 (golden=no, signed=no); 
 ling-pr12-k16w: no receipt yet

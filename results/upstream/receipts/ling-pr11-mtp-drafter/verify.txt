@@ -1,0 +1,13 @@
+# verify ling-pr11-mtp-drafter, receipt db3b76fd3549cb23
+## as CONTRIBUTING (merge base with origin/main)
+$ perf_receipt.py verify ling-pr11-mtp-drafter/perf-receipt.json --expect-base f1c412de24edd4b2d41ca656b66ffbc59aabcafc --expect-head 2d6f60bd861eb968d6c168e3f0790792ca8e592d
+FAIL perf-receipt (1 error(s))
+ERROR: stale base_sha 66f3747a9356 != expected merge-base f1c412de24ed
+
+## parent PR head as base
+$ perf_receipt.py verify ling-pr11-mtp-drafter/perf-receipt.json --expect-base 66f3747a935609933a6f8ea87fcd47dd1f64a208 --expect-head 2d6f60bd861eb968d6c168e3f0790792ca8e592d
+PASS perf-receipt db3b76fd3549cb23 (golden=no, signed=no)
+
+## parent PR head, --allow-no-speedup
+$ perf_receipt.py verify ling-pr11-mtp-drafter/perf-receipt.json --expect-base 66f3747a935609933a6f8ea87fcd47dd1f64a208 --expect-head 2d6f60bd861eb968d6c168e3f0790792ca8e592d --allow-no-speedup
+PASS perf-receipt db3b76fd3549cb23 (golden=no, signed=no)

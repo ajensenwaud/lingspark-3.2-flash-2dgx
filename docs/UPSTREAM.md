@@ -1152,7 +1152,9 @@ Each opens with Context, Issue, Resolution in three sentences, then Checks. Open
 - **PR 10.** +21.3% drafted decode over #9 (22.89 -> 27.78 tok/s, noise 0.19%), tokens equal, drafted equals plain.
   `verify` passes against #9's head; against `git merge-base origin/main HEAD` it fails as stale base, as it will for
   every stacked PR until its parent lands.
-- **PR 11, PR 12 with `TF_LING_MLA_K16W=1`, the opt-in's speed, default-path tokens and cold 32K reads:** in
+- **PR 11.** +53.1% drafted decode over #10 (27.76 -> 42.50 tok/s, noise 0.06%), same tokens and exactness hash as
+  PR 10's receipt, drafted equals plain; `verify` passes against #10's head, fails as stale base against main.
+- **PR 12 with `TF_LING_MLA_K16W=1`, the opt-in's speed, default-path tokens and cold 32K reads:** in
   `results/upstream/receipts/summary.txt` once the run ends.
 - **Quality.** `tools/quality_receipt` cannot run on Ling yet: the server refuses `logprobs` and `prompt_logprobs` for
   this family. The opt-in's PR either adds them or states the gap and shows greedy agreement instead.
