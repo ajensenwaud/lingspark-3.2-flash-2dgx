@@ -1203,3 +1203,17 @@ shas and 0 of 8 `bench_concurrent` rows matched, while a cold 32K prompt read dr
   one. The run's lines with the digests go here when it ends.
 - **Still owed.** PR 12's served TP=2 receipts (short shas, `bench_concurrent`, cold 32K, `perf_receipt`) must be
   rerun on `34622d73a0`, both unset and with `TF_LING_MLA_FAST=1`.
+
+## PR 14 priced by each stream's own rounds, 15 December
+
+- **Change.** Ling turns on `plain_guard`, so each stream's draft depth in a shared round comes from its own timed
+  rounds and the measured plain round of that stream count, down to no drafts. The core cap on busy rounds is dropped. It is one commit on 14, so it rebases.
+  A host test in `ling/lanes.zig` checks that two streams draft and eight streams with costly rows do not.
+- **Heads.** 13 `68fd300e5b` (unchanged), 14 `a1a3c4c4a9`, 15 `9553d819ad`, 16 `1b98946c97`, 17 `2d7d3557ab`.
+  Old heads under `refs/up-ling-old9/14..17` (14 89c370f6e3, 15 f0fd37faf6, 16 cf17cd6ef3, 17 4e214e98eb).
+- **Streams.**  tok/s.
+  Drafted at least plain at every count: no. 
+- **Receipt.** ``; verify against 13's head: == verify --expect-base 68fd300e5bc944de0c9bbd05dda4bd1829ce8222; rc=1; == verify --expect-base 68fd300e5bc944de0c9bbd05dda4bd1829ce8222 --allow-no-speedup; rc=0.
+- **Host checks.** pending on nv01 (c9.sh after C8-DONE).
+- **Heads it ran on.** Ran on 13 `68fd300e5bc944de0c9bbd05dda4bd1829ce8222` (base) and 14 `c5ed43b7288c82cd65fbb0f49b5ba7744fb2d0ae` (head); the branch now carries the change as one commit, `a1a3c4c4a9` on the old 14 `89c370f6e3`, with the same tree. 12-17 will move under it: PR 12's default path is not bit-exact with PR 11 (0/16 token shas), so its tensor-core prompt kernel goes behind a default-off switch and 13-17 are re-cut. Drafted vs plain and concurrent vs solo stay valid, since both arms share PR 12's code; the receipt holds only for the heads it names.
+- Details in `results/upstream/pr14-pricing/README.md`.

@@ -1,0 +1,26 @@
+22:52:12 p14 run: builds multi receipt; waiting for RC-DONE
+23:44:32 RC-DONE seen, both GPU locks free
+23:56:45 build 13: ; zig-out tf13/zig-out/native/bin/tensorfold-native
+23:56:45 build 14: ; zig-out tf14/zig-out/native/bin/tensorfold-native
+23:56:45 builds in 733 s
+23:56:49 gx11 hash check 14 OK, 22 files; native 174147634152eaf5
+23:56:52 gx11 hash check 13 OK, 22 files; native 18e63b855429f47f
+23:56:52 multi: start
+00:01:24 multi: start rc=1; before: gx10 117 GiB, gx11 112 GiB free  rank 0 exited
+00:01:25 multi: stopped
+MULTI-DONE
+00:01:25 receipt 13 -> 14
+00:31:54 receipt rc=0
+### Performance Receipt (`04cb51c1c3003ab8`)
+- Claim: On two GB10s at TP=2, drafting in every stream of a shared round decodes at least as fast as #13 with identical tokens.
+- Base `68fd300e5bc9` vs Head `c5ed43b7288c` | Chip: `gb10` (`linux/aarch64`) | Checkpoint: `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw@8a7dcb6660d4a596aa5c8ce90e43393a035705a0`
+- Speedup: **+2.01%** (`39.663 -> 40.46 tok/s`, base-vs-base noise `2.61%`, order `base,head,head,base`)
+- Exactness hash: `d99ae9e6171cf8f2956ea720fb6f5b477dc568d02f904a873daa2a5edfacfc5f` | Receipt hash: `04cb51c1c3003ab8d32a8764d44ba71064848a82fd9599c3eef76b6a7b8bc4bb`
+
+== verify --expect-base 68fd300e5bc944de0c9bbd05dda4bd1829ce8222	rc=1
+== verify --expect-base 68fd300e5bc944de0c9bbd05dda4bd1829ce8222 --allow-no-speedup	rc=0
+00:31:55 receipt: locks free
+00:31:55 P14-DONE
+00:31:55 p14 run: multi; waiting for RC-DONE
+00:31:56 RC-DONE seen, both GPU locks free
+00:31:56 multi: start

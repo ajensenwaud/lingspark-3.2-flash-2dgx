@@ -1,0 +1,7 @@
+== verify --expect-base 68fd300e5bc944de0c9bbd05dda4bd1829ce8222
+ERROR: mean speedup 2.01% does not exceed noise/min floor 2.61%
+FAIL perf-receipt (1 error(s))
+rc=1
+== verify --expect-base 68fd300e5bc944de0c9bbd05dda4bd1829ce8222 --allow-no-speedup
+PASS perf-receipt 04cb51c1c3003ab8 (golden=no, signed=no)
+rc=0
