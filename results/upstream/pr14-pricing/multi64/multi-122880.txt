@@ -1,0 +1,449 @@
+x1 plain: aggregate  26.06 tok/s (groups [26.2, 26.1, 26.1, 26.0, 26.3, 26.1, 26.2, 25.6]), per stream 26.01; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}]
+x1 mtp  : aggregate  42.53 tok/s (groups [41.2, 45.1, 46.4, 38.6, 45.2, 41.3, 45.6, 36.9]), per stream 42.45; spec [{'rounds': 231, 'drafted': 461, 'accepted': 280}, {'rounds': 204, 'drafted': 430, 'accepted': 308}, {'rounds': 176, 'drafted': 590, 'accepted': 335}, {'rounds': 243, 'drafted': 481, 'accepted': 268}, {'rounds': 210, 'drafted': 419, 'accepted': 301}, {'rounds': 232, 'drafted': 464, 'accepted': 279}, {'rounds': 201, 'drafted': 448, 'accepted': 310}, {'rounds': 251, 'drafted': 501, 'accepted': 261}]
+x2 plain: aggregate  38.54 tok/s (groups [38.0, 38.7, 39.0, 38.5]), per stream 19.45; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}]
+x2 mtp  : aggregate  44.63 tok/s (groups [47.7, 39.4, 50.5, 41.0]), per stream 26.99; spec [{'rounds': 327, 'drafted': 273, 'accepted': 184}, {'rounds': 235, 'drafted': 363, 'accepted': 277}, {'rounds': 184, 'drafted': 480, 'accepted': 327}, {'rounds': 485, 'drafted': 47, 'accepted': 26}, {'rounds': 248, 'drafted': 342, 'accepted': 264}, {'rounds': 291, 'drafted': 319, 'accepted': 220}, {'rounds': 271, 'drafted': 309, 'accepted': 240}, {'rounds': 432, 'drafted': 131, 'accepted': 79}]
+x4 plain: aggregate  49.63 tok/s (groups [47.9, 51.4]), per stream 12.89; spec [{'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}, {'rounds': 511, 'drafted': 0, 'accepted': 0}]
+x4 mtp  : aggregate  54.12 tok/s (groups [55.8, 52.5]), per stream 16.27; spec [{'rounds': 380, 'drafted': 176, 'accepted': 131}, {'rounds': 343, 'drafted': 193, 'accepted': 169}, {'rounds': 220, 'drafted': 401, 'accepted': 291}, {'rounds': 396, 'drafted': 157, 'accepted': 115}, {'rounds': 362, 'drafted': 205, 'accepted': 150}, {'rounds': 396, 'drafted': 163, 'accepted': 116}, {'rounds': 283, 'drafted': 282, 'accepted': 228}, {'rounds': 416, 'drafted': 148, 'accepted': 96}]
+x8 plain: aggregate   0.00 tok/s (groups [0.0]), per stream -0.31; spec [None, None, None, None, None, None, None, None]
+Exception in thread Thread-57 (go):
+Exception in thread Thread-58 (go):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Exception in thread Thread-59 (go):
+Exception in thread Thread-60 (go):
+Exception in thread Thread-63 (go):
+Traceback (most recent call last):
+Exception in thread Thread-61 (go):
+Exception in thread Thread-62 (go):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Exception in thread Thread-64 (go):
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+    h.request(req.get_method(), req.selector, req.data, headers,
+    h.request(req.get_method(), req.selector, req.data, headers,
+Traceback (most recent call last):
+    h.request(req.get_method(), req.selector, req.data, headers,
+    h.request(req.get_method(), req.selector, req.data, headers,
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+  File "/usr/lib/python3.12/urllib/request.py", line 1344, in do_open
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+    self._send_request(method, url, body, headers, encode_chunked)
+    self._send_request(method, url, body, headers, encode_chunked)
+    self._send_request(method, url, body, headers, encode_chunked)
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+    self._send_request(method, url, body, headers, encode_chunked)
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+    h.request(req.get_method(), req.selector, req.data, headers,
+  File "/usr/lib/python3.12/http/client.py", line 1365, in request
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+    self.endheaders(body, encode_chunked=encode_chunked)
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    self.endheaders(body, encode_chunked=encode_chunked)
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+    self.send(msg)
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+    self.connect()
+    self.send(msg)
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+    self.send(msg)
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+    self.sock = self._create_connection(
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    self.send(msg)
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+    self.connect()
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    self.send(msg)
+    self.send(msg)
+    self.connect()
+    self.send(msg)
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+    raise exceptions[0]
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+  File "/usr/lib/python3.12/http/client.py", line 1411, in _send_request
+    self.connect()
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+    self.sock = self._create_connection(
+    self.sock = self._create_connection(
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    self.connect()
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    sock.connect(sa)
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+    raise exceptions[0]
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+ConnectionRefusedError: [Errno 111] Connection refused
+    raise exceptions[0]
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+    self.endheaders(body, encode_chunked=encode_chunked)
+    sock.connect(sa)
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+ConnectionRefusedError: [Errno 111] Connection refused
+
+During handling of the above exception, another exception occurred:
+    self.sock = self._create_connection(
+
+  File "/usr/lib/python3.12/http/client.py", line 1360, in endheaders
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    sock.connect(sa)
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+ConnectionRefusedError: [Errno 111] Connection refused
+
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+    raise exceptions[0]
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.12/http/client.py", line 1120, in _send_output
+
+    self.connect()
+During handling of the above exception, another exception occurred:
+    self.run()
+Traceback (most recent call last):
+    raise exceptions[0]
+    self.send(msg)
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+
+  File "/usr/lib/python3.12/http/client.py", line 1064, in send
+    sock.connect(sa)
+    self._target(*self._args, **self._kwargs)
+Traceback (most recent call last):
+ConnectionRefusedError: [Errno 111] Connection refused
+
+    sock.connect(sa)
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+    self.connect()
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+    self.connect()
+During handling of the above exception, another exception occurred:
+    self.run()
+ConnectionRefusedError: [Errno 111] Connection refused
+
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+    self.run()
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    self._target(*self._args, **self._kwargs)
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+    self.sock = self._create_connection(
+    raise exceptions[0]
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+    sock.connect(sa)
+ConnectionRefusedError: [Errno 111] Connection refused
+
+During handling of the above exception, another exception occurred:
+
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+    with urllib.request.urlopen(req, timeout=3600) as r:
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+During handling of the above exception, another exception occurred:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    with urllib.request.urlopen(req, timeout=3600) as r:
+    raise exceptions[0]
+    self._target(*self._args, **self._kwargs)
+    self.run()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+    self._target(*self._args, **self._kwargs)
+Traceback (most recent call last):
+    sock.connect(sa)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/http/client.py", line 1030, in connect
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+ConnectionRefusedError: [Errno 111] Connection refused
+    return opener.open(url, data, timeout)
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+
+    with urllib.request.urlopen(req, timeout=3600) as r:
+    self.run()
+During handling of the above exception, another exception occurred:
+
+    response = self._open(req, data)
+    self.sock = self._create_connection(
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+Traceback (most recent call last):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+    response = self._open(req, data)
+  File "/usr/lib/python3.12/socket.py", line 852, in create_connection
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+    return opener.open(url, data, timeout)
+    self._target(*self._args, **self._kwargs)
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+    raise exceptions[0]
+  File "/usr/lib/python3.12/socket.py", line 837, in create_connection
+    self.run()
+    result = self._call_chain(self.handle_open, protocol, protocol +
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+    self.run()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+    result = self._call_chain(self.handle_open, protocol, protocol +
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+    result = func(*args)
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    sock.connect(sa)
+    self._target(*self._args, **self._kwargs)
+ConnectionRefusedError: [Errno 111] Connection refused
+
+    with urllib.request.urlopen(req, timeout=3600) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    return self.do_open(http.client.HTTPConnection, req)
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+During handling of the above exception, another exception occurred:
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+
+    return opener.open(url, data, timeout)
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+Traceback (most recent call last):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+    raise URLError(err)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+    response = self._open(req, data)
+  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    with urllib.request.urlopen(req, timeout=3600) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+    self.run()
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+  File "/usr/lib/python3.12/threading.py", line 1010, in run
+    result = func(*args)
+               ^^^^^^^^^^^^^^^^^^^^^
+    response = self._open(req, data)
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    self._target(*self._args, **self._kwargs)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+    self._target(*self._args, **self._kwargs)
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aj/ling32-graphs/multi_probe.py", line 44, in go
+    with urllib.request.urlopen(req, timeout=3600) as r:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+    with urllib.request.urlopen(req, timeout=3600) as r:
+    got[k] = mp.stream(url, texts[p], a.tokens, draft, False, 1234)
+    result = self._call_chain(self.handle_open, protocol, protocol +
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    return self.do_open(http.client.HTTPConnection, req)
+    result = self._call_chain(self.handle_open, protocol, protocol +
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aj/ling32-exact/mtp_probe.py", line 63, in stream
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+    return opener.open(url, data, timeout)
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    response = self._open(req, data)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+               ^^^^^^^^^^^^^^^^^^^^^
+    with urllib.request.urlopen(req, timeout=3600) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+    response = self._open(req, data)
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+    result = self._call_chain(self.handle_open, protocol, protocol +
+               ^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+    result = func(*args)
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    raise URLError(err)
+    result = func(*args)
+    return self.do_open(http.client.HTTPConnection, req)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+             ^^^^^^^^^^^
+    raise URLError(err)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    result = func(*args)
+    result = func(*args)
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+             ^^^^^^^^^^^
+    return self.do_open(http.client.HTTPConnection, req)
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    raise URLError(err)
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+    return self.do_open(http.client.HTTPConnection, req)
+    raise URLError(err)
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+    return self.do_open(http.client.HTTPConnection, req)
+    raise URLError(err)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+  File "/usr/lib/python3.12/urllib/request.py", line 1347, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+Traceback (most recent call last):
+  File "/home/aj/ling32-graphs/multi_probe.py", line 69, in <module>
+    main()
+  File "/home/aj/ling32-graphs/multi_probe.py", line 49, in main
+    agg = sum(r["tokens"] for r in got) / max(1e-9, max(r["t2"] for r in got) - min(r["t1"] for r in got))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/aj/ling32-graphs/multi_probe.py", line 49, in <genexpr>
+    agg = sum(r["tokens"] for r in got) / max(1e-9, max(r["t2"] for r in got) - min(r["t1"] for r in got))
+              ~^^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
