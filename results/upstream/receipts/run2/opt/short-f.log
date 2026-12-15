@@ -1,0 +1,24 @@
+chat    plain   256 tok 26.37 tok/s sha fe8a5d99b0bae351 | 'Alright, let’s break this down. It sounds like magic—moving heat from a cold place to a wa'
+chat    drafted 256 tok 41.07 tok/s sha fe8a5d99b0bae351 | 'Alright, let’s break this down. It sounds like magic—moving heat from a cold place to a wa'
+chat    drafted == plain: PASS
+code    plain   256 tok 26.16 tok/s sha 2609d39f2c276822 | '```python\n"""\nttl_lru_cache.py\n================\n\nA thread-safe LRU (Least-Recently-Used) c'
+code    drafted 256 tok 39.0 tok/s sha 2609d39f2c276822 | '```python\n"""\nttl_lru_cache.py\n================\n\nA thread-safe LRU (Least-Recently-Used) c'
+code    drafted == plain: PASS
+agent   plain   256 tok 26.17 tok/s sha 7c91cd547081c382 | '[\n  {\n    "tool": "search_logs",\n    "arguments": {\n      "query": "service:checkout statu'
+agent   drafted 256 tok 47.77 tok/s sha 7c91cd547081c382 | '[\n  {\n    "tool": "search_logs",\n    "arguments": {\n      "query": "service:checkout statu'
+agent   drafted == plain: PASS
+report  plain   256 tok 26.02 tok/s sha fda75f8a387fb57c | '# Technical Report: Running Large Language Models on Local Hardware\n\n## Executive Summary\n'
+report  drafted 256 tok 36.53 tok/s sha fda75f8a387fb57c | '# Technical Report: Running Large Language Models on Local Hardware\n\n## Executive Summary\n'
+report  drafted == plain: PASS
+math    plain   256 tok 26.26 tok/s sha f3eef0559fe90a6a | '## Step 1: Find the head start\n\nThe first train leaves at 09:40 and the second at 10:05, s'
+math    drafted 256 tok 48.48 tok/s sha f3eef0559fe90a6a | '## Step 1: Find the head start\n\nThe first train leaves at 09:40 and the second at 10:05, s'
+math    drafted == plain: PASS
+zh      plain   256 tok 26.65 tok/s sha fe5ca73aa4eb159e | '天空之所以呈现蓝色，以及日落时变为红橙色，其根本原因都在于**大气层对太阳光的散射作用**，具体来说是一种被称为**瑞利散射**（Rayleigh scattering）的物理现象'
+zh      drafted 256 tok 45.76 tok/s sha fe5ca73aa4eb159e | '天空之所以呈现蓝色，以及日落时变为红橙色，其根本原因都在于**大气层对太阳光的散射作用**，具体来说是一种被称为**瑞利散射**（Rayleigh scattering）的物理现象'
+zh      drafted == plain: PASS
+sql     plain   256 tok 26.21 tok/s sha a45294a179349d79 | '# Small Library System — SQL Schema & Queries\n\nBelow is a complete, self-contained example'
+sql     drafted 256 tok 44.83 tok/s sha a45294a179349d79 | '# Small Library System — SQL Schema & Queries\n\nBelow is a complete, self-contained example'
+sql     drafted == plain: PASS
+story   plain   256 tok 25.73 tok/s sha 539822b689eb652e | 'The fog did not roll in over the Greywater Strait; it grew there, blooming up from the col'
+story   drafted 256 tok 33.99 tok/s sha 539822b689eb652e | 'The fog did not roll in over the Greywater Strait; it grew there, blooming up from the col'
+story   drafted == plain: PASS

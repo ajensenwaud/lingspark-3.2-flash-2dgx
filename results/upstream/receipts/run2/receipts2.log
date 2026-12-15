@@ -22,3 +22,15 @@
 02:22:38 cold b rc=0 first ttft_s 95.53449623705819
 02:23:22 bench_concurrent b rc=0
 02:25:35 short b rc=0
+03:25:35 deep b rc=124: 
+03:25:37 stopped
+03:25:37 serve w12f0
+03:30:08 up after 280 s; free gx10 20 GiB
+03:30:51 bench_concurrent z rc=0
+03:33:03 short z rc=0
+03:33:06 stopped
+03:33:06 serve w12f1
+03:37:46 up after 290 s; free gx10 20 GiB
+03:41:09 cold f rc=0 first ttft_s 66.69342364207841
+03:41:53 bench_concurrent f rc=0
+03:44:05 short f rc=0

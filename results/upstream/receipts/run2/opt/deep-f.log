@@ -1,0 +1,7 @@
+03:44:06 131072: sending 124176 tokens (124176 new)
+03:49:06 131072: prompt 124177 (124177 new) ttft 288.754 s (430.0 new tok/s); plain decode 22.3 tok/s, sha 2c30745752359f55
+03:54:03 131072: drafted ttft 288.765 s, decode 30.79 tok/s, drafted == plain: PASS
+04:04:01 131072: request 2 plain 22.34 drafted 34.16 tok/s, drafted == plain: PASS
+04:14:00 131072: request 3 plain 22.44 drafted 29.6 tok/s, drafted == plain: PASS
+04:14:00 131072: MEAN of 3 requests plain 22.36 drafted 31.52 tok/s (drafted 29.6-34.2), drafted == plain 3/3
+needle: FOUND (expected 8920-GRANITE-23)

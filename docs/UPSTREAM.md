@@ -1225,7 +1225,33 @@ line, an example for `TF_LING_MLA_FAST` in `environment_valid_cases.zig`, so the
   Against `git merge-base origin/main HEAD` it also fails as stale base, as every stacked PR does.
 - **128K on the default path.** The server keeps no prompt cache past its 953 MiB budget at 124K tokens, so every
   request re-reads the prompt, at 175 tok/s on PR 11's prompt path against about 430 with the opt-in. Request 1 gave
-  plain 20.2 and drafted 30.49 tok/s with drafted equal to plain; the rest of this arm is in `run2/opt/deep-b.log`.
+  plain 20.2 and drafted 30.49 tok/s, request 2 plain 20.14 and drafted 30.54, both with drafted equal to plain. The
+  arm hit its one-hour limit before request 3 and the needle, so it wrote no JSON; its lines are in
+  `run2/opt/deep-b.log`.
+- **`TF_LING_MLA_FAST=0`.** Same as unset: 16 of 16 short shas and 8 of 8 `bench_concurrent` rows equal PR 11's.
+- **Opt-in tokens.** `TF_LING_MLA_FAST=1` changes the tokens, as expected: 0 of 16 short shas and 0 of 8
+  `bench_concurrent` rows equal PR 11's, and the 128K plain reply differs from the default's. Drafted still equals
+  plain within the arm: 8 of 8 short prompts and 3 of 3 requests at 128K. The 128K needle is found.
+
+Opt-in against the default on the same build, `--context 262144`, tok/s:
+
+| Measure | Default | `TF_LING_MLA_FAST=1` |
+| --- | --- | --- |
+| Short prompts, plain, mean of 8 | 25.86 | 26.20 |
+| Short prompts, drafted, mean of 8 | 42.43 | 42.18 |
+| 128K, plain, requests 1 and 2 | 20.20, 20.14 | 22.30, 22.34 |
+| 128K, drafted, requests 1 and 2 | 30.49, 30.54 | 30.79, 34.16 |
+| 128K prompt read, new tok/s | 175.0 | 430.0 |
+| Cold 32K prompt read, `bench_cache --require-cold` | 95.53 s | 66.69 s |
+
+The opt-in's gains are at long context: 11% faster plain decode at 128K, a 2.5 times faster 128K prompt read and a 30%
+shorter cold 32K read. Short-prompt decode is within run-to-run noise.
+
+- **Still running.** The same detached job on gx10 (`~/up-tp2/rc/receipts2.sh`, log `receipts2.log`, ends `R2-DONE`)
+  goes on to a second default arm, PR 13 at `--rope-yarn 4 --context 1048576` with the neutral needle at 128K, 256K
+  and 512K (`res2/n13/`), and a perf receipt of the opt-in against the default (`res2/receipts/ling-pr12-fast`).
+  `python3 tools/upstream/receipts2_collect.py` pulls them into `results/upstream/receipts/` and
+  `results/upstream/pr12-17/n13-recut/` and rewrites `summary2.txt`.
 
 ## PR 14 priced by each stream's own rounds, 15 December
 

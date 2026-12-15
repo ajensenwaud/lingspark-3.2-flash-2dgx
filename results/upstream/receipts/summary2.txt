@@ -7,6 +7,13 @@ short a PR 11: plain mean 25.55 drafted mean 42.60 tok/s, drafted==plain 8/8
 cold a PR 11: 32K first ttft_s 95.49741808604449 state cold prompt 32768 qualified True
 short b PR 12 unset: plain mean 25.86 drafted mean 42.43 tok/s, drafted==plain 8/8
 cold b PR 12 unset: 32K first ttft_s 95.53449623705819 state cold prompt 32768 qualified True
+short z PR 12 FAST=0: plain mean 25.98 drafted mean 42.91 tok/s, drafted==plain 8/8
+short f PR 12 FAST=1: plain mean 26.20 drafted mean 42.18 tok/s, drafted==plain 8/8
+cold f PR 12 FAST=1: 32K first ttft_s 66.69342364207841 state cold prompt 32768 qualified True
 short shas a (PR 11 today) == PR 11 on 15 Dec: 16/16
 short shas b PR 12 unset == a (PR 11): 16/16
+short shas z PR 12 FAST=0 == a (PR 11): 16/16
+short shas f PR 12 FAST=1 == a (PR 11): 0/16
 bench_concurrent token_sha256 b PR 12 unset == a (PR 11): 8/8 rows (8 hashes)
+bench_concurrent token_sha256 z PR 12 FAST=0 == a (PR 11): 8/8 rows (8 hashes)
+bench_concurrent token_sha256 f PR 12 FAST=1 == a (PR 11): 0/8 rows (8 hashes)

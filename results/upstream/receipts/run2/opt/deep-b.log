@@ -1,1 +1,4 @@
 02:25:36 131072: sending 124175 tokens (124175 new)
+02:37:38 131072: prompt 124176 (124176 new) ttft 709.703 s (175.0 new tok/s); plain decode 20.2 tok/s, sha 156b4a3e1b047b56
+02:49:37 131072: drafted ttft 710.36 s, decode 30.49 tok/s, drafted == plain: PASS
+03:13:38 131072: request 2 plain 20.14 drafted 30.54 tok/s, drafted == plain: PASS
