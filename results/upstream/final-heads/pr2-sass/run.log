@@ -1,0 +1,10 @@
+new nvcc rc=0
+new sass rc=0 funcs=64
+old nvcc rc=0
+old sass rc=0 funcs=64
+cmp rc=0
+c1d5e3da730973f8bc00915e7209aeb895d3d1e815bfdc8a1c16b482fb43d176  old.sass
+c1d5e3da730973f8bc00915e7209aeb895d3d1e815bfdc8a1c16b482fb43d176  new.sass
+801506fae4e6a5e4def5fecbc334e68494e56599b3cfc8703aa4eeee01395e0f  old.cubin
+801506fae4e6a5e4def5fecbc334e68494e56599b3cfc8703aa4eeee01395e0f  new.cubin
+SASSP2-DONE

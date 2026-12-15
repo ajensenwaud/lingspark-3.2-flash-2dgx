@@ -1308,3 +1308,20 @@ with current main (`origin/main` `7f0067136a`). Projected length = the file on m
   `test-cuda-host` on 16 and 17: the weights fixture's `Config` still offered `mid`, not `merger_mid`. 16 and 17
   were re-cut with the field in the fixture (16 `0ad969975b`, 17 `cd08cada25`) and rerun: 16 passes all five
   checks; on 17 test-ling-host pass, test-ling-video-host pass, test-cuda-host pass, compile-cuda-tests pass. Logs: `check-c8-7to17.log` (first run) and `check-c8.log` (16 and 17).
+
+## Final heads, 16 December
+
+- **Recipe note.** PR 13's commit now adds two lines to `docs/recipes/ling-3.2-flash-cuda.md`: set
+  `TF_LING_MLA_FAST=1` for long prompts (a 128K prompt reads at about 430 tokens a second against about 175, and the
+  replies differ from the default's), and with the bf16 cache two GB10s fit eight streams at `--context 65536`, not
+  131072. 14-17 were carried over it by `tools/upstream/recut-doc13.py`: each commit keeps its tree, with the two
+  lines at the doc's end. Nothing else changed, so no rebuild was needed for the note.
+- **Heads.** 13 `db0f51965b`, 14 `8864f898f6`, 15 `8276849f3c`, 16 `614cc8ebe4`, 17 `4b783853fc`; 1-12 unchanged.
+  Old heads under `refs/up-ling-old15/up-ling-13..17`. Each head's parent chain reaches the one below it, the
+  commit counts per PR are unchanged (13 1, 14 4, 15 1, 16 1, 17 1), each new head differs from its old one only in
+  the recipe doc, and `lean_check.py` reads the base's 44 problems on 13-17.
+- **PR 2's loop edit.** The commit that inlined a loop which ran once in `tfq6_moe.cuh` compiles to the same GPU code.
+  `tfq6.cu` built for sm_121 with nvcc 13.0 from PR 2's head `cb76c6f392` and from the head before the edit,
+  `refs/up-ling-old8/up-ling-2` `d55a7b53a4`, gives byte-identical cubins (sha256 `801506fae4e6`), and
+  `sass_norm.py` finds all 64 kernels the same. Run on nv01 in Docker under the build lock; files in
+  `results/upstream/final-heads/pr2-sass/`.
