@@ -28,7 +28,11 @@ P133 = "zig/src/core/contract/measurements/pending_133.zig"
 LIM = "zig/tests/cuda/contract_limits.zig"
 more_paths = [REC, P133, LIM]
 KVB = (f'    .{{ .launch = .{{ .name = "ling_glue tf_ling_kvb", .symbol = "tf_ling_kvb", .image = "ling_glue", .threads = 256, '
-       f'.min_sm = 80 }}, .usage = {usage("13.0", "tf_ling_kvb", 256)}, .later_pending = true }},')
+       f'.opt_in = true, .min_sm = 80 }}, .usage = {usage("13.0", "tf_ling_kvb", 256)}, .later_pending = true }},')
+# sm_120's 48 KiB of static tiles count its 1 KiB reserve, past the default limit: the loader raises it
+GRAPH = "zig/src/families/ling/graph.zig"
+KVB_FN = '        m.kvb = try m.mods[4].function("tf_ling_kvb");\n'
+KVB_RAISE = "        try m.kvb.allowDynamicShared(1024); // sm_120 adds a 1 KiB reserve to the 48 KiB of static tiles\n"
 KVB133 = f'    .{{ .name = "ling_glue tf_ling_kvb", .usage = {usage("13.3", "tf_ling_kvb", 256)} }},'
 R3 = (f'    .{{ .launch = .{{ .name = "ling_rope3 tf_ling_rope3", .symbol = "tf_ling_rope3", .image = "ling_rope3", .threads = 32 }}, '
       f'.usage = {usage("13.0", "tf_ling_rope3", 32)}, .later_pending = true }},')
@@ -50,6 +54,8 @@ def after(text, anchor, line):
 def extra(path, text, n):
     c = os.environ.get("RECUT_COMMIT", "")
     kvb = n > 12 or (n == 12 and not c.startswith(BEFORE_KVB))
+    if path == GRAPH and KVB_FN in text and KVB_RAISE not in text:
+        text = text.replace(KVB_FN, KVB_FN + KVB_RAISE, 1)
     if kvb and path == REC:
         text = after(text, '"ling_glue tf_ling_pattn"', KVB)
     if kvb and path == P133:

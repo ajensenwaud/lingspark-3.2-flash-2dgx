@@ -75,6 +75,16 @@ KEEP_NEW = KEEP_OLD + ("        // a model_type the family also opens counts whe
 ERNIE = '    if (std.mem.eql(u8, cmd, "ernie5_5-tfq6")) return @import("ernie5_5_tfq6.zig").run(gpu);\n'
 MTP_YARN = ["        h.g.rope_scale = main.rope_scale;\n", "        h.g.sm = main.sm;\n",
             "        h.g.split = main.split;\n", "        h.g.table = main.table;\n"]
+LANES_FIELD = "    shared: u64 = 0, // forwards that held several streams' windows (checks read it)\n"
+LANES_SLOT_ROWS = "    slot_rows: bool = true, // a new stream's slot weighs kept rows (slotFor); the slot check turns it off\n"
+LANES_LOWEST = "        const lowest = self.freeSlot();\n"
+MEDIA_LIMITS = "pub const Limits = struct { image_tokens: u32 = 4096, max_images: u32 = 4 };\n"
+MEDIA_LIMITS_MAIN = ("/// A request's images, and its videos when the family reads them (0 videos: images only).\n"
+                     "pub const Limits = struct { image_tokens: u32 = 4096, max_images: u32 = 4, video_tokens: u32 = 0, "
+                     "max_videos: u32 = 0, max_frames: u32 = 0 };\n")
+MEDIA_CHECK = "        return error.BadImageLimits;\n}\n"
+MEDIA_ROWS = ("/// Rows a prompt may hold: its images' and its videos'.\npub fn maxRows(l: Limits) usize {\n"
+              "    return @as(usize, l.image_tokens) + l.video_tokens;\n}\n")
 
 
 def block(text, key, new):
@@ -113,6 +123,22 @@ def rules(path, text, n, tree_has):
         text = text.replace("h.below(at) * cache_row", "at * cache_row").replace("q.st.mla_layers * q.at * cache_row", "q.st.mla_layers * at * cache_row")
     if path == "zig/tests/ling_vision_main.zig":
         text = text.replace(" else\n        std.mem.readInt(u16, bytes[8..10], .little);", " else std.mem.readInt(u16, bytes[8..10], .little);")
+    # 15: the KV8 cache's `row` is not carried; the rig reads the bf16 width as before
+    if path == "zig/tests/cuda/ling_lanes_rig.zig":
+        text = text.replace("p.pos * p.row), ", "p.pos * ling.forward.cache_width * 2), ")
+        text = text.replace("p.pos * q.row))", "p.pos * ling.forward.cache_width * 2))")
+    # 15: the slot check's stand-in streams and engine cannot be read, so it turns the kept-rows choice off
+    if path == L + "lanes.zig" and "if (s.reuse.saved) |saved|" in text and "slot_rows" not in text:
+        text = text.replace(LANES_FIELD, LANES_FIELD + LANES_SLOT_ROWS, 1)
+        text = text.replace(LANES_LOWEST, LANES_LOWEST + "        if (!self.slot_rows) return lowest;\n", 1)
+        text = text.replace("    var ll: Lanes = .{ .e = undefined };", "    var ll: Lanes = .{ .e = undefined, .slot_rows = false };")
+    # 16: the narrower merger reads `mid()`, which the tower weights test's fixture lacked
+    if path == "zig/src/vision/qwen_cuda_weights_fixture.zig" and n >= 16 and "mid" not in text:
+        text = text.replace("        return c.hidden * 4;\n    }\n", "        return c.hidden * 4;\n    }\n    pub const mid = merged;\n", 1)
+    # 17: #2340's base has no video limits in qwen_cuda_media.Limits; 17 carries main's three fields and maxRows
+    if path == "zig/src/vision/qwen_cuda_media.zig" and n >= 17 and "max_videos" not in text:
+        text = text.replace(MEDIA_LIMITS, MEDIA_LIMITS_MAIN, 1)
+        text = text.replace(MEDIA_CHECK, MEDIA_CHECK + MEDIA_ROWS, 1)
     if extra:
         text = extra(path, text, n)
     return text
@@ -125,7 +151,9 @@ if EXTRA:
     extra, more_paths = ns["extra"], ns.get("more_paths", [])
 
 PATHS = sorted({f for f, _, _ in COMMENTS} | {L + "weights.zig", "zig/src/native/cuda_keep_others_test.zig",
-               "zig/tests/cuda/main.zig", "zig/src/cuda/moe_glue.zig", L + "mtp.zig", L + "kept.zig", "zig/tests/ling_vision_main.zig"} | set(more_paths))
+               "zig/tests/cuda/main.zig", "zig/src/cuda/moe_glue.zig", L + "mtp.zig", L + "kept.zig", "zig/tests/ling_vision_main.zig",
+               "zig/tests/cuda/ling_lanes_rig.zig", L + "lanes.zig", "zig/src/vision/qwen_cuda_weights_fixture.zig",
+               "zig/src/vision/qwen_cuda_media.zig"} | set(more_paths))
 
 # PR 17's MRoPE in the MLA layers moves into 16: these files take 17's version (after the rules) at 16.
 MROPE_FILES = ["zig/kernels/cuda/ling_rope3.cu", "zig/src/cuda/kernels.zig", "zig/build/cuda_kernels.zig",
