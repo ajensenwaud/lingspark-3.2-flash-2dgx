@@ -1,0 +1,15 @@
+PASS nonfinite cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w (16-key stages, two blocks an SM, 512-key chunks): 104500 non-finite and 26572 finite outputs match the float64 classes
+PASS repeat cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w (16-key stages, two blocks an SM, 512-key chunks): five runs byte-identical (262144 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w (16-key stages, two blocks an SM, 512-key chunks): 3 shapes within the float64 bound (worst 0.175 of the bound), 0 edges refused by the kernel
+PASS sums cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w (16-key stages, two blocks an SM, 512-key chunks): within its bound at k 1024; fp16 sums would miss 0x, bf16 0.5x (online softmax over 512-key chunks, then the chunk merge: no input makes its sums exact in fp32)
+PASS nonfinite cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w, rows from 1,024 keys on wider chunks (lg 0): 101945 non-finite and 29127 finite outputs match the float64 classes
+PASS repeat cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w, rows from 1,024 keys on wider chunks (lg 0): five runs byte-identical (262144 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w, rows from 1,024 keys on wider chunks (lg 0): 3 shapes within the float64 bound (worst 0.202 of the bound), 0 edges refused by the kernel
+PASS sums cuda mla tf_mla_chunks_k16w and tf_mla_merge_k16w, rows from 1,024 keys on wider chunks (lg 0): within its bound at k 1024; fp16 sums would miss 0x, bf16 0.5x (online softmax over 512-key chunks, then the chunk merge: no input makes its sums exact in fp32)
+FAIL shapes control: mla tf_mla_chunks_k16w reads each head's queries from the next head: at 8x16384x1024 output 0 is -3.784180e-2 where float64 gives -2.122002e-2: 7.82 of its bound
+CONTROL control: mla tf_mla_chunks_k16w reads each head's queries from the next head: red at shapes, as planted
+FAIL shapes control: mla tf_mla_merge_k16w counts a row's chunks under a smaller lg than tf_mla_chunks_k16w: at 8x16384x1024 output 49152 is 1.348877e-2 where float64 gives 8.869248e-3: 2.08 of its bound
+CONTROL control: mla tf_mla_merge_k16w counts a row's chunks under a smaller lg than tf_mla_chunks_k16w: red at shapes, as planted
+PASS mla-k16w: 8 rows at lg 6: each row equals its one-row launch
+PASS mla-k16w: 8 rows at lg 0: each row equals its one-row launch
+SUMMARY mla k16w 2 kernels: 2 pass gates 1-4, 0 fail; 2 controls: 2 red as planted, 0 missed; 2 of 2 windows equal their one-row launches

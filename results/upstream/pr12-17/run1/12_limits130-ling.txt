@@ -1,0 +1,44 @@
+PASS limits sm_80 ling_act tf_ling_swiglu_512: 23 registers, 0 static shared bytes, bound 128 (record current)
+PASS limits sm_86 ling_act tf_ling_swiglu_512: 23 registers, 0 static shared bytes, bound 128 (record current)
+PASS limits sm_89 ling_act tf_ling_swiglu_512: 23 registers, 0 static shared bytes, bound 128 (record current)
+PASS limits sm_120 ling_act tf_ling_swiglu_512: 22 registers, 0 static shared bytes, bound 128 (record current)
+PASS limits sm_121 ling_act tf_ling_swiglu_512: 22 registers, 0 static shared bytes, bound 128 (record current)
+RECORD ling_act tf_ling_swiglu_512: .usage = .{ .{ .regs = 23, .static = 0, .bound = 128 }, .{ .regs = 23, .static = 0, .bound = 128 }, .{ .regs = 23, .static = 0, .bound = 128 }, .{ .regs = 22, .static = 0, .bound = 128 }, .{ .regs = 22, .static = 0, .bound = 128 }, }
+PASS limits sm_80 ling_act tf_ling_swiglu_64: 20 registers, 8 static shared bytes, bound 64 (record current)
+PASS limits sm_86 ling_act tf_ling_swiglu_64: 20 registers, 8 static shared bytes, bound 64 (record current)
+PASS limits sm_89 ling_act tf_ling_swiglu_64: 20 registers, 8 static shared bytes, bound 64 (record current)
+PASS limits sm_120 ling_act tf_ling_swiglu_64: 20 registers, 8 static shared bytes, bound 64 (record current)
+PASS limits sm_121 ling_act tf_ling_swiglu_64: 20 registers, 8 static shared bytes, bound 64 (record current)
+RECORD ling_act tf_ling_swiglu_64: .usage = .{ .{ .regs = 20, .static = 8, .bound = 64 }, .{ .regs = 20, .static = 8, .bound = 64 }, .{ .regs = 20, .static = 8, .bound = 64 }, .{ .regs = 20, .static = 8, .bound = 64 }, .{ .regs = 20, .static = 8, .bound = 64 }, }
+PASS limits sm_80 ling_glue tf_ling_add: 10 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_86 ling_glue tf_ling_add: 10 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_89 ling_glue tf_ling_add: 10 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_120 ling_glue tf_ling_add: 12 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_121 ling_glue tf_ling_add: 12 registers, 0 static shared bytes, bound 0 (record current)
+RECORD ling_glue tf_ling_add: .usage = .{ .{ .regs = 10, .static = 0, .bound = 0 }, .{ .regs = 10, .static = 0, .bound = 0 }, .{ .regs = 10, .static = 0, .bound = 0 }, .{ .regs = 12, .static = 0, .bound = 0 }, .{ .regs = 12, .static = 0, .bound = 0 }, }
+PASS limits sm_80 ling_glue tf_ling_pattn: 218 registers, 0 static shared bytes, bound 256 (record current)
+PASS limits sm_86 ling_glue tf_ling_pattn: 218 registers, 0 static shared bytes, bound 256 (record current)
+PASS limits sm_89 ling_glue tf_ling_pattn: 218 registers, 0 static shared bytes, bound 256 (record current)
+PASS limits sm_120 ling_glue tf_ling_pattn: 238 registers, 0 static shared bytes, bound 256 (record current)
+PASS limits sm_121 ling_glue tf_ling_pattn: 238 registers, 0 static shared bytes, bound 256 (record current)
+RECORD ling_glue tf_ling_pattn: .usage = .{ .{ .regs = 218, .static = 0, .bound = 256 }, .{ .regs = 218, .static = 0, .bound = 256 }, .{ .regs = 218, .static = 0, .bound = 256 }, .{ .regs = 238, .static = 0, .bound = 256 }, .{ .regs = 238, .static = 0, .bound = 256 }, }
+PASS limits sm_80 ling_glue tf_ling_kvb: 124 registers, 49152 static shared bytes, bound 256 (record current)
+PASS limits sm_86 ling_glue tf_ling_kvb: 124 registers, 49152 static shared bytes, bound 256 (record current)
+PASS limits sm_89 ling_glue tf_ling_kvb: 124 registers, 49152 static shared bytes, bound 256 (record current)
+PASS limits sm_120 ling_glue tf_ling_kvb: 116 registers, 49152 static shared bytes, bound 256 (record stale)
+PASS limits sm_121 ling_glue tf_ling_kvb: 116 registers, 49152 static shared bytes, bound 256 (record stale)
+RECORD ling_glue tf_ling_kvb: .usage = .{ .{ .regs = 124, .static = 49152, .bound = 256 }, .{ .regs = 124, .static = 49152, .bound = 256 }, .{ .regs = 124, .static = 49152, .bound = 256 }, .{ .regs = 116, .static = 49152, .bound = 256 }, .{ .regs = 116, .static = 49152, .bound = 256 }, }
+PASS limits sm_80 ling_glue tf_ling_combine: 32 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_86 ling_glue tf_ling_combine: 40 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_89 ling_glue tf_ling_combine: 40 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_120 ling_glue tf_ling_combine: 38 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_121 ling_glue tf_ling_combine: 40 registers, 0 static shared bytes, bound 0 (record current)
+RECORD ling_glue tf_ling_combine: .usage = .{ .{ .regs = 32, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 38, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, }
+PASS limits sm_80 ling_glue tf_ling_copy_rows: 40 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_86 ling_glue tf_ling_copy_rows: 40 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_89 ling_glue tf_ling_copy_rows: 40 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_120 ling_glue tf_ling_copy_rows: 40 registers, 0 static shared bytes, bound 0 (record current)
+PASS limits sm_121 ling_glue tf_ling_copy_rows: 40 registers, 0 static shared bytes, bound 0 (record current)
+RECORD ling_glue tf_ling_copy_rows: .usage = .{ .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, .{ .regs = 40, .static = 0, .bound = 0 }, }
+FAIL kernel-contract-limits: 485 problems
+FAIL kernel-contract-limits: TestFailed

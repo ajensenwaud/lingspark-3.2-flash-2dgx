@@ -360,12 +360,12 @@ are the branch's own commits, tests included.
 
 | Branch | Head | Zig | CUDA | Host checks on nv01 |
 | --- | --- | --- | --- | --- |
-| `up-ling-12` | `6c7f269a8` | 274, 174 of them PR 3's | 297, 207 of them PR 3's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-13` | `7af50c892` | 584 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-14` | `65ebb6d41` | 478, 167 of them PR 5's | 117, all PR 5's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-15` | `ce77abbc0` | 213 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-16` | `8b5ba8358` | 597, with MRoPE from 17 | 20 | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
-| `up-ling-17` | `24eab2f9d` | 541 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass, and `test-ling-video-host` |
+| `up-ling-12` | `dff041a16` | 510, 174 of them PR 3's | 297, 207 of them PR 3's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-13` | `32f50fa83` | 584 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-14` | `111fea500` | 478, 167 of them PR 5's | 117, all PR 5's | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-15` | `ac03d7ea4` | 213 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-16` | `10e32859e` | 597, with MRoPE from 17 | 20 | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass |
+| `up-ling-17` | `30e62648f` | 541 | | fmt clean, lean 44, `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass, and `test-ling-video-host` |
 
 Commits:
 
@@ -429,10 +429,12 @@ Owed before 12-17 open:
   `test-ling-host`, `test-cuda-host` and `compile-cuda-tests` (12/12 steps), and 17 passes `test-ling-video-host`.
   Lean counts 44 on each, as on #2340. Logs: `~/up-ling/s1217/check.log` (7-11), `check12.log` (12-16) and
   `check17.log`, from `check12.sh`.
-- **Gate test.** `tf_ling_kvb` still needs a gate test of its keys and values against the lane path.
+- **Gate test.** Done on 15 December (see "Gate test for `tf_ling_kvb`" below).
+- **`tf_ling_kvb` record.** `kernel-contract-limits` measures 49,152 static shared bytes on sm_120-121 under both
+  compilers, where the records say 50,176, so it marks them stale. The fix is two numbers in 12's kernel commit, but a
+  plain fixup conflicts with 16's record lines on the re-cut; land it with `recut717.py`'s rules.
 - **16's size.** 597 Zig lines leave 3 to spare; any fix in 16 may push the kernel check out to 17.
-- **Runners.** No ReleaseSafe runner is built for the re-cut heads, so the one-GB10 scripts (`s711/gpu.sh`,
-  `s1217/gpu.sh`) have not run.
+- **Runners.** 12's ReleaseSafe runner is built and ran the gate test; 11 and 13-17 build in `gpu.sh all`.
 - **1M receipt.** `ling-tp` has no `--rope-yarn`, so YaRN and the split need a served TP=2 run with `--rope-yarn 4
   --context 1048576`, which needs a server image of `up-ling-13` or later.
 - **Device runs.** Both scripts above.
@@ -530,6 +532,33 @@ Stacked on #16; only the commit above it is new.
 
 **Checks**
 - **Tests.** Host tests cover video parts in the template; `tf-ling-vision` checks frames, positions and the kernel.
+
+### Gate test for `tf_ling_kvb`
+
+On 15 December `tests/cuda/contract_ling_kvb.zig` (227 lines) joined 12's kernel commit (`7757e3941`), with 8 lines in
+`contract_ling.zig` that register it and its control in `ling-contract`. 12 is now 510 Zig lines; 13-17 were re-cut
+onto it unchanged (`git range-diff` shows only the two files; old heads in `refs/up-ling-old2/12` to `17`). 16 stays
+at 597.
+
+- **What it checks.** The kernel and the decode lane it replaced (`Linear.decode` on a bf16 kv_b) read the same
+  latent rows. Each output must sit within the contract's float64 bar for an fp32 sum of 512 terms with a bf16 output
+  (`c.bound`, as gate 3 uses for tensor-core prompt kernels), so the two agree within two bars. Gates 1, 2 and 4 run
+  as for any kernel: NaN and infinities planted in a key, a weight and a roped column, five repeats, and integer
+  stress inputs whose fp32 sums are exact.
+- **Control.** The same launch with keys and values swapped must fail gate 3.
+- **Result on nv01, head `dff041a16`.** All 1,424,128 outputs over four shapes (7 to 512 keys, 1 to 8 heads) equal
+  the lane's bits; both sit at most 0.945 of the bar from float64. The control was caught at 7,060 bars. `SUMMARY
+  ling: 12 kernels, 12 pass gates 1-4, 0 fail, 1 of 1 controls caught`. Logs in `results/upstream/pr12-17/run1/`.
+- **Same run.** `mla-k16w`: 2 kernels pass gates 1-4, both controls red, 2 of 2 windows equal their one-row launches.
+  `ling-mla`: every check within 0.996 of its float64 tolerance. `kernel-contract-limits` with nvcc 13.0 and 13.3
+  fatbins of `ling_glue` and `ling_act`: all 35 Ling launch lines pass on each compiler; `tf_ling_kvb` uses 124
+  registers on sm_80-89, and 116 (13.0) or 113 (13.3) on sm_120-121, with 49,152 static bytes. The run's 485 and 500
+  problems are other families', as in PR 3's run.
+
+One GB10, the rest: `tools/upstream/pr12-17-gpu-nv01.sh` (nv01 `~/up-ling/s1217/gpu.sh all`, log `gpu.log`, results
+`out/`) builds ReleaseSafe runners with nvcc 13.0 kernels for 11-17 (`s1217-rt.sh`, the largest `tf-cuda-test` in
+each head's own cache), then runs the checks and the `ling-tp` digests under the GPU lock. GB10 memory is shared:
+a whole-pack `ling-tp` run beside a 48 GB build was killed, so the script never overlaps the two.
 
 ## Branches 3 to 6
 

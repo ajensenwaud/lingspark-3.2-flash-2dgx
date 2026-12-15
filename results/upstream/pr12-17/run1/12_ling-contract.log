@@ -1,0 +1,56 @@
+PASS nonfinite cuda ling glue tf_ling_add (bf16 x + y): 3 non-finite and 20477 finite outputs match the float64 classes
+PASS repeat cuda ling glue tf_ling_add (bf16 x + y): five runs byte-identical (8192 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_add (bf16 x + y): 6 shapes within the float64 bound (worst 0.996 of the bound), 0 edges refused by the kernel
+N/A  sums cuda ling glue tf_ling_add (bf16 x + y): declares none sums
+PASS nonfinite cuda ling glue tf_ling_combine (by slot, + shared): 3 non-finite and 20477 finite outputs match the float64 classes
+PASS repeat cuda ling glue tf_ling_combine (by slot, + shared): five runs byte-identical (8192 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_combine (by slot, + shared): 8 shapes within the float64 bound (worst 0.991 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling glue tf_ling_combine (by slot, + shared): exact sums at k 8, where fp16 sums would miss by infx and bf16 by 256x
+PASS nonfinite cuda ling glue tf_ling_combine (by expert, + shared): 3 non-finite and 20477 finite outputs match the float64 classes
+PASS repeat cuda ling glue tf_ling_combine (by expert, + shared): five runs byte-identical (8192 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_combine (by expert, + shared): 8 shapes within the float64 bound (worst 0.980 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling glue tf_ling_combine (by expert, + shared): exact sums at k 8, where fp16 sums would miss by infx and bf16 by 256x
+PASS nonfinite cuda ling glue tf_ling_copy_rows (16-byte rows): the stated rule holds: bytes move as they are, NaN payloads included
+PASS repeat cuda ling glue tf_ling_copy_rows (16-byte rows): five runs byte-identical (8208 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_copy_rows (16-byte rows): 6 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+N/A  sums cuda ling glue tf_ling_copy_rows (16-byte rows): declares none sums
+PASS nonfinite cuda ling glue tf_ling_copy_rows (byte rows): the stated rule holds: bytes move as they are, NaN payloads included
+PASS repeat cuda ling glue tf_ling_copy_rows (byte rows): five runs byte-identical (3465 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling glue tf_ling_copy_rows (byte rows): 6 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+N/A  sums cuda ling glue tf_ling_copy_rows (byte rows): declares none sums
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_512 (no limit): 4 non-finite and 25596 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_512 (no limit): five runs byte-identical (10240 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_512 (no limit): 5 shapes within the float64 bound (worst 0.913 of the bound), 0 edges refused by the kernel
+N/A  sums cuda ling ling_act tf_ling_swiglu_512 (no limit): declares none sums
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_512 (limit 7): 2 non-finite and 25598 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_512 (limit 7): five runs byte-identical (10240 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_512 (limit 7): 5 shapes within the float64 bound (worst 0.923 of the bound), 0 edges refused by the kernel
+N/A  sums cuda ling ling_act tf_ling_swiglu_512 (limit 7): declares none sums
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_64 (no limit): 4 non-finite and 3196 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_64 (no limit): five runs byte-identical (1280 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_64 (no limit): 5 shapes within the float64 bound (worst 0.893 of the bound), 0 edges refused by the kernel
+N/A  sums cuda ling ling_act tf_ling_swiglu_64 (no limit): declares none sums
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_512 64-sums: 4 non-finite and 396 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_512 64-sums: five runs byte-identical (320 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_512 64-sums: 5 shapes within the float64 bound (worst 0.180 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling ling_act tf_ling_swiglu_512 64-sums: exact sums at k 64, where fp16 sums would miss by infx and bf16 by 479349x
+PASS nonfinite cuda ling ling_act tf_ling_swiglu_64 64-sums: 4 non-finite and 46 finite outputs match the float64 classes
+PASS repeat cuda ling ling_act tf_ling_swiglu_64 64-sums: five runs byte-identical (40 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_act tf_ling_swiglu_64 64-sums: 5 shapes within the float64 bound (worst 0.182 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling ling_act tf_ling_swiglu_64 64-sums: exact sums at k 64, where fp16 sums would miss by infx and bf16 by 144631x
+PASS nonfinite cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): 2178 non-finite and 1918 finite outputs match the float64 classes
+PASS repeat cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): five runs byte-identical (65536 bytes), inputs and guards untouched, no overlap
+PASS shapes cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): 3 shapes within the float64 bound (worst 0.144 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling ling_glue tf_ling_pattn (expanded MLA prompt rows: 192-wide q.k, 128-wide v, 512-key blocks carried): within its bound at k 2048; fp16 sums would miss 0x, bf16 0.2x (online softmax over 64-key tiles carried across key blocks: no input makes its sums exact in fp32)
+PASS nonfinite cuda ling ling_glue tf_ling_kvb (prompt keys and values on tensor cores) against the lane's kv_b: the stated rule holds: outputs equal the float64 reference's bytes
+PASS repeat cuda ling ling_glue tf_ling_kvb (prompt keys and values on tensor cores) against the lane's kv_b: five runs byte-identical (262144 bytes), inputs and guards untouched, no overlap
+INFO kvb 512 keys x 8 heads: 1048576 of 1048576 outputs equal the lane's bits; worst |kvb - lane| 0.000 of two bars, kvb 0.945 and lane 0.945 of the bar
+INFO kvb 300 keys x 4 heads: 307200 of 307200 outputs equal the lane's bits; worst |kvb - lane| 0.000 of two bars, kvb 0.938 and lane 0.938 of the bar
+INFO kvb 130 keys x 2 heads: 66560 of 66560 outputs equal the lane's bits; worst |kvb - lane| 0.000 of two bars, kvb 0.931 and lane 0.931 of the bar
+INFO kvb 7 keys x 1 heads: 1792 of 1792 outputs equal the lane's bits; worst |kvb - lane| 0.000 of two bars, kvb 0.875 and lane 0.875 of the bar
+PASS shapes cuda ling ling_glue tf_ling_kvb (prompt keys and values on tensor cores) against the lane's kv_b: 4 shapes exact by its own check (worst 0.000 of the bound), 0 edges refused by the kernel
+PASS sums cuda ling ling_glue tf_ling_kvb (prompt keys and values on tensor cores) against the lane's kv_b: exact sums at k 512, where fp16 sums would miss by 174224571863520500000000000000000000000000x and bf16 by 1742245718635205000000000000000000000000000x
+INFO kvb 512 keys x 8 heads (control): 1032 of 1048576 outputs equal the lane's bits; worst |kvb - lane| 3529.784 of two bars, kvb 7059.597 and lane 0.957 of the bar
+FAIL shapes control: tf_ling_kvb with keys and values swapped, against the lane: at 512x2048x512: an output leaves the float64 bar
+CONTROL control: tf_ling_kvb with keys and values swapped, against the lane: red at shapes, as planted
+SUMMARY ling: 12 kernels, 12 pass gates 1-4, 0 fail, 1 of 1 controls caught, 0 known findings

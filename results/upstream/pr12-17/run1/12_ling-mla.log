@@ -1,0 +1,9 @@
+RESULT absorb_q 128 (Ling): 70 rows x 64 heads, q stride 192, qa stride 576: worst 9.880e-1 of its float64 tolerance
+RESULT expand_v 128 (Ling): 70 rows x 64 heads: worst 9.481e-1 of its float64 tolerance
+PASS absorb_q / expand_v at 128-wide heads: within float64 tolerance, every row count's bits equal
+RESULT rope: 40 rows x 64 heads at 1000 (GPT-J pairs, fp32 angles): worst 9.958e-1 of its float64 tolerance
+RESULT rope: 40 rows x 64 heads at 261000 (GPT-J pairs, fp32 angles): worst 9.956e-1 of its float64 tolerance
+PASS rope: within float64 tolerance, a row alone and a cache row in place equal
+RESULT roped attention (Ling): 60 rows at 1500, 64 heads, 576-wide keys, 16-head blocks: worst 1.273e-1 of its float64 tolerance
+PASS roped attention over 1560 keys: within float64 tolerance; decode rows, verify window, cut prompt equal
+PASS ling-mla: every check within 9.958e-1 of its float64 tolerance
