@@ -25,3 +25,42 @@
 
 See `table.md`. 1 and 2 streams were measured when this was written; 4 and 8 streams were still running on gx10
 (`~/up-tp2/p14fix/out/fix3/`, ends `fix3-DONE`; serve logs copied there as r0.log and r1.log).
+
+## One draft depth for every stream of a shared round (16 December, 12:30-13:50): target not met at 8 streams
+
+- **Change.** PR 14 gains `87e0ae0fc3` "ling: draft one depth for every stream of a shared round". A backend hook,
+  `shared_depths` (core `backend.zig` +2, `shared_round.zig` +1, forwarded by the CUDA host in `native/cuda_bound.zig`
+  +5), lets Ling set a shared round's depths. `ling/shared_depth.zig` times each shared round from one verify to the
+  next (rounds with a prompt pass or a lone round between are dropped), keeps decayed ms by stream count and depth
+  (0, 1, 2) and decayed kept drafts by depth, runs an unmeasured depth first, runs two rounds at another depth every
+  32, and picks the one depth with the most (1 + kept) / ms for every stream. Lone streams keep the core's own timing.
+  Host test: 8 streams at 113, 182 and 240 ms pick depth 1 for all when drafts are kept, depth 0 when none are.
+- **Draft lag test.** `933768a8f3` "ling: check the draft lag's kept rows only while rows are left". The
+  `draft_lag.zig` host test had never run; on nv01 it failed (expected 9, found 0), because it checked the kept rows
+  after the final pass had read them. The same commit makes the file's two-line doc comment one line (lean 45 -> 44).
+- **Lines.** PR 14 adds 598 Zig lines (565 before). To fit, Ling's caller of the shared draft pass
+  (`Lanes.draftShared`, never reached since `draft_streams` is off) and the old per-stream guard test went.
+  `engine.draftShared`, `draft_shared.zig` and tp.zig's `draft_shared` step stay, unused when serving.
+- **First build missed the hook.** fix4 (`7418050060`): the CUDA host wraps each family backend field by field and
+  dropped the new one, so the core's per-stream depths still ran (`round-fix4-multi.txt`, `round-fix4.log`).
+- **Cause of the 8-stream loss on fix5.** The core's window allocator (`windows.allocate`) still trims held drafts in
+  shared rounds by its own price. At 8 streams 259 of 362 drafted-arm rounds verified no drafts after Ling had chosen
+  depth 1 or 2 (`round-fix5-price8.log`), so every stream paid for MTP passes whose drafts were never checked. Those
+  rounds never time a depth either (verified depth differs from drafted depth), so the unmeasured-depth probe kept
+  firing (depths 1,2,2,1,1,2,2,... in the log).
+- **Next step.** Give Ling a row policy for shared rounds (`Engine.trim`, `lanes/trim.zig`) that keeps the held drafts
+  whole, so the rows Ling prices are the rows verified; leave lone rounds on `windows.allocate`. Then rebuild, rerun
+  1/2/4/8 and 8 again, and redo the receipt.
+- **Receipt.** `run-p14round.sh` on gx10 goes on to build 13 and run the perf receipt base 13 `db0f51965b` head 14
+  `87e0ae0fc3` (`~/up-tp2/p14fix/out/round/round.log`, ends `ROUND-DONE`; containers `p14fix-*`). It names a head that
+  must change again, so it is not one to submit.
+- **Heads.** 13 `db0f51965b`, 14 `87e0ae0fc3`, 15 `c83ae0b10e`, 16 `11dfdb2a3d`, 17 `702f113067`
+  (`tools/upstream/recut-p14round.py`, clean 3-way replays, no union merges). Old heads under
+  `refs/up-ling-old17/up-ling-14..17` (d49af4e492, 9eaed13c0b, 4b7a8971d8, 2474c2dbb4).
+- **Host checks on nv01** (`round-check-nv01.txt`, contrib-ship.sh HEADS="14 15 16 17"): fmt, env_names,
+  test-ling-host, test-ling-video-host (17), test-cuda-host and compile-cuda-tests pass on all four; lean 44 problems
+  on each, the same count as the earlier c8 run. The draft_lag and shared_depth tests run in test-ling-host and
+  test-cuda-host.
+- **File lengths after a merge with origin/main `4a822db418`.** Files this change touches: `ling/lanes.zig` 427,
+  `ling/shared_depth.zig` 76, `core/lanes/backend.zig` 343 and `native/cuda_bound.zig` about 462 (main 341 and 457, plus this change); `shared_round.zig` conflicts
+  with main (it did before), 177 lines on main plus one.

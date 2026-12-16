@@ -1,0 +1,4 @@
+12:41:26 round run: 13 db0f51965bd66725086b003c790140767ede218f, 14 74180500608039e9b95eadc999178a589729a1ae
+12:52:11 fix4 built: gx11 hash check OK, 23 files; native 4ec8c5c3c08d99ac
+13:09:09 fix4: x1 plain:25.27 tok/s|x1 mtp  :41.00 tok/s|x2 plain:37.17 tok/s|x2 mtp  :44.04 tok/s|x4 plain:51.45 tok/s|x4 mtp  :52.85 tok/s|x8 plain:64.60 tok/s|x8 mtp  :61.16 tok/s|GATE concurrent == solo (plain): PASS|GATE drafted == plain solo: PASS|
+13:11:24 ROUND-DONE

@@ -1369,3 +1369,19 @@ Built on gx10 in Docker under its GPU lock by `tools/upstream/final18-gx10.sh` (
   `engine.zig` is 582 lines on 17.
 - **Measured.** 1 stream 23.44 plain and 40.03 drafted, 2 streams 35.33 and 41.56. 4 and 8 streams, the perf receipt
   and the nv01 host checks are still to do. Details in `results/upstream/pr14-fix/`.
+
+## PR 14: one draft depth a shared round, 16 December (target not met)
+
+- **Change.** 14 gains "ling: check the draft lag's kept rows only while rows are left" (its host test had never run
+  and failed) and "ling: draft one depth for every stream of a shared round": a `shared_depths` backend hook lets
+  Ling pick one depth (0, 1 or 2) for all streams of a round from its own timed rounds and kept drafts. Lone streams
+  keep their own timing. PR 14 adds 598 Zig lines; Ling's unused caller of the shared draft pass went to fit.
+- **Measured** (total tok/s, plain / drafted): 1 stream 24.72 / 39.70, 2 streams 35.87 / 41.30, 4 streams 51.09 /
+  57.60, 8 streams 60.30 / 52.29 and, second run, 68.28 / 59.16. Drafted is behind plain at 8 streams, so the gate
+  for PR 14 is not met.
+- **Cause.** The core's window allocator still trims held drafts in shared rounds: at 8 streams most rounds drafted
+  a depth Ling chose and then verified none of it. Next: a Ling row policy (`Engine.trim`) that keeps a shared round's
+  held drafts whole.
+- **Heads.** 14 `87e0ae0fc3`, 15 `c83ae0b10e`, 16 `11dfdb2a3d`, 17 `702f113067`; old heads under
+  `refs/up-ling-old17/`. nv01 host checks pass on 14-17, lean 44. PR 14's draft text above still describes the
+  shared draft pass and needs rewriting once the change lands. Details in `results/upstream/pr14-fix/`.

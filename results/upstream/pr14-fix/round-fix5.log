@@ -1,0 +1,4 @@
+13:12:05 round run: 13 db0f51965bd66725086b003c790140767ede218f, 14 87e0ae0fc3615034a23ef47a8a2068c81e604415
+13:21:57 fix5 built: gx11 hash check OK, 23 files; native 2410ea16cb593904
+13:39:31 fix5: x1 plain:24.72 tok/s|x1 mtp  :39.70 tok/s|x2 plain:35.87 tok/s|x2 mtp  :41.30 tok/s|x4 plain:51.09 tok/s|x4 mtp  :57.60 tok/s|x8 plain:60.30 tok/s|x8 mtp  :52.29 tok/s|GATE concurrent == solo (plain): PASS|GATE drafted == plain solo: PASS|
+13:46:06 fix5b: x8 plain:68.28 tok/s|x8 mtp  :59.16 tok/s|GATE concurrent == solo (plain): FAIL [('chat', 8, 'plain'), ('code', 8, 'plain'), ('agent', 8, 'plain'), ('report', 8, 'plain'), ('rust', 8, 'plain'), ('zh', 8, 'plain'), ('sql', 8, 'plain'), ('story', 8, 'plain')]|GATE drafted == plain solo: FAIL [('chat', 8, 'mtp'), ('code', 8, 'mtp'), ('agent', 8, 'mtp'), ('report', 8, 'mtp'), ('rust', 8, 'mtp'), ('zh', 8, 'mtp'), ('sql', 8, 'mtp'), ('story', 8, 'mtp')]|
