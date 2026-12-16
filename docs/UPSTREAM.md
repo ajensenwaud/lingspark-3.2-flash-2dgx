@@ -1399,3 +1399,7 @@ Built on gx10 in Docker under its GPU lock by `tools/upstream/final18-gx10.sh` (
 - **Receipt.** running when this was written: `run-p14receipt8.sh` on gx10, base 13 `db0f51965b`, head 14 `a4ea9c8bfe` (`~/up-tp2/p14fix/out/fix8r/receipt/`, ends `RECEIPT8-DONE`); the first try failed because only `perf_receipt.py` was unpacked, without `bench_evidence.py`.
 - **Heads.** 14 `a4ea9c8bfe`, 15 `9eb4d7f936`, 16 `097e9269f1`, 17 `9c7477b83f`; old under `refs/up-ling-old18/*`. nv01
   host checks pass on all four (lean 44). Details in `results/upstream/pr14-fix/README.md` and `table.md`.
+
+## Opened, 16 December
+
+Fix #8988; PRs 1-17: #8989-#9003, #9005, #9006 (#9004 is not ours). Numbers in `results/upstream/opened.json`.
