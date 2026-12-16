@@ -1354,3 +1354,18 @@ Built on gx10 in Docker under its GPU lock by `tools/upstream/final18-gx10.sh` (
   invoice 381, both equal to the processor, answered "Red" and "1,284.50 EUR". The clip is answered right ("to the
   right") but reads 310 tokens against the processor's 318, the known gap: its time-first groups need main's Qwen
   video path, which #2340's base lacks. Drafted equals plain in all three.
+
+## PR 14: drafted never slower than plain, 16 December (in progress)
+
+- **Cause.** On the old 17 head at 8 streams a drafted-mode round that drafts nothing costs 116.7 ms against a plain
+  round's 113, because each stream still runs the MTP layer on its own. Verified drafts cost 138 ms for one row and
+  182 ms for eight: the ninth row of a round costs about 21 ms. The 15% loss at 8 streams came from uneven finishing,
+  as both arms ran at 8.08 tok/s a stream. The same binary was level (67.14 against 66.83) in a second run.
+- **Fix so far.** PR 14 gains "ling: skip the MTP layer in rounds that draft nothing": a stream drafting nothing keeps
+  its rows and the layer reads them before it drafts again. The shared draft pass stays off; turning it on failed on
+  device. No pricing change yet.
+- **Heads.** 14 `d49af4e492`, 15 `9eaed13c0b`, 16 `4b7a8971d8`, 17 `2474c2dbb4` (`tools/upstream/recut-p14fix.py`,
+  union merge of `engine.zig` for 17); old heads under `refs/up-ling-old16/up-ling-14..17`. PR 14 adds 565 Zig lines;
+  `engine.zig` is 582 lines on 17.
+- **Measured.** 1 stream 23.44 plain and 40.03 drafted, 2 streams 35.33 and 41.56. 4 and 8 streams, the perf receipt
+  and the nv01 host checks are still to do. Details in `results/upstream/pr14-fix/`.
