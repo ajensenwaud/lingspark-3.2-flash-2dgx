@@ -233,14 +233,15 @@ PRS = [
                "stream reads the expert weights on its own. This PR lets every stream of a shared round draft one "
                "depth, the one whose timed rounds give the most tokens a second, and checks every draft it chose. "
                "It also groups the streams' experts through #5 and replays shared rounds as CUDA graphs."),
-         issue="Refs #850", stacked="#13, with #5's commit below its own; the nine commits above it are new",
+         issue="Refs #850", stacked="#13, with #5's commit below its own; only the last two commits are new",
          tests=f"{LING_HOST}; host tests check that eight streams pick one depth by their timed rounds and that a "
                "stream drafting nothing leaves its rows for later.",
          receipt=["**Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2 --decode-share 0.5`, "
                   "plain and drafted: 24.3 and 39.9 at 1 stream, 35.7 and 45.9 at 2, 51.7 and 58.5 at 4, 54.9 and "
                   "62.0 at 8. Two more runs at 8 streams gave 68.3 and 74.1, and 68.2 and 74.3.",
                   "**Exactness.** Concurrent replies equal solo ones, and drafted equal plain, in all three runs.",
-                  "**Perf receipt.** Base #13, this head: RECEIPT_PENDING."],
+                  "**Perf receipt.** Base #13, this head, one stream: 42.30 to 42.93 tok/s (+1.5%, noise 0.14%), tokens equal; "
+                  "`verify` passes with `--expect-base` #13's head."],
          runs="Served runs used this head's own build."),
     dict(n=15, final_runs=True, branch="up-ling-15", base="up-ling-14", lean="44",
          title="Ling-3.2-flash: Keep each conversation's cache with many agents",

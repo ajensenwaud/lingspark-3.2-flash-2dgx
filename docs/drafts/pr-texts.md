@@ -617,12 +617,12 @@ The model card serves Ling-3.2-flash up to 1M tokens with YaRN, but the Ling fam
 When several conversations decode together on Ling-3.2-flash, only a lone stream drafts and each stream reads the expert weights on its own. This PR lets every stream of a shared round draft one depth, the one whose timed rounds give the most tokens a second, and checks every draft it chose. It also groups the streams' experts through #5 and replays shared rounds as CUDA graphs.
 
 - Issue: Refs #850
-- Stacked on: #13, with #5's commit below its own; the nine commits above it are new
+- Stacked on: #13, with #5's commit below its own; only the last two commits are new
 - `atc overlap --json`: ATC-AT-OPENING
 
 ## Checks on this head
 
-- Head commit: `a4ea9c8bfe`
+- Head commit: `45c84c88a2`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; host tests check that eight streams pick one depth by their timed rounds and that a stream drafting nothing leaves its rows for later.
 - CI: runs when the PR opens.
@@ -631,7 +631,7 @@ When several conversations decode together on Ling-3.2-flash, only a lone stream
 
 - **Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2 --decode-share 0.5`, plain and drafted: 24.3 and 39.9 at 1 stream, 35.7 and 45.9 at 2, 51.7 and 58.5 at 4, 54.9 and 62.0 at 8. Two more runs at 8 streams gave 68.3 and 74.1, and 68.2 and 74.3.
 - **Exactness.** Concurrent replies equal solo ones, and drafted equal plain, in all three runs.
-- **Perf receipt.** Base #13, this head: RECEIPT_PENDING.
+- **Perf receipt.** Base #13, this head, one stream: 42.30 to 42.93 tok/s (+1.5%, noise 0.14%), tokens equal; `verify` passes with `--expect-base` #13's head.
 - Runs: Served runs used this head's own build.
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
@@ -662,7 +662,7 @@ Running eight agents on Ling-3.2-flash, each kept conversation copied its cache 
 
 ## Checks on this head
 
-- Head commit: `9eb4d7f936`
+- Head commit: `ca4a0596f1`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `tf-cuda-test ling-lanes` on layers 0-7 passes 108 of 108 on a GB10.
 - CI: runs when the PR opens.
@@ -701,7 +701,7 @@ Ling-3.2-flash ships a vision tower, which the Ling family on CUDA cannot load. 
 
 ## Checks on this head
 
-- Head commit: `097e9269f1`
+- Head commit: `3e5f0fc516`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `tf-ling-vision` passes on a GB10.
 - CI: runs when the PR opens.
@@ -747,7 +747,7 @@ With the vision tower loaded, the server still cannot send pictures or video to 
 
 ## Checks on this head
 
-- Head commit: `9c7477b83f`
+- Head commit: `94fd16ee63`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `test-ling-video-host` passes.
 - CI: runs when the PR opens.

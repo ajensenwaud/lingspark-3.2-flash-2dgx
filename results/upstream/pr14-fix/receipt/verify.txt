@@ -1,0 +1,6 @@
+== verify --expect-base db0f51965bd66725086b003c790140767ede218f
+PASS perf-receipt 4f22b5bbf8c47d3f (golden=no, signed=no)
+rc=0
+== verify --expect-base db0f51965bd66725086b003c790140767ede218f --allow-no-speedup
+PASS perf-receipt 4f22b5bbf8c47d3f (golden=no, signed=no)
+rc=0
