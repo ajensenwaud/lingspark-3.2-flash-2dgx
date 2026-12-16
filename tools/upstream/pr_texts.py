@@ -227,21 +227,21 @@ PRS = [
                   "split code).",
                   "**Prompt reads.** With the default kernels the 128K-512K prompt reads at 163 down to 36 tok/s, so "
                   "the recipe doc recommends `TF_LING_MLA_FAST=1` for long prompts."]),
-    dict(n=14, final_runs=True, branch="up-ling-14", base="up-ling-13", lean="44",
+    dict(n=14, branch="up-ling-14", base="up-ling-13", lean="44",
          title="Ling-3.2-flash: Faster decode with several streams",
          open=("When several conversations decode together on Ling-3.2-flash, only a lone stream drafts and each "
-               "stream reads the expert weights on its own. This PR lets every stream of a shared round draft in "
-               "one MTP pass, as deep as its own timed rounds pay for, groups the streams' experts through #5, and "
-               "replays shared rounds as CUDA graphs."),
-         issue="Refs #850", stacked="#13, with #5's commit below its own; only the last three commits are new",
-         tests=f"{LING_HOST}; a host test checks that two streams draft and eight streams with costly rows do not.",
-         receipt=["**Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2`, plain and drafted: 23.4 and 40.1 at "
-                  "1 stream, 34.0 and 45.7 at 2, 47.0 and 53.6 at 4, 62.9 and 53.3 at 8. At 8 streams drafting is 15% "
-                  "slower in total even though the timing has nearly stopped drafting; the cost is not yet traced.",
-                  "**Exactness.** Concurrent replies equal solo ones, and drafted equal plain.",
-                  "**Perf receipt.** Base #13, this head, one stream: 39.66 to 40.46 tok/s, inside base noise "
-                  "(2.6%), tokens equal; no one-stream claim."],
-         slower_drafted=True),
+               "stream reads the expert weights on its own. This PR lets every stream of a shared round draft one "
+               "depth, the one whose timed rounds give the most tokens a second, and checks every draft it chose. "
+               "It also groups the streams' experts through #5 and replays shared rounds as CUDA graphs."),
+         issue="Refs #850", stacked="#13, with #5's commit below its own; the nine commits above it are new",
+         tests=f"{LING_HOST}; host tests check that eight streams pick one depth by their timed rounds and that a "
+               "stream drafting nothing leaves its rows for later.",
+         receipt=["**Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2 --decode-share 0.5`, "
+                  "plain and drafted: 24.3 and 39.9 at 1 stream, 35.7 and 45.9 at 2, 51.7 and 58.5 at 4, 54.9 and "
+                  "62.0 at 8. Two more runs at 8 streams gave 68.3 and 74.1, and 68.2 and 74.3.",
+                  "**Exactness.** Concurrent replies equal solo ones, and drafted equal plain, in all three runs.",
+                  "**Perf receipt.** Base #13, this head: RECEIPT_PENDING."],
+         runs="Served runs used this head's own build."),
     dict(n=15, final_runs=True, branch="up-ling-15", base="up-ling-14", lean="44",
          title="Ling-3.2-flash: Keep each conversation's cache with many agents",
          open=("Running eight agents on Ling-3.2-flash, each kept conversation copied its cache rows aside, and the "
@@ -304,6 +304,7 @@ def body(p):
     rows = [f"- {r}" for r in p["receipt"]]
     if p.get("final_runs"):
         note = "Served runs used this head's code (the final build of #17, which contains it)."
+    note = p.get("runs", note)
     if p.get("inference", True) and not p["receipt"][0].startswith("n/a"):
         rows.append(f"- Runs: {note}")
     out += ["## Receipt", ""] + rows + [f"- Environment: {ENV}", ""]

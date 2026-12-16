@@ -1385,3 +1385,17 @@ Built on gx10 in Docker under its GPU lock by `tools/upstream/final18-gx10.sh` (
 - **Heads.** 14 `87e0ae0fc3`, 15 `c83ae0b10e`, 16 `11dfdb2a3d`, 17 `702f113067`; old heads under
   `refs/up-ling-old17/`. nv01 host checks pass on 14-17, lean 44. PR 14's draft text above still describes the
   shared draft pass and needs rewriting once the change lands. Details in `results/upstream/pr14-fix/`.
+
+## PR 14: every chosen draft verified, 16 December (target met)
+
+- **Cause.** The core window allocator priced and cut each stream's held drafts in shared rounds after Ling had chosen
+  their depth, so at 8 streams most drafted rounds verified none. The busy cap was not it (reverted within PR 14).
+- **Fix.** "lanes: verify every draft of a shared round set by the family" keeps a shared round's head drafts whole when
+  the backend sets shared depths (copies stay with the allocator); "ling: probe a much slower shared-round depth less
+  often"; "ling: drop the unused shared draft pass" (PR 14 now adds 457 Zig lines).
+- **Speed** (TP=2, `--parallel 8 --context 65536 --mtp-drafts 2 --decode-share 0.5`, total tok/s plain / drafted):
+  1: 24.31 / 39.86, 2: 35.66 / 45.91, 4: 51.66 / 58.52, 8: 54.90 / 61.95, 68.30 / 74.06 and 68.21 / 74.29. Gates
+  pass; every 8-stream reply equals the solo plain reply.
+- **Receipt.** running when this was written: `run-p14receipt8.sh` on gx10, base 13 `db0f51965b`, head 14 `a4ea9c8bfe` (`~/up-tp2/p14fix/out/fix8r/receipt/`, ends `RECEIPT8-DONE`); the first try failed because only `perf_receipt.py` was unpacked, without `bench_evidence.py`.
+- **Heads.** 14 `a4ea9c8bfe`, 15 `9eb4d7f936`, 16 `097e9269f1`, 17 `9c7477b83f`; old under `refs/up-ling-old18/*`. nv01
+  host checks pass on all four (lean 44). Details in `results/upstream/pr14-fix/README.md` and `table.md`.

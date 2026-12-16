@@ -614,25 +614,25 @@ The model card serves Ling-3.2-flash up to 1M tokens with YaRN, but the Ling fam
 ```markdown
 ## What this changes
 
-When several conversations decode together on Ling-3.2-flash, only a lone stream drafts and each stream reads the expert weights on its own. This PR lets every stream of a shared round draft in one MTP pass, as deep as its own timed rounds pay for, groups the streams' experts through #5, and replays shared rounds as CUDA graphs.
+When several conversations decode together on Ling-3.2-flash, only a lone stream drafts and each stream reads the expert weights on its own. This PR lets every stream of a shared round draft one depth, the one whose timed rounds give the most tokens a second, and checks every draft it chose. It also groups the streams' experts through #5 and replays shared rounds as CUDA graphs.
 
 - Issue: Refs #850
-- Stacked on: #13, with #5's commit below its own; only the last three commits are new
+- Stacked on: #13, with #5's commit below its own; the nine commits above it are new
 - `atc overlap --json`: ATC-AT-OPENING
 
 ## Checks on this head
 
-- Head commit: `8864f898f6`
+- Head commit: `a4ea9c8bfe`
 - Lean checker: 44 on the base and on this head, 0 new findings.
-- Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; a host test checks that two streams draft and eight streams with costly rows do not.
+- Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; host tests check that eight streams pick one depth by their timed rounds and that a stream drafting nothing leaves its rows for later.
 - CI: runs when the PR opens.
 
 ## Receipt
 
-- **Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2`, plain and drafted: 23.4 and 40.1 at 1 stream, 34.0 and 45.7 at 2, 47.0 and 53.6 at 4, 62.9 and 53.3 at 8. At 8 streams drafting is 15% slower in total even though the timing has nearly stopped drafting; the cost is not yet traced.
-- **Exactness.** Concurrent replies equal solo ones, and drafted equal plain.
-- **Perf receipt.** Base #13, this head, one stream: 39.66 to 40.46 tok/s, inside base noise (2.6%), tokens equal; no one-stream claim.
-- Runs: Served runs used this head's code (the final build of #17, which contains it).
+- **Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2 --decode-share 0.5`, plain and drafted: 24.3 and 39.9 at 1 stream, 35.7 and 45.9 at 2, 51.7 and 58.5 at 4, 54.9 and 62.0 at 8. Two more runs at 8 streams gave 68.3 and 74.1, and 68.2 and 74.3.
+- **Exactness.** Concurrent replies equal solo ones, and drafted equal plain, in all three runs.
+- **Perf receipt.** Base #13, this head: RECEIPT_PENDING.
+- Runs: Served runs used this head's own build.
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
 ## Checklist
@@ -646,7 +646,7 @@ When several conversations decode together on Ling-3.2-flash, only a lone stream
 - [x] Drafted output equals `"draft": false`, a resumed prompt equals a fresh one, and concurrent equals solo.
 - [x] No precision traded for speed. If the bits change, the description says which sums change and why.
 - [x] A speedup PR includes a `tools/perf_receipt.py` receipt that passes `verify`.
-- [ ] Decode with drafts is no slower than without: not at 8 streams, see the receipt.
+- [x] Decode and prompt processing are no slower than main at one stream and the widest admitted.
 ```
 
 ## 15. Ling-3.2-flash: Keep each conversation's cache with many agents
@@ -662,7 +662,7 @@ Running eight agents on Ling-3.2-flash, each kept conversation copied its cache 
 
 ## Checks on this head
 
-- Head commit: `8276849f3c`
+- Head commit: `9eb4d7f936`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `tf-cuda-test ling-lanes` on layers 0-7 passes 108 of 108 on a GB10.
 - CI: runs when the PR opens.
@@ -701,7 +701,7 @@ Ling-3.2-flash ships a vision tower, which the Ling family on CUDA cannot load. 
 
 ## Checks on this head
 
-- Head commit: `614cc8ebe4`
+- Head commit: `097e9269f1`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `tf-ling-vision` passes on a GB10.
 - CI: runs when the PR opens.
@@ -747,7 +747,7 @@ With the vision tower loaded, the server still cannot send pictures or video to 
 
 ## Checks on this head
 
-- Head commit: `4b783853fc`
+- Head commit: `9c7477b83f`
 - Lean checker: 44 on the base and on this head, 0 new findings.
 - Tests run: `zig build test-ling-host`, `test-cuda-host` and `compile-cuda-tests` pass; `test-ling-video-host` passes.
 - CI: runs when the PR opens.

@@ -23,3 +23,18 @@ Round cost at 8 streams on the fix (price log):
 
 Gates on the fix5 1/2/4/8 run: concurrent == solo PASS, drafted == plain PASS. The 8-only second run reports both gates
 FAIL for every reply; that run has no 1-stream arm to compare with, which is the likely cause (not checked).
+
+
+## Every chosen draft verified (TP=2, same settings), total tok/s
+
+| Streams | fix5 `87e0ae0fc3` plain / drafted | fix6 `f860890ac7` | fix7 `d21a228299` | fix8 `a4ea9c8bfe` | fix8 drafted vs plain |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 24.72 / 39.70 | 24.94 / 41.04 | 23.34 / 39.34 | 24.31 / 39.86 | +64.0% |
+| 2 | 35.87 / 41.30 | 35.93 / 49.77 | 35.45 / 46.13 | 35.66 / 45.91 | +28.7% |
+| 4 | 51.09 / 57.60 | 50.13 / 59.08 | 50.72 / 57.89 | 51.66 / 58.52 | +13.3% |
+| 8 | 60.30 / 52.29 | 62.66 / 59.40 | 64.26 / 65.95 | 54.90 / 61.95 | +12.8% |
+| 8, second run | 68.28 / 59.16 | | | 68.30 / 74.06 | +8.4% |
+| 8, third run | | | | 68.21 / 74.29 | +8.9% |
+
+fix6 verifies all shared-round drafts, copies included; fix7 adds rarer probes of far slower depths; fix8 leaves
+copies to the allocator. Gates on every 1/2/4/8 run: concurrent == solo PASS, drafted == plain PASS.

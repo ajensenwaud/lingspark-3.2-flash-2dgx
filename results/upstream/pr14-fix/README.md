@@ -64,3 +64,33 @@ See `table.md`. 1 and 2 streams were measured when this was written; 4 and 8 str
 - **File lengths after a merge with origin/main `4a822db418`.** Files this change touches: `ling/lanes.zig` 427,
   `ling/shared_depth.zig` 76, `core/lanes/backend.zig` 343 and `native/cuda_bound.zig` about 462 (main 341 and 457, plus this change); `shared_round.zig` conflicts
   with main (it did before), 177 lines on main plus one.
+
+## Every chosen draft verified (16 December, 13:50-16:00): target met
+
+- **Cause in the allocator.** `windows.allocate` sends every shared round through `sharedCounts`, which prices each
+  stream's held drafts with Ling's plain guard (`verifyPrice`, `allocateDrafts`) and cut them, after Ling's
+  `shared_depths` hook had chosen the depth and each stream had already run its MTP pass. Neither a rows cap nor the
+  busy cap did it: the busy cap commit (`cd5cdf15f4`) is reverted inside PR 14 by `8864f898f6`, so its net diff is nil.
+- **Fix.** `ac7b57d5b5` "lanes: verify every draft of a shared round set by the family": when the backend sets shared
+  depths, each head plan of a shared round keeps all its drafts; copies and lone rounds stay with the allocator
+  (a first try, fix7, kept copies whole too and put 15-row prompt copies into 8-stream rounds). Price logs: of 209,
+  214 and 207 eight-stream rounds after Ling chose depth 1 or 2, none verified zero drafts and 179, 178 and 171
+  verified exactly the chosen drafts (the rest are streams ending; `fix8-*-price8.log`, `price8-rounds.py`).
+- **Probes.** fix6 (`f860890ac7`, copies whole, 8 streams 62.66 / 59.40) spent 7.5 s of a 65 s arm in depth-2 rounds
+  at 8 streams (400 ms each, against 184 ms at depth 1). `a4ea9c8bfe` "ling: probe a much slower shared-round depth
+  less often": a depth under 3/4 of the best rate is probed once in 256 rounds, not 32 (host test extended).
+- **Room.** `ba4726fd38` "ling: drop the unused shared draft pass": `draft_shared.zig`, `engine.draftShared`, tp.zig's
+  `draft_shared` step and `Head.absorbSegs` go. PR 14 adds 457 Zig lines (598 before).
+- **Measured** (fix8 = head `a4ea9c8bfe`, native 24e0a5973f95240e, `run-p14fix8.sh`): see `table.md`. Gates on the
+  1/2/4/8 run PASS; the two 8-only runs have no solo arm, so their 16 replies each were compared with that run's solo
+  plain replies: all equal.
+- **Receipt.** running when this was written: `run-p14receipt8.sh` on gx10, base 13 `db0f51965b`, head 14 `a4ea9c8bfe` (`~/up-tp2/p14fix/out/fix8r/receipt/`, ends `RECEIPT8-DONE`); the first try failed because only `perf_receipt.py` was unpacked, without `bench_evidence.py`.
+- **Heads.** 13 `db0f51965b`, 14 `a4ea9c8bfe`, 15 `9eb4d7f936`, 16 `097e9269f1`, 17 `9c7477b83f`
+  (`tools/upstream/recut-p14fix6.py`; 17's tp.zig takes 17's version without the shared draft step, no union merges).
+  Old heads under `refs/up-ling-old18/up-ling-14..17` (87e0ae0fc3, c83ae0b10e, 11dfdb2a3d, 702f113067).
+- **Host checks on nv01** (`fix8-check-nv01.txt`): fmt, env_names, test-ling-host, test-ling-video-host (17),
+  test-cuda-host and compile-cuda-tests pass on 14-17; lean 44 problems on each, as before.
+- **Sizes.** PR Zig lines added: 14 457, 15 184, 16 586, 17 513. After a merge with origin/main `511db10931` no touched
+  Zig file passes 600: the longest are `vision/qwen_cuda.zig` and `build/cuda.zig` at 600, `server/images.zig` 598 and
+  `core/lanes/windows.zig` 596 (main 592).
+- **Slip.** One standalone `zig test` of `shared_depth.zig` ran on the workstation before the commit.
