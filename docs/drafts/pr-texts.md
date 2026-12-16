@@ -460,6 +460,7 @@ Decoding Ling-3.2-flash with drafts on two GB10s runs at about 23 tokens a secon
 
 - **Exactness.** On two GB10s every row of a four-row window has the same token and logits bytes as plain decode over 64 steps.
 - **Perf receipt.** `perf_receipt.py`, base #9 and this head: 22.89 to 27.78 tok/s (+21.3%, noise 0.19%), all scored prompts equal, drafted equal to plain. `verify` passes with `--expect-base` #9's head; against the merge base with main it reports a stale base, as for any PR on #2340.
+- Receipt file: [perf-receipt.json](https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/receipts/ling-pr10-verify-window). It is not committed here: the receipt check verifies against the merge base with main, which for a PR stacked on #2340 is #2340's base.
 - Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
@@ -500,6 +501,7 @@ Serving Ling-3.2-flash, a reply gets drafts only when it repeats text from the c
 - **Exactness.** Every reply is identical with drafts on, off and `--mtp-drafts 0`.
 - **Perf receipt.** Base #10, this head: 27.76 to 42.50 tok/s (+53.1%, noise 0.06%), tokens equal. `verify` passes with `--expect-base` #10's head.
 - **Served.** Six short prompts decode at 43.6 tok/s with `--mtp-drafts 2` against 26.2 without; 64% of the MTP layer's drafts are kept.
+- Receipt file: [perf-receipt.json](https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/receipts/ling-pr11-mtp-drafter). It is not committed here: the receipt check verifies against the merge base with main, which for a PR stacked on #2340 is #2340's base.
 - Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
@@ -542,6 +544,7 @@ Decoding Ling-3.2-flash at long context spends most of each token in attention o
 - **Opt-in at short context.** With the switch on, `perf_receipt.py` measures short-prompt decode at 40.65 tok/s against 42.38, 4% slower, so the switch is for long prompts only.
 - **Opt-in.** With `TF_LING_MLA_FAST=1`: decode at 128K 20.2 to 22.3 tok/s plain; a 128K prompt reads at 430 tok/s against 175; a cold 32K prompt in 66.7 s against 95.5. Drafted still equals plain, and the 128K needle is found.
 - **Quality receipt.** Not run: `tools/quality_receipt` needs logprobs, which the Ling family refuses. The evidence is greedy agreement and recall above.
+- Receipt file: [perf-receipt.json](https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/receipts/ling-pr12-default). It is not committed here: the receipt check verifies against the merge base with main, which for a PR stacked on #2340 is #2340's base.
 - Runs: Device runs used earlier heads of this branch; later commits moved code between files and fixed tests and comments, and the host tests pass on this head.
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 
@@ -632,6 +635,7 @@ When several conversations decode together on Ling-3.2-flash, only a lone stream
 - **Streams.** Total tok/s at `--parallel 8 --context 65536 --mtp-drafts 2 --decode-share 0.5`, plain and drafted: 24.3 and 39.9 at 1 stream, 35.7 and 45.9 at 2, 51.7 and 58.5 at 4, 54.9 and 62.0 at 8. Two more runs at 8 streams gave 68.3 and 74.1, and 68.2 and 74.3.
 - **Exactness.** Concurrent replies equal solo ones, and drafted equal plain, in all three runs.
 - **Perf receipt.** Base #13, this head, one stream: 42.30 to 42.93 tok/s (+1.5%, noise 0.14%), tokens equal; `verify` passes with `--expect-base` #13's head.
+- Receipt file: [perf-receipt.json](https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/pr14-fix/receipt). It is not committed here: the receipt check verifies against the merge base with main, which for a PR stacked on #2340 is #2340's base.
 - Runs: Served runs used this head's own build.
 - Environment: Zig 0.17.0, CUDA 13.0 kernels (records also from nvcc 13.3), NVIDIA GB10 (DGX Spark), Ubuntu 24.04. Ling runs use `inclusionAI/Ling-3.2-flash` at `e3042e5f` through the TFQ6 pack `ajensenwaud/Ling-3.2-flash-TFQ6-2.61bpw` at `8a7dcb66`, two GB10s at TP=2 over RoCE.
 

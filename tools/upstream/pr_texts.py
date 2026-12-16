@@ -164,7 +164,7 @@ PRS = [
          receipt=["**Exactness.** On two GB10s, `tf-cuda-test ling-tp` runs 64 greedy steps of the pack plain and "
                   "with four-row verify windows: the saved tokens and bf16 logits (65 rows) are byte-identical, and "
                   "equal to #10's and #11's."]),
-    dict(n=10, branch="up-ling-10", base="up-ling-9", lean="44",
+    dict(n=10, receipt_link="https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/receipts/ling-pr10-verify-window", branch="up-ling-10", base="up-ling-9", lean="44",
          title="Ling-3.2-flash: Faster drafted decode on CUDA",
          open=("Decoding Ling-3.2-flash with drafts on two GB10s runs at about 23 tokens a second, because every row "
                "of a verify window reads each TFQ6 matrix again. This PR makes a window read each matrix once "
@@ -177,7 +177,7 @@ PRS = [
                   "**Perf receipt.** `perf_receipt.py`, base #9 and this head: 22.89 to 27.78 tok/s (+21.3%, noise "
                   "0.19%), all scored prompts equal, drafted equal to plain. `verify` passes with `--expect-base` "
                   "#9's head; against the merge base with main it reports a stale base, as for any PR on #2340."]),
-    dict(n=11, branch="up-ling-11", base="up-ling-10", lean="44",
+    dict(n=11, receipt_link="https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/receipts/ling-pr11-mtp-drafter", branch="up-ling-11", base="up-ling-10", lean="44",
          title="Ling-3.2-flash: Add the MTP drafter",
          open=("Serving Ling-3.2-flash, a reply gets drafts only when it repeats text from the context. The model "
                "ships an MTP layer, a small extra layer that guesses the next tokens, but the server cannot use it. "
@@ -189,7 +189,7 @@ PRS = [
                   "`verify` passes with `--expect-base` #10's head.",
                   "**Served.** Six short prompts decode at 43.6 tok/s with `--mtp-drafts 2` against 26.2 without; "
                   "64% of the MTP layer's drafts are kept."]),
-    dict(n=12, branch="up-ling-12", base="up-ling-11", lean="44",
+    dict(n=12, receipt_link="https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/receipts/ling-pr12-default", branch="up-ling-12", base="up-ling-11", lean="44",
          title="Ling-3.2-flash: Faster long context on CUDA",
          open=("Decoding Ling-3.2-flash at long context spends most of each token in attention over the cache, and "
                "reading a long prompt spends most of its time building keys and values. This PR adds "
@@ -227,7 +227,7 @@ PRS = [
                   "split code).",
                   "**Prompt reads.** With the default kernels the 128K-512K prompt reads at 163 down to 36 tok/s, so "
                   "the recipe doc recommends `TF_LING_MLA_FAST=1` for long prompts."]),
-    dict(n=14, branch="up-ling-14", base="up-ling-13", lean="44",
+    dict(n=14, receipt_link="https://github.com/ajensenwaud/lingspark-3.2-flash-2dgx/tree/master/results/upstream/pr14-fix/receipt", branch="up-ling-14", base="up-ling-13", lean="44",
          title="Ling-3.2-flash: Faster decode with several streams",
          open=("When several conversations decode together on Ling-3.2-flash, only a lone stream drafts and each "
                "stream reads the expert weights on its own. This PR lets every stream of a shared round draft one "
@@ -303,6 +303,9 @@ def body(p):
             "Device runs used earlier heads of this branch; later commits moved code between files and fixed tests "
             "and comments, and the host tests pass on this head.")
     rows = [f"- {r}" for r in p["receipt"]]
+    if p.get("receipt_link"):
+        rows.append(f"- Receipt file: [perf-receipt.json]({p['receipt_link']}). It is not committed here: the receipt check "
+                    "verifies against the merge base with main, which for a PR stacked on #2340 is #2340's base.")
     if p.get("final_runs"):
         note = "Served runs used this head's code (the final build of #17, which contains it)."
     note = p.get("runs", note)
@@ -326,6 +329,17 @@ def body(p):
     return "\n".join(out)
 
 
+def bodies(numbers, atc, outdir):
+    """One body file a PR, series references #1-#17 replaced by real PR numbers, ATC line filled."""
+    import os, re
+    os.makedirs(outdir, exist_ok=True)
+    for p in PRS:
+        text = body(p).split("```markdown\n", 1)[1].rsplit("```", 1)[0]
+        text = re.sub(r"#(1[0-7]|[1-9])\b", lambda m: f"#{numbers[m.group(1)]}" if m.group(1) in numbers else m.group(0), text)
+        text = text.replace("ATC-AT-OPENING", atc.get(str(p["n"]), "not run"))
+        open(f"{outdir}/{p['n']}.md", "w").write(text)
+
+
 def main():
     titles = ["# Upstream PR texts", "", "Titles, in opening order:", ""]
     titles += [f"- {p['n']}. {p['title']}" for p in PRS] + [""]
@@ -334,4 +348,11 @@ def main():
     print(OUT, len(text.split()), "words")
 
 
-main()
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) > 1:
+        import json
+        cfg = json.load(open(sys.argv[1]))
+        bodies(cfg["numbers"], cfg["atc"], cfg["outdir"])
+    else:
+        main()
